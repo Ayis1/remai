@@ -5,7 +5,7 @@
   S.web = !!prefs.web; S.project = !!prefs.project;
   S.openThought = !!prefs.openThought;
   S.defaults = prefs;
-  S.model = prefs.model || null;
+  S.model = prefs.model || prefs.jobModel || null;
   P.tab = prefs.tab || 'stats';
   if (prefs.side === false) document.body.classList.add('no-side');
   W.projects = await remai.projects();
