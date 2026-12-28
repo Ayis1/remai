@@ -5,9 +5,11 @@ const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
 const { StdioServerTransport } = require('@modelcontextprotocol/server/stdio');
 const { Jobs } = require('./jobs');
 
+const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
 const SHOW = 12000; // characters that go back to Claude in one answer
 const THINK = { enum: [false, true, 'low', 'high'], description: 'Let it reason first. Slower, better for review and logic. low and high ask for less or more of it, where the model knows levels' };
+const WAIT = { type: 'boolean', description: 'false: get back the number of the job at once and go on with something else. Look after it later with follow_job. Without this you get the result, or the number when it takes longer than 20 minutes' };
 const LIMIT = { type: 'integer', minimum: 100, description: 'Most tokens it may spend on reasoning. Then it answers from what it has. Without this it stops in time to leave room for the answer' };
 const n = v => Math.round(v).toLocaleString('en-US');
 const server = new McpServer({ name: 'remai', version: '1.0.0' });
@@ -29,6 +31,7 @@ tool('local_job', {
     think: THINK, think_limit: LIMIT,
     model: { type: 'string', description: 'Only when the user names a model for this job. Otherwise leave it out, so the model they chose for this kind of work is used' },
     title: { type: 'string', description: 'What this job does, in a few plain words. The user sees it in RemAI' },
+    wait: WAIT,
     save_as: { type: 'string', description: 'Save the whole answer under this name in the shared notes folder and get back only its path and beginning' }
   }, ['task', 'kind', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
@@ -36,7 +39,7 @@ tool('local_job', {
 
 tool('local_edit', {
   title: 'Let the local model change files',
-  description: 'Like local_job, but the model on the user\'s PC changes the files itself, to save tokens on routine edits: renames, comments, boilerplate, simple repeated changes, small well-described functions, tests. Works only on files you name inside the current project. You get the exact changes back: read them, build or test as usual, and correct what is wrong. Nothing is written when the model\'s changes do not fit. The user sees every change in RemAI and can undo it. Do not edit the same files while it runs.',
+  description: 'Like local_job, but the model on the user\'s PC changes the files itself, to save tokens on routine edits: renames, comments, boilerplate, simple repeated changes, small well-described functions, tests. Works only on files you name inside the current project. You get the exact changes back: read them, build or test as usual, and correct what is wrong. A file whose changes do not fit is left as it was, and you are told which. The user sees every change in RemAI and can undo it. Do not edit the same files while it runs.',
   inputSchema: object({
     task: { type: 'string', description: 'Exactly what to change, and what must stay as it is' },
     files: { type: 'array', items: { type: 'string' }, description: 'Files or patterns that may be changed. To show the model only the lines it needs: a.cpp:10-40,80-95' },
@@ -47,17 +50,60 @@ tool('local_edit', {
     think: THINK, think_limit: LIMIT,
     thread: { type: 'string', description: 'As in local_job' },
     title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
+    wait: WAIT,
     model: { type: 'string', description: 'Only when the user names a model for this job' }
   }, ['task', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
 
+tool('follow_job', {
+  title: 'Follow or stop a job',
+  description: 'Look after a job you gave to the local model, by the number you got. Jobs go on when a session closes, also those from earlier sessions. Without a number it lists the latest jobs.',
+  inputSchema: object({
+    job: { type: 'string', description: 'The number of the job' },
+    action: { type: 'string', enum: ['look', 'wait', 'stop'], description: 'look: how far it is, or its result when it is done. wait: until it is done, 20 minutes at most. stop: end it' }
+  }),
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+}, async (a, ctx) => {
+  if (!a.job) return jobs.records().slice(0, 20).map(r => `${short(r.id)}  ${new Date(r.askedAt).toISOString().slice(0, 16)}  ${r.over ? (r.error ? 'did not work' : r.result.stopped ? 'stopped' : 'done') : jobs.look(r.id).state}  ${r.title}`).join('\n') || 'There are no jobs.';
+  const { id } = jobs.named(a.job.trim().toLowerCase());
+  if (a.action === 'stop') { await jobs.stop(id); const r = jobs.record(id); return r && !r.over ? 'It was asked to stop.' : 'It is stopped or was already over.'; }
+  if (a.action !== 'wait' && !jobs.record(id).over) { if (!await jobs.alive(id)) await jobs.revive(id); return about(id); }
+  return follow(id, ctx);
+});
+
+const short = id => id.slice(0, 8);
+const about = id => {
+  const l = jobs.look(id);
+  return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? 'waiting for its turn on the graphics card' : 'working')}${l.parts > 1 ? `, part ${l.part} of ${l.parts}` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
+};
+// Other programs, such as a build loop, stop their work by closing the connection. Claude's jobs go on.
+const claude = () => /^(claude|local-agent)/i.test(server.server.getClientVersion()?.name || '');
+const mine = new Set(); // unfinished jobs of a program that is not Claude
+let closing = false;
+
 async function run(a, ctx) {
-  const token = ctx?.mcpReq?._meta?.progressToken;
-  const r = await jobs.run(a, (i, total, name) => { if (token != null) ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken: token, progress: i, total, message: name } }).catch(() => {}); });
-  const show = r.saved ? 600 : SHOW;
-  return [a.change ? `Changed by ${r.model} on the user's PC. Not checked.` : `Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
-    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && a.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !a.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
+  const keep = claude(), id = await jobs.submit(a, keep);
+  if (!keep) mine.add(id);
+  if (a.wait === false) return `Started as job ${short(id)}. Look after it with follow_job.`;
+  try { return await follow(id, ctx, { stops: true, patience: keep ? PATIENCE : Infinity }); } finally { mine.delete(id); }
+}
+
+// Waits for a job and says how far it is. stops: cancelling this call stops the job too.
+async function follow(id, ctx, { stops = false, patience = PATIENCE } = {}) {
+  const token = ctx?.mcpReq?._meta?.progressToken, signal = ctx?.mcpReq?.signal; let step = 0;
+  const progress = l => { if (token != null) ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken: token, progress: ++step, message: about(id).split('\n')[0] } }).catch(() => {}); };
+  // Closing the connection cancels calls as well, and that is not a wish to stop.
+  if (stops) signal?.addEventListener('abort', () => setTimeout(() => { if (!closing) jobs.stop(id).catch(() => {}); }, 300), { once: true });
+  const r = await jobs.wait(id, { progress, patience, signal });
+  return r ? told(r) : `${about(id)}\nIt goes on. Wait for it with follow_job, or do something else first.`;
+}
+
+function told(r) {
+  const show = r.saved ? 600 : SHOW, by = `by ${r.model} on the user's PC`;
+  return [r.change ? `Changed ${by}. Not checked.` : `Written ${by}. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
+    [r.missed.length && `NOT CHANGED, because it did not fit:\n${r.missed.map(m => '- ' + (m.file && !m.why.includes(m.file) ? m.file + ': ' : '') + m.why).join('\n')}`,
+      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 }
 
@@ -92,4 +138,10 @@ tool('share_note', {
 }, async a => jobs.shared.write(a.name, a.text));
 
 server.connect(new StdioServerTransport());
-process.stdin.on('close', () => { jobs.chats.stopAll(); process.exit(0); });
+setTimeout(() => jobs.reviveAll().catch(() => {}), 3000).unref();
+for (const e of ['end', 'close']) process.stdin.on(e, async () => {
+  if (closing) return;
+  closing = true;
+  await Promise.all([...mine].map(id => jobs.stop(id).catch(() => {})));
+  process.exit(0);
+});

@@ -111,7 +111,7 @@ function updateReply(node, m, writing) {
   const last = list.at(-1);
   // Thinking and running tools show their own light, and a question waits for the reader.
   wait.hidden = !writing || last?.kind === 'thinking' || last?.kind === 'tool' && /asking|running/.test(last.status);
-  wait.children[1].textContent = last?.kind === 'text' ? '' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
+  wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
   wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : m.enough && m.content ? 'It reached its limit for thinking, and answered from its thoughts so far.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
@@ -255,6 +255,7 @@ remai.onEvent(e => {
   if (e.type === 'connectors') return drawExtras();
   if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
   if (e.type === 'net') return netEvent(e);
+  if (e.type === 'line') { if (S.id === e.id && S.chat && live) { live.message.waiting = e.waiting; if (!e.waiting) live.message.at = Date.now(); updateReply(live, live.message, true); } return; }
   if (e.type === 'search') { if (X.data) X.data.search = e.status; controls(); return; }
   if (e.type === 'outside') return outsideChange(e);
   panelEvent(e);

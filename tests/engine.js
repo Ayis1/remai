@@ -42,6 +42,16 @@ server.listen(0, '127.0.0.1', async () => {
   sent.length = 0; tool = true; r = await say({ limit: 100 });
   assert.equal(r.content, 'the answer'); assert.deepEqual(r.parts.map(p => p.kind), ['thinking', 'tool', 'thinking', 'text']); assert.equal(sent[2].messages.at(-1).content, 'seen');
   assert.equal(sent[2].messages.filter(m => /long enough/.test(m.content)).length, 1);
-  console.log('ok - it can still use tools after that\nall passed');
+  console.log('ok - it can still use tools after that');
+
+  const { Line } = require('../lib/line'), a = new Line(root), b = new Line(root), order = [], nap = ms => new Promise(r => setTimeout(r, ms));
+  const end = await a.take({ at: 5 }); assert.ok(await b.busy());
+  const go = (l, name, o) => l.take(o).then(async e => { order.push(name); await nap(20); await e(); });
+  const all = [go(b, 'late', { at: 9 }), go(a, 'early', { at: 7 }), go(b, 'chat', { rank: 0, at: 20 })];
+  const ctrl = new AbortController(), given = b.take({ at: 1, signal: ctrl.signal }); ctrl.abort(); await assert.rejects(given);
+  await nap(400); assert.deepEqual(order, []); await end(); await Promise.all(all); assert.deepEqual(order, ['chat', 'early', 'late']);
+  const one = await a.together(), two = await a.together(); assert.ok(!await a.busy() && await b.busy()); one(); one(); assert.ok(await b.busy()); two(); await nap(50); assert.ok(!await b.busy());
+  assert.deepEqual(fs.readdirSync(a.dir), []);
+  console.log('ok - one turn at a time, chats before jobs, and then who asked first\nall passed');
   fs.rmSync(root, { recursive: true, force: true }); process.exit(0);
 });

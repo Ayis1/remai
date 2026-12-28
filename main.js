@@ -5,6 +5,7 @@ const path = require('path');
 const { Store } = require('./lib/store');
 const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
+const { Line } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
@@ -86,7 +87,8 @@ app.whenReady().then(() => {
   projects = new Projects(app.getPath('userData'));
   if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit);
+  const line = new Line(app.getPath('userData'));
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit, { take: o => line.together(o), busy: () => line.busy() });
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
@@ -176,7 +178,8 @@ app.whenReady().then(() => {
     drafting?.abort(); const mine = drafting = new AbortController();
     let page = '';
     if (url) { const bad = badAddress(url); if (bad) throw new Error(bad); page = await search.run({ url, max: 24000 }, mine.signal).catch(() => { throw new Error('That page could not be read. Leave the address empty, or paste the important part above.'); }); }
-    return draft({ kind: kind === 'skill' ? 'skill' : 'connector', wish: String(wish), page }, { ollama, model, signal: mine.signal });
+    const end = await line.together({ signal: mine.signal });
+    try { return await draft({ kind: kind === 'skill' ? 'skill' : 'connector', wish: String(wish), page }, { ollama, model, signal: mine.signal }); } finally { end(); }
   });
   handle('stopDraft', () => drafting?.abort());
   handle('makeSkill', s => skills.write(s));

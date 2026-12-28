@@ -57,7 +57,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'follow_job', 'shared_chats', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -181,7 +181,7 @@ server.listen(0, '127.0.0.1', () => {
     replies.push(block('src/c.cpp', 'int two;', 'x'), block('src/c.cpp', 'int one;\nint two;', 'int one;\nint 2;')); assert.match(await edit({ files: ['src/c.cpp'] }), /^Changed.*@@ line 2\n-int two;\n\+int 2;\n\n/s); assert.match(text('src/c.cpp'), /^int one;\r\nint 2;\r\nint two;/);
     assert.match(sent.at(-1).messages.at(-1).content, /in src\/c\.cpp 2 times/);
     const was = text('src/c.cpp'), bad = async (a, want) => { assert.match(await edit(a), want); assert.equal(text('src/c.cpp'), was); replies.length = 0; };
-    replies.push(block('src/c.cpp', 'int one;', 'y') + block('src/a.cpp', 'int apple;', 'z'), 'sorry'); await bad({ files: ['src/c.cpp'] }, /^ERROR.*no file was changed/);
+    replies.push(block('src/c.cpp', 'int uno;', 'y') + block('src/a.cpp', 'int apple;', 'z'), 'sorry'); await bad({ files: ['src/c.cpp'] }, /^ERROR.*no file was changed/);
     await bad({ files: ['.claude/settings.json'] }, /^ERROR.*may not be changed/); await bad({ files: ['src/c.cpp'], new_files: ['../out.txt'] }, /^ERROR.*may not be changed/);
     await bad({ files: ['src/c.cpp'], new_files: ['.env.local'] }, /^ERROR.*secrets/); await bad({ files: [path.join(h.data, 'shared', 'plan.md')] }, /^ERROR.*may not be changed/);
     replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
