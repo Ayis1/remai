@@ -6,7 +6,7 @@ function drawParts(box, list, m, writing) {
   list.forEach((p, i) => {
     let n = box.children[i];
     if (!n) { n = p.kind === 'thinking' ? thoughtNode() : el('div', p.kind === 'text' ? 'md text' : 'step'); box.append(n); }
-    if (p.kind === 'text') { if (n.shown !== p.text) { markdown(n, p.text); n.shown = p.text; } }
+    if (p.kind === 'text') { if (n.shown !== p.text) { markdown(n, p.text); n.shown = p.text; if (writing) fadeIn(n); } }
     else if (p.kind === 'tool') drawStep(n, p);
     else {
       const open = writing && i === list.length - 1;
@@ -14,7 +14,8 @@ function drawParts(box, list, m, writing) {
       const st = only && m.stats?.thinking ? m.stats : null;
       const ms = st ? st.thinkMs : p.to - p.from, tokens = st ? st.thinking : p.tokens;
       n.firstChild.firstChild.textContent = open ? 'Thinking' : tokens ? `Thought for ${fmt.s(ms)} · ${fmt.n(tokens)} tokens` : 'Thought process';
-      if (n.shown !== p.text) { markdown(n.lastChild, p.text); n.shown = p.text; }
+      n.firstChild.lastChild.textContent = open ? running(m) : '';
+      if (n.shown !== p.text) { markdown(n.lastChild, p.text); n.shown = p.text; if (writing) fadeIn(n.lastChild); }
     }
   });
   while (box.children.length > list.length) box.lastChild.remove();
@@ -23,7 +24,7 @@ function drawParts(box, list, m, writing) {
 function thoughtNode() {
   const n = el('details', 'thought');
   const label = el('summary');
-  label.append(el('span'), icon('down'));
+  label.append(el('span'), icon('down'), beat(), el('time'));
   n.append(label, el('div', 'md'));
   n.open = S.showThought;
   label.onclick = () => { S.showThought = !n.open; remai.settings({ showThought: S.showThought }); };

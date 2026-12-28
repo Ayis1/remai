@@ -63,10 +63,15 @@ server.listen(0, '127.0.0.1', () => {
     await ask('hello');
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
     assert.ok(await page.locator('.reply .thought').evaluate(d => d.open), 'thinking is open while it streams');
+    const moving = s => page.evaluate(s => document.getAnimations().some(a => a.effect.target.matches(s) && a.playState === 'running'), s);
+    assert.ok(await moving('.thought .run') && await moving('.thought summary > span'), 'thinking moves');
+    assert.ok(await page.locator('.thought .md .new').count(), 'new text fades in');
+    await h.shot('15-thinking');
     assert.match(await text('#panel-body'), /Speed right now/);
     await wait(400);
     assert.equal(await page.evaluate(() => document.querySelector('#panel-body').scrollTop), 0, 'the panel stays where the reader left it');
     await finished();
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.reply .beat')].filter(b => b.checkVisibility()).length), 0, 'it rests when the reply is done');
     assert.match(await text('.thought summary'), /Thought for .* 101 tokens/);
     assert.equal(await page.locator('.thought strong').count(), 10, 'thinking is formatted');
     const stats = await text('#panel-body');

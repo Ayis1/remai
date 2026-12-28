@@ -83,7 +83,9 @@ function replyNode(m, writing) {
   const node = el('div', 'reply');
   const actions = el('div', 'actions');
   actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
-  node.append(el('div', 'parts'), el('div', 'wait'), el('div', 'note'), actions);
+  const wait = el('div', 'wait');
+  wait.append(beat(), el('span'), el('time'));
+  node.append(el('div', 'parts'), wait, el('div', 'note'), actions);
   updateReply(node, m, writing);
   return node;
 }
@@ -95,8 +97,10 @@ function updateReply(node, m, writing) {
   const list = partsOf(m);
   drawParts(parts, list, m, writing);
   const last = list.at(-1);
-  wait.hidden = !writing || !!last && !(last.kind === 'tool' && !/asking|running/.test(last.status));
-  wait.textContent = S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
+  // Thinking and running tools show their own light, and a question waits for the reader.
+  wait.hidden = !writing || last?.kind === 'thinking' || last?.kind === 'tool' && /asking|running/.test(last.status);
+  wait.children[1].textContent = last?.kind === 'text' ? '' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
+  wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
   note.hidden = !note.textContent;
@@ -226,8 +230,16 @@ remai.onEvent(e => {
 function outsideChange(e) {
   S.busy[e.working ? 'add' : 'delete'](e.chat.id);
   if (S.id === e.chat.id && S.chat) {
-    const keep = follow, y = scroller.scrollTop;
+    const same = live && e.chat.messages.length === S.chat.messages.length, last = e.chat.messages.at(-1);
     S.chat = e.chat;
+    if (same) { // only the reply grew: keep its elements, so its movement does not restart
+      live.message = last; updateReply(live, last, e.working);
+      if (!e.working) live = null;
+      if (follow) toBottom();
+      controls(); refreshList(); inspect(last); loadNetwork();
+      return;
+    }
+    const keep = follow, y = scroller.scrollTop;
     showChat();
     if (!keep) { follow = false; scroller.scrollTop = y; }
   }
