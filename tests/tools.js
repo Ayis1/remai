@@ -161,8 +161,9 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(chats.at(-1).messages[0].content, /pirate-notes: Writes notes/);
     step('uses a skill, and cannot read outside it');
 
-    await page.click('#open-extras'); await page.fill('[data-keep=key-exa]', 'exa-123'); await page.locator('#extras form', { has: page.locator('[data-keep=key-exa]') }).locator('button').click();
-    await until(() => /ExaReady, with your key/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); const service = n => page.locator('.service', { hasText: n }), addKey = async (n, k) => { await service(n).getByText('Add key').click(); await page.fill('[data-keep=key]', k); await h.shot('17-key'); await page.locator('.keyline .btn').click(); };
+    await addKey('Exa', 'exa-123');
+    await until(() => /ExaFirst choiceReadyChange key/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
     await fresh(); await ask('CALL web_search {"query":"keyed"}'); await ends(); assert.equal(key, 'exa-123');
     assert.ok(!Buffer.from(fs.readFileSync(path.join(h.data, 'search.dat'), 'utf8'), 'base64').toString('latin1').includes('exa-123'));
     step('an own search key is used and saved encrypted');
@@ -175,8 +176,8 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(!chats.at(-1).tools?.some(t => /web_search|open_page/.test(t.function.name))); assert.match(chats.at(-1).messages[0].content, /not available until.*may be out of date/);
     assert.match(await page.textContent('#foot'), /Web search is out until/);
     step('carries on without the web, and sends nothing while search is out');
-    await page.click('#open-extras'); await page.fill('[data-keep=key-tavily]', 'tvly-9'); await page.locator('#extras form', { has: page.locator('[data-keep=key-tavily]') }).locator('button').click();
-    await until(() => /ExaResting until.*limit reached.*TavilyReady, with your key/.test(document.querySelector('#extras').textContent)); await h.shot('16-search'); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); await addKey('Tavily', 'tvly-9');
+    await until(() => /ExaFirst choicePaused until.*limit reached.*TavilyBackupReadyChange key/.test(document.querySelector('#extras').textContent)); await h.shot('16-search'); await page.keyboard.press('Escape');
     steps = await search('backup'); assert.match(steps[0], /from tavily/); assert.match(steps[1], /from tavily/); assert.equal(tavilyKey, 'Bearer tvly-9'); assert.equal(hits.exa, before);
     step('Tavily steps in while Exa rests');
     tavilyDown = 432; await search('all out'); const seen = hits.tavily; await search('all out'); assert.equal(hits.tavily, seen); assert.match(await page.textContent('#foot'), /out until/);
@@ -184,6 +185,8 @@ server.listen(0, '127.0.0.1', () => {
     for (const n of [1, 2]) { await page.locator('#extras button:text-is("Try now")').first().click(); await until(n => [...document.querySelectorAll('#extras button')].filter(b => b.textContent === 'Try now').length === 2 - n, n); }
     await page.keyboard.press('Escape'); steps = await search('back'); assert.match(steps[0], /about back/); assert.match(await page.textContent('#foot'), /Exa/);
     step('both out, then back again');
+    await page.click('#open-extras'); await service('Tavily').getByText('Change key').click(); await page.click('.drop'); await until(() => /TavilyBackupNot set up/.test(document.querySelector('#extras').textContent)); assert.ok(!fs.existsSync(path.join(h.data, 'search-tavily.dat'))); await page.keyboard.press('Escape');
+    step('a key can be removed');
 
     // Signing in
     await page.evaluate(() => { window.asked = []; remai.onEvent(e => e.type === 'open-url' && asked.push(e.url)); });

@@ -374,6 +374,28 @@ dialog .entry { flex-wrap: wrap; }
 .switch::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: translate .3s var(--bounce); }
 .switch[aria-checked=true] { background: var(--accent); }
 .switch[aria-checked=true]::before { translate: 18px 0; }
+.services { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
+.service { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 14px 14px 18px; }
+.service + .service { border-top: 1px solid var(--line); }
+.service > div { flex: 1; min-width: 0; line-height: 1.45; }
+.service b { display: flex; align-items: center; gap: 9px; font-weight: 500; }
+.service small { display: block; color: var(--soft); font-size: 13px; }
+.service .btn { height: 36px; }
+.role { padding: 1px 9px; border-radius: 99px; background: var(--sunken); color: var(--soft); font-size: 12px; font-weight: 400; }
+.light { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+[data-state=ready] .light { background: light-dark(#1f7a4d, #5fd39b); }
+[data-state=rest] .light { background: light-dark(#c98400, #f0b23e); }
+.btn.plain { color: var(--soft); }
+.btn.plain:hover { background: var(--sunken); color: var(--text); }
+.keyform { flex: 1 0 100%; margin-top: 6px; animation: rise .2s ease-out; }
+.keyline { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s; }
+.keyline:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.keyline .i { flex: none; width: 17px; height: 17px; color: var(--soft); }
+.keyline input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font-size: 14.5px; }
+.under { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 4px 2px; color: var(--soft); font-size: 13px; }
+.under a { color: var(--accent); }
+.under .drop { margin-left: auto; color: var(--bad); font-size: 13px; }
+.under .drop:hover { text-decoration: underline; }
 .add { padding: 14px; border: 1px dashed var(--line); border-radius: 18px; }
 .add :is(textarea, input) { width: 100%; padding: 10px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); outline: 0; resize: vertical; font-size: 14.5px; }
 .add :is(textarea, input):focus { box-shadow: inset 0 0 0 2px var(--accent); }

@@ -120,23 +120,38 @@ function foldersPart(d) {
   return out;
 }
 
+// One card, a line per service. The key field only opens when it is asked for.
+const KEY_PAGE = { exa: 'https://dashboard.exa.ai/api-keys', tavily: 'https://app.tavily.com' };
 function searchPart(d) {
-  const out = [el('h3', '', 'Web search'), el('p', 'quiet', 'Exa is used first, and Tavily steps in when Exa fails. When both are out, RemAI stops asking them until the time shown, and the model answers from what it knows. Keys are saved encrypted on this PC.')];
-  for (const s of d.search.services) {
-    const row = el('div', 'entry'), info = el('div');
-    info.append(el('b', '', s.name), el('small', s.until ? 'bad' : '', s.until ? `Resting until ${clock(s.until)}: ${s.why}` : s.key ? 'Ready, with your key' : s.needsKey ? 'Needs a free key from app.tavily.com' : 'Ready, with the small limit without a key'));
-    row.append(info);
-    if (s.until) row.append(act('Try now', () => remai.searchAgain(s.id)));
-    if (s.key) row.append(removeButton(`Remove the ${s.name} key`, () => remai.searchKey(s.id, '')));
-    out.push(row);
-    if (s.key) continue;
-    const form = el('form', 'add'), line = el('div'), key = el('input'), keep = 'key-' + s.id;
-    key.type = 'password'; key.dataset.keep = keep; key.placeholder = `${s.name} key`; key.value = X[keep] || ''; key.oninput = () => { X[keep] = key.value; };
-    line.append(key, el('button', 'btn primary', 'Save')); line.style.marginTop = 0; form.append(line);
-    form.onsubmit = async e => { e.preventDefault(); if (!key.value.trim()) return; await remai.searchKey(s.id, key.value); X[keep] = ''; drawExtras(); };
-    out.push(form);
+  const card = el('div', 'services');
+  for (const [i, s] of d.search.services.entries()) {
+    const row = el('div', 'service'), info = el('div'), name = el('b', '', s.name), open = X.editing === s.id;
+    row.dataset.state = s.until ? 'rest' : s.key || !s.needsKey ? 'ready' : 'off';
+    name.append(el('span', 'role', i ? 'Backup' : 'First choice'));
+    info.append(name, el('small', '', s.until ? `Paused until ${clock(s.until)}, ${s.why}` : s.key ? 'Ready' : s.needsKey ? 'Not set up' : 'Ready, with a small limit'));
+    row.append(el('i', 'light'), info);
+    if (s.until && !open) row.append(act('Try now', () => remai.searchAgain(s.id)));
+    const edit = el('button', s.key || open ? 'btn plain' : 'btn primary', open ? 'Cancel' : s.key ? 'Change key' : 'Add key');
+    edit.onclick = async () => { X.editing = open ? '' : s.id; X.key = ''; await drawExtras(); box.querySelector('.keyline input')?.focus(); };
+    row.append(edit);
+    if (open) row.append(keyForm(s));
+    card.append(row);
   }
-  return out;
+  return [el('h3', '', 'Web search'), el('p', 'quiet', 'If the first choice fails, the backup takes over. If both are out, the model answers from what it knows.'), card];
+}
+function keyForm(s) {
+  const form = el('form', 'keyform'), line = el('div', 'keyline'), key = el('input'), save = el('button', 'btn primary', 'Save'), under = el('div', 'under');
+  key.type = 'password'; key.autocomplete = 'off'; key.spellcheck = false; key.dataset.keep = 'key'; key.setAttribute('aria-label', `${s.name} key`);
+  key.placeholder = s.key ? 'Paste the new key' : `Paste your ${s.name} key`; key.value = X.key || '';
+  save.disabled = !key.value.trim();
+  key.oninput = () => { X.key = key.value; save.disabled = !key.value.trim(); };
+  form.onsubmit = async e => { e.preventDefault(); if (!key.value.trim()) return; await remai.searchKey(s.id, key.value); X.key = X.editing = ''; drawExtras(); };
+  line.append(icon('key'), key, save);
+  const get = el('a', '', 'Get a free key'); get.href = KEY_PAGE[s.id]; get.target = '_blank';
+  under.append(el('span', '', 'Saved encrypted on this PC.'), get);
+  if (s.key) { const gone = el('button', 'drop', 'Remove key'); gone.type = 'button'; gone.onclick = async () => { await remai.searchKey(s.id, ''); X.editing = ''; drawExtras(); }; under.append(gone); }
+  form.append(line, under);
+  return form;
 }
 
 function allowedPart(d) {
