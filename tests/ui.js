@@ -59,7 +59,8 @@ server.listen(0, '127.0.0.1', () => {
     const text = s => page.locator(s).last().textContent();
     await until(() => document.querySelector('#model-name').textContent === 'alpha:1b');
     assert.match(await text('#page'), /Work from Claude.*shows up here by itself/);
-    await page.click('#new'); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
+    assert.ok(await page.locator('#panel').isHidden() && await page.locator('#peek').isHidden(), 'no stats without a chat'); await page.keyboard.press('Control+i'); await page.keyboard.press('Control+2'); assert.equal(await page.textContent('#model-name'), 'alpha:1b');
+    await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
 
     await ask('hello');
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
@@ -133,6 +134,8 @@ server.listen(0, '127.0.0.1', () => {
     await page.keyboard.press('Control+2');
     await wait(900);
     assert.ok(loaded.has('alpha:1b'), 'a model that is writing is not unloaded');
+    assert.equal(await page.textContent('#model-name'), 'beta:2b'); assert.match(await page.textContent('#panel-body'), /^alpha:1bIs writing this reply now.*Namealpha:1b/s); assert.ok(!/beta:2b/.test(await page.textContent('#panel-body')), 'stats stay with the model that writes');
+    assert.match(await text('#foot'), /alpha:1b finishes this reply\. beta:2b takes your next message/);
     await page.locator('.item > button:first-child').nth(1).click();
     await until(() => document.querySelectorAll('.reply').length === 2);
     await page.locator('.item > button:first-child').first().click();
@@ -167,15 +170,6 @@ server.listen(0, '127.0.0.1', () => {
     await page.keyboard.press('Escape');
     step('finds, downloads and deletes a model');
 
-    // Defaults for each kind of work
-    await page.keyboard.press('Control+m');
-    await page.locator('.pickrow', { hasText: 'beta:2b' }).locator('text=Coding').click();
-    await page.locator('.pickrow', { hasText: 'gamma:3b' }).locator('text=Auditing').click();
-    await until(() => document.querySelectorAll('.uses [aria-pressed=true]').length === 2);
-    const saved = await page.evaluate(() => remai.settings()); assert.deepEqual([saved.codeModel, saved.auditModel], ['beta:2b', 'gamma:3b']);
-    await h.shot('19-defaults'); await page.keyboard.press('Escape');
-    step('a default model for each kind of work');
-
     // Look behind an older reply
     await page.locator('.item > button:first-child').nth(1).click();
     await until(() => document.querySelectorAll('.reply').length === 2);
@@ -196,7 +190,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(await page.locator('.thought .md').first().isVisible(), 'remembers opened thinking');
     await page.keyboard.press('Control+i');
     await until(() => /Written202/.test(document.querySelector('#panel-body').textContent));
-    assert.match(await text('#panel-body'), /All time/);
+    assert.ok(!/All time/.test(await text('#panel-body')));
     step('everything survives a restart');
 
     // Edit and send again

@@ -31,23 +31,12 @@ function drawShop() {
   const body = el('div', 'scroll');
   if (S.models.length) body.append(el('h3', '', 'On this PC'), ...S.models.map(m => {
     const row = el('div', 'entry'), info = el('div');
-    info.append(el('b', '', m.name), el('small', '', `${gb(m.size)}${speedOf(m.name)}`));
+    info.append(el('b', '', m.name), el('small', '', `${gb(m.size)}${speedOf(m.name)}${P.totals[m.name] ? ` · ${fmt.n(P.totals[m.name].replies)} replies, ${fmt.n(P.totals[m.name].tokens)} tokens written` : ''}`));
     row.append(info, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }));
     if (m.name === S.model) row.insertBefore(el('small', 'fit good', 'In use'), row.lastChild);
     else { const b = el('button', 'chip', 'Use'); b.onclick = () => { shop.close(); pick(m.name); }; row.insertBefore(b, row.lastChild); }
     return row;
   }));
-  if (S.models.length > 1) {
-    const jobs = el('div', 'entry picks');
-    for (const [key, name] of USES) {
-      const line = el('label'), pick = el('select');
-      pick.append(new Option(key === 'jobModel' ? 'The one in the chat' : 'Same as everyday', ''), ...S.models.map(m => new Option(m.name, m.name)));
-      pick.value = S.models.some(m => m.name === S.defaults[key]) ? S.defaults[key] : '';
-      pick.onchange = () => setDefault(key, pick.value);
-      line.append(name, pick); jobs.append(line);
-    }
-    body.append(el('h3', '', 'Defaults'), el('p', 'quiet', 'The model for each kind of work. Claude follows this for every job it sends here.'), jobs);
-  }
   if (S.pull) {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', S.pull.finished ? S.pull.message : `Downloading ${S.pull.name}`));

@@ -1,6 +1,6 @@
 // What Claude sends here: every job with its project, its thread and how it
 // went. This is the first thing on screen; a chat of your own is one click away.
-const W = { projects: [], drawn: '', folded: new Set(), adding: null, problem: '' };
+const W = { projects: [], drawn: '', opened: new Set(), stopping: null, folded: new Set(), adding: null, problem: '' };
 const KIND = { general: 'Everyday', code: 'Coding', audit: 'Auditing' };
 const STATEWORD = { waiting: 'Waiting for its turn', running: 'Working', done: 'Done', failed: 'Did not work', stopped: 'Stopped by you', lost: 'Broke off' };
 const active = j => j.state === 'running' || j.state === 'waiting';
@@ -13,7 +13,7 @@ async function loadProjects() { W.projects = await remai.projects(); drawList();
 // place: 'work', or the id of a project. With a thread, only the work of that thread.
 async function go(place, thread) {
   S.drafts.set(S.id, $('input').value);
-  Object.assign(S, { id: null, chat: null, place, thread: thread || null, into: null });
+  Object.assign(S, { id: null, chat: null, place, thread: thread || null });
   live = null; W.drawn = W.note = ''; W.adding = null; W.problem = '';
   showChat(); drawList(); drawPage();
   $('page').scrollTop = 0;
@@ -59,7 +59,7 @@ function threadsOf(items) {
 /* ---------- Pages ---------- */
 function jobRow(c, withProject) {
   const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
-  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')}` : 'Changes files') : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
     if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
@@ -87,9 +87,8 @@ function drawPage() {
   const project = W.projects.find(p => p.id === S.place);
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place) && (!thread || c.job.thread === thread));
-  const chats = project && !thread ? S.list.filter(c => !c.job && c.project === project.id) : [];
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([S.loaded, S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const old = page.scrollTop, out = [];
@@ -100,8 +99,7 @@ function drawPage() {
     head.append(path, el('h2', '', thread));
   } else if (project) {
     const name = el('h2', '', project.name);
-    head.append(name, el('p', 'quiet', project.folder));
-    tools.append(pageButton('New chat in this project', 'plus', () => newChat(project.id)));
+    head.append(name, el('p', 'quiet', project.folder), modelsPart(project));
     if (!project.linked) tools.append(pageButton('Let Claude send work from here', 'plug', async e => {
       const b = e.currentTarget; working(b, 'Setting it up in Claude'); W.problem = '';
       try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
@@ -137,9 +135,9 @@ function drawPage() {
       s.append(label, ...done.map(c => jobRow(c)));
       out.push(s);
     }
-    if (chats.length) { const s = el('section'); s.append(el('h3', '', 'Your chats'), ...chats.map(c => { const b = el('button', 'job'); const i = el('span', 'about'); i.append(el('b', '', c.title)); const e = el('span', 'end'); e.append(el('time', '', when(c.updatedAt))); b.append(i, e); b.onclick = () => open(c.id); return b; })); out.push(s); }
-    if (!jobs.length && !chats.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Ask Claude in this project to hand something to RemAI. It shows up here by itself.' : 'Let Claude send work from here first, with the button above.'));
+    if (!jobs.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Ask Claude in this project to hand something to RemAI. It shows up here by itself.' : 'Let Claude send work from here first, with the button above.'));
   } else {
+    if (thread) out.push(threadCode(jobs));
     let last;
     for (const c of past.slice(0, 200)) {
       const g = group(c.updatedAt);
@@ -148,8 +146,28 @@ function drawPage() {
     }
     if (W.adding) out.splice(1, 0, addCard());
   }
-  page.firstElementChild.replaceChildren(...out);
+  // The top and the code stay in place while jobs move on, so an open list of models or a place in the code is not lost.
+  head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, !jobs.length]);
+  const box = page.firstElementChild, nodes = out.filter(Boolean).map(n => (n.keep && [...box.children].find(x => x.keep === n.keep)) || n);
+  for (const x of [...box.children]) if (!nodes.includes(x)) x.remove();
+  nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
   page.scrollTop = old;
+}
+
+// Which model does Claude's work in this project. Left alone, the defaults hold.
+const USES = [['general', 'Everyday'], ['code', 'Coding'], ['audit', 'Auditing']];
+function modelsPart(p) {
+  const box = el('div', 'may models'), words = el('div'), picks = el('div', 'picks');
+  words.append(el('b', '', 'Models for Claude\'s work here'), el('small', '', 'Claude says what kind of work a job is, and the model chosen for it does the job.'));
+  for (const [kind, name] of USES) {
+    const line = el('label'), pick = el('select');
+    pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => new Option(m.name, m.name)));
+    pick.value = S.models.some(m => m.name === p.models?.[kind]) ? p.models[kind] : '';
+    pick.onchange = async () => { await remai.projectModel(p.id, kind, pick.value); loadProjects(); };
+    line.append(name, pick); picks.append(line);
+  }
+  box.append(words, picks);
+  return box;
 }
 
 /* ---------- Adding a project ---------- */
@@ -194,25 +212,88 @@ function jobCard(c) {
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done, so there is no answer. A new try stands on its own in the list.'));
   if (j.doing) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
+  if (active(j)) {
+    if (j.change) card.append(el('p', '', 'Nothing is in the files yet. The code shows up below while it is written.'));
+    const row = el('div', 'answers'), b = pageButton('Stop this job', 'close', () => { W.stopping = c.id; working(b, 'Stopping'); remai.stop(c.id); });
+    if (W.stopping === c.id) working(b, 'Stopping');
+    row.append(b); card.append(row);
+  }
   if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }));
   return card;
 }
+/* ---------- Code, as lines taken out and put in ---------- */
+const lineCount = t => (t ? t.split('\n').length : 0);
+function plusMinus(files) {
+  const n = files.flatMap(f => f.blocks).reduce((n, b) => [n[0] + lineCount(b.now), n[1] + lineCount(b.old)], [0, 0]);
+  return [`+${fmt.n(n[0])}`, `−${fmt.n(n[1])}`];
+}
+function fileNode(path, about, files) {
+  const d = el('details', 'file'), label = el('summary'), [plus, minus] = plusMinus(files); label.title = path;
+  label.append(icon('down'), el('b', '', path.split(/[\\/]/).pop()), el('small', '', about), el('span', 'plus', plus), el('span', 'minus', minus));
+  d.append(label);
+  return d;
+}
+function codeLines(blocks) {
+  const code = el('pre');
+  for (const b of blocks) {
+    if (b.line) code.append(el('i', '', `Line ${b.line}`));
+    for (const [tag, t] of [['del', b.old], ['ins', b.now]]) if (t) for (const l of t.split('\n')) code.append(el(tag, '', l || ' '));
+  }
+  return code;
+}
+// The code in a reply, also while it is still being written. The form is the one in lib/edits.js.
+function codeWritten(text) {
+  const out = []; let words = [], file = '', b = null, at = '';
+  const said = () => { const t = words.join('\n').trim(); words = []; if (t) out.push(el('p', '', t)); };
+  const show = () => {
+    let old = b.old, now = b.now; b = null;
+    if (at === 'done') while (old.length && now.length && old[0].trimEnd() === now[0].trimEnd()) { old = old.slice(1); now = now.slice(1); }
+    if (at === 'done') while (old.length && now.length && old.at(-1).trimEnd() === now.at(-1).trimEnd()) { old = old.slice(0, -1); now = now.slice(0, -1); }
+    const f = { blocks: [{ old: old.join('\n'), now: now.join('\n') }] }, d = fileNode(file || 'Code', '', [f]);
+    d.open = true; d.append(codeLines(f.blocks)); out.push(d);
+  };
+  for (const l of text.replace(/\r\n/g, '\n').split('\n')) {
+    const name = !b && /^[ \t#*`]*FILE:[ \t]*[`"*]*([^`"*]+)/.exec(l);
+    if (name) { said(); file = name[1].trim(); }
+    else if (!b && /^<{5,9} ?OLD/.test(l)) { said(); b = { old: [], now: [] }; at = 'old'; }
+    else if (!b) { if (!/^\s*```/.test(l)) words.push(l); }
+    else if (at === 'old' && /^={5,9}[ \t]*$/.test(l)) at = 'now';
+    else if (at === 'now' && /^>{5,9} ?NEW/.test(l)) { at = 'done'; show(); }
+    else b[at].push(l);
+  }
+  if (b) show();
+  said();
+  return out;
+}
+// Every file the jobs of a thread changed, with what each job did to it.
+function threadCode(jobs) {
+  const files = new Map();
+  for (const c of [...jobs].reverse()) if (!c.job.undone) for (const f of c.job.changes || []) files.set(f.path, [...files.get(f.path) || [], { ...f, title: c.title }]);
+  if (!files.size) return null;
+  const box = el('section', 'changes');
+  box.keep = JSON.stringify([S.place, S.thread, [...files]]);
+  box.append(el('h3', '', `Code changed in this thread ${plusMinus([...files.values()].flat()).join(' ')}`));
+  for (const [path, list] of files) {
+    const d = fileNode(path, [list[0].made && 'new file', plural(list.length, 'job')].filter(Boolean).join(' · '), list), key = S.place + S.thread + path;
+    for (const f of list) d.append(el('p', 'by', f.title), codeLines(f.blocks));
+    d.open = W.opened.has(key); d.ontoggle = () => { if (d.isConnected) W.opened[d.open ? 'add' : 'delete'](key); };
+    box.append(d);
+  }
+  return box;
+}
 // What the job did to the files, line by line, and the way back.
 function changesPart(j, undo) {
-  const box = el('section', 'changes'), top = el('div', 'answers'), count = f => f.blocks.reduce((n, b) => [n[0] + (b.now ? b.now.split('\n').length : 0), n[1] + (b.old ? b.old.split('\n').length : 0)], [0, 0]);
+  const box = el('section', 'changes'), top = el('div', 'answers');
   if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
-  top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed`));
+  top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed ${plusMinus(j.changes).join(' ')}`));
   if (!j.undone) top.append(pageButton('Undo these changes', 'retry', async e => {
     working(e.currentTarget, 'Undoing');
     try { await undo(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
   }));
   box.append(top);
   for (const f of j.changes) {
-    const d = el('details', 'file'), label = el('summary'), [plus, minus] = count(f), name = el('b', '', f.path.split(/[\\/]/).pop()); label.title = f.path; d.open = j.changes.length < 4;
-    label.append(icon('down'), name, el('small', '', f.made ? 'new file' : ''), el('span', 'plus', `+${plus}`), el('span', 'minus', `−${minus}`));
-    const code = el('pre');
-    for (const b of f.blocks) { code.append(el('i', '', `Line ${b.line}`)); if (b.old) for (const l of b.old.split('\n')) code.append(el('del', '', l || ' ')); if (b.now) for (const l of b.now.split('\n')) code.append(el('ins', '', l || ' ')); }
-    d.append(label, code); box.append(d);
+    const d = fileNode(f.path, f.made ? 'new file' : '', [f]); d.open = j.changes.length < 4;
+    d.append(codeLines(f.blocks)); box.append(d);
   }
   return box;
 }
@@ -220,5 +301,5 @@ function refreshJobCard() {
   const old = $('thread').querySelector('.jobcard'), fresh = S.chat && old && jobCard(S.chat);
   if (fresh && fresh.textContent !== old.textContent) old.replaceWith(fresh);
 }
-function newChat(into = null) { S.into = into; open(null); }
+function newChat() { open(null); }
 $('home').onclick = () => go('work');

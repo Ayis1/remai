@@ -10,10 +10,10 @@
 <body>
 <aside id="sidebar">
   <div class="bar drag"><span class="brand">RemAI</span></div>
-  <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude<span id="count" hidden></span></button>
   <button id="new" class="row"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
   <label class="field"><svg class="i search" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg><input id="search" type="text" placeholder="Search" aria-label="Search work and chats" spellcheck="false"></label>
-  <nav id="list" aria-label="Projects and chats"></nav>
+  <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude<span id="count" hidden></span></button>
+  <nav id="list" aria-label="Claude's projects and your chats"></nav>
   <button id="open-extras" class="row"><svg class="i plug" viewBox="0 0 24 24"><path d="M9 3.500v4M15 3.500v4M6.500 7.500h11v4a5.500 5.500 0 0 1-11 0zM12 17v3.500"/></svg>Connectors and skills</button>
 </aside>
 <main>
@@ -24,7 +24,7 @@
     <span class="grow"></span>
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
-      <button id="peek" class="icon" aria-pressed="true" title="Show or hide what the model is doing (Ctrl I)" aria-label="Show or hide what the model is doing"><svg class="i pulse" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
+      <button id="peek" class="icon" aria-pressed="true" title="Show or hide the stats of this chat (Ctrl I)" aria-label="Show or hide the stats of this chat"><svg class="i pulse" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
     </div>
   </header>
   <div id="page" hidden><div></div></div>

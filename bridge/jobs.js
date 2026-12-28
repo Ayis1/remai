@@ -6,7 +6,7 @@ const { Store } = require('../lib/store');
 const { Ollama } = require('../lib/ollama');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
-const { Projects, inside } = require('../lib/projects');
+const { Projects, modelFor, inside } = require('../lib/projects');
 const unreal = require('../lib/unreal');
 const { Edits, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
@@ -27,10 +27,10 @@ class Jobs {
     this.rules = RULES;
     this.queue = Promise.resolve();
   }
-  // The model the user chose for this kind of work in RemAI.
-  defaultModel(kind) {
+  // The model the user chose in RemAI for this kind of work in this project.
+  defaultModel(kind, names) {
     let s = {}; try { s = JSON.parse(fs.readFileSync(path.join(this.root, 'settings.json'), 'utf8')); } catch { /* none yet */ }
-    return { code: s.codeModel, audit: s.auditModel }[kind] || s.jobModel || s.model;
+    return modelFor(kind, this.projects.at(this.from.folder), s, names);
   }
   // The project and thread in Claude this work belongs to.
   place(thread) {
@@ -51,7 +51,7 @@ class Jobs {
   async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, check, new_files = [], look_at = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
-    model = model || this.defaultModel(kind) || names[0];
+    model = model || this.defaultModel(kind, names) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
     // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95
     const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))].map(f => {
@@ -116,7 +116,7 @@ class Jobs {
         progress(i, rounds.length, part.map(f => path.basename(f.path)).join(', '));
         const ask = (m, text = task, thinking = think) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think: thinking, web: false, files: part, alone: true }); });
         let reply = await ask(state.model);
-        const small = this.defaultModel() || names[0];
+        const small = this.defaultModel('general', names) || names[0];
         if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
           await this.ollama.unload([state.model]);
           Object.assign(job, { stalled: false, since: Date.now(), count: -1 });

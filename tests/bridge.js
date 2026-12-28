@@ -71,6 +71,8 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('.job'); await until(() => document.querySelector('.reply'));
     assert.match(await page.textContent('.user'), /Claudea\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
     await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
+    assert.ok(await page.locator('#dock').isHidden() && !await page.locator('#thread [data-act=edit], #thread [data-act=retry]').count(), 'work from Claude is only watched');
+    assert.match(await page.textContent('#panel-body'), /^tool:1bWrote this reply/); assert.equal(await page.evaluate(() => remai.send({ id: S.id, text: 'x', model: 'tool:1b' })), null);
     await h.shot('14-job');
     assert.match(await page.textContent('.jobcard'), /Work›game›Fix the "jump"Done · Auditing · tool:1b · 1,000 tokens read · 3 written/);
     step('a job from Claude is filed under its project and thread');
@@ -80,8 +82,7 @@ server.listen(0, '127.0.0.1', () => {
     await h.shot('17-add-project');
     await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node [^ ]*remai.bridge.server\.js$/);
-    await page.click('text=New chat in this project'); await h.ask('about the site'); await h.finished();
-    await page.click('#list .project >> nth=1'); await until(() => /Your chatsabout the site/.test(document.querySelector('#page').textContent));
+    assert.equal(await page.locator('#page >> text=New chat').count(), 0); assert.match(await page.textContent('#list'), /^Claude's projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('text=Remove from the list'); await page.click('text=Its jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     step('adds other projects from Claude and connects them');
 
@@ -89,7 +90,8 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(r, /## .*a\.cpp\nw0.*## .*b\.cpp\nw0.*2 of 2 parts/s);
     assert.ok(!/apple/.test(JSON.stringify(sent.at(-1).messages)), 'parts do not see each other');
     await until(() => document.querySelectorAll('.sub').length === 2); await page.click('#list .sub >> text=Second thing');
-    await until(() => document.querySelector('#page h2').textContent === 'Second thing' && document.querySelectorAll('.job').length === 1); await h.shot('25-thread');
+    await until(() => document.querySelector('#page h2').textContent === 'Second thing' && document.querySelectorAll('.job').length === 1);
+    assert.match(await page.textContent('#panel-body'), /This threadJobs1.*Models in this thread.*tool:1b1/); assert.ok(await page.locator('#tabs').isHidden()); await h.shot('25-thread');
     r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
     step('one job for many or long files');
     for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { kind: 'general', title: 't', task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }
@@ -107,11 +109,10 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(await page.textContent('#count'), '2'); assert.ok(await page.locator('.project.busy').count());
     await h.shot('16-work'); await h.shot('16-work-light', 'light');
     await page.click('.now .job >> nth=0'); await until(() => /w9 /.test(document.querySelector('.reply.live')?.textContent || ''));
-    await page.keyboard.press('Escape'); assert.match(await job, /user stopped the job/);
+    await page.keyboard.press('Escape'); await wait(1500); assert.ok(await page.locator('.reply.live').count(), 'Escape does not stop work from Claude');
+    await page.click('text=Stop this job'); assert.match(await job, /user stopped the job/);
     assert.match(await queued, /w0 w1 w2/); await until(() => !document.querySelector('.item.busy') && /Stopped by you/.test(document.querySelector('.jobcard').textContent));
     step('can be watched and stopped in the app');
-    await h.ask('and now?'); await h.finished(); assert.ok(sent.at(-1).messages.length > 2);
-    step('can be continued in the app');
 
     await page.click('#new'); await h.ask('my private plan'); await h.finished();
     assert.ok(!/private plan/.test(await use('shared_chats', {})));
@@ -131,8 +132,11 @@ server.listen(0, '127.0.0.1', () => {
       const s = await page.textContent('.step'); assert.match(s, want); assert.ok(!/hush/.test(s));
     }
     step('the local model reads the project and notes from Claude');
-    await page.keyboard.press('Control+m'); await page.click('text=Get more models');
-    await page.locator('.picks select').nth(1).selectOption('code:2b'); await page.locator('.picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
+    await page.evaluate(() => remai.settings({ jobModel: 'tool:1b', codeModel: 'tool:1b' }));
+    await page.keyboard.press('Control+m'); assert.ok(!/Everyday|Coding|Auditing/.test(await page.textContent('#models'))); await page.keyboard.press('Escape');
+    await page.click('#list .project'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.picks')?.textContent || ''));
+    await page.locator('.picks select').nth(1).selectOption('code:2b'); await page.locator('.picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.projects())[0].models?.audit === 'code:2b');
+    assert.equal((await page.evaluate(() => remai.settings())).codeModel, 'tool:1b', 'the defaults stay as they were'); await h.shot('32-project');
     assert.match(await use('local_job', { task: 'x', kind: 'code', title: 'c' }), /Written by code:2b/); assert.match(await use('local_job', { kind: 'general', title: 't', task: 'x' }), /Written by tool:1b/);
     assert.match(await use('local_job', { task: 'x', kind: 'audit', title: 'a' }), /Written by code:2b/);
     step('each kind of work uses the model chosen for it');
@@ -149,11 +153,16 @@ server.listen(0, '127.0.0.1', () => {
     r = await edit({ files: ['src/c.cpp'], new_files: ['src/new.h'], title: 'Rename one' });
     assert.match(r, /^Changed by code:2b.*c\.cpp\n@@ line 1\n-int one;\n\+int uno;\n\+int extra;.*new\.h \(new\)/s);
     assert.equal(text('src/c.cpp'), 'int uno;\r\nint extra;\r\nint two;\r\nint two;\r\n'); assert.equal(text('src/new.h'), '#pragma once\n');
-    await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed.*c\.cpp\+2−2/.test(document.querySelector('.changes')?.textContent || ''));
+    await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed \+3 −2.*c\.cpp\+2−2/.test(document.querySelector('.changes')?.textContent || ''));
     assert.equal(await page.locator('#thread .reply h1, #thread .reply h2, #thread .reply blockquote').count(), 0); assert.ok(await page.locator('.changes').isVisible());
     await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
     assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
+    assert.match(await page.textContent('#thread .reply .file'), /c\.cpp\+2−1int one;int uno;int extra;/);
     step('changes files for Claude, shows the change and undoes it');
+    put('src/d.cpp', 'int d;\n'); replies.push(block('src/d.cpp', 'int d;', 'int dd;')); await edit({ files: ['src/d.cpp'], title: 'Longer name' });
+    await page.click('.path >> text=Changes'); await until(() => /Code changed in this thread \+1 −1d\.cpp1 job/.test(document.querySelector('#page .changes')?.textContent || ''));
+    await page.click('#page .file summary'); assert.match(await page.textContent('#page .file[open]'), /Longer nameLine 1int d;int dd;/); await h.shot('33-thread-code');
+    step('a thread shows all code its jobs changed');
     replies.push(block('src/c.cpp', 'end', 'fin')); r = await edit({ files: ['src/c.cpp:3-4'], look_at: ['src/a.cpp', 'src/c.cpp:1-1'] });
     assert.match(r, /@@ line 4\n-end\n\+fin/); assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nfin\r\n');
     assert.match(sent.at(-1).messages.at(-1).content, /c\.cpp, lines 3 to 4[\s\S]*a\.cpp \(only to read/); put('src/c.cpp', 'int one;\r\nint two;\r\nint two;\r\nend\r\n');
@@ -178,6 +187,15 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => !document.querySelector('.reply.live') && /Broke off.*closed or restarted/.test(document.querySelector('.jobcard').textContent), null, 15000);
     assert.equal(await page.locator('#thread .wait:visible').count(), 0); await h.shot('31-broke-off');
     step('a job that was closed halfway says so, also on its open page');
+
+    // Three quiet days: shown under Earlier work, while the chat itself keeps its thread
+    const old = { ...gone, id: require('crypto').randomUUID(), title: 'Long ago', beat: undefined, updatedAt: Date.now() - 4 * 864e5, job: { ...gone.job, state: 'done', thread: 'Old thing' } };
+    fs.writeFileSync(path.join(dirOf, old.id + '.json'), JSON.stringify(old));
+    await page.click('#list .project'); if (!await page.locator('.sub').count()) await page.click('.fold'); await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work') && !/Old thing/.test(document.querySelector('#list').textContent) && /Earlier work.*Long agoOld thing/.test(document.querySelector('#page').textContent));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dirOf, old.id + '.json'), 'utf8')).job.thread, 'Old thing');
+    await use('local_job', { task: 'again', kind: 'general', title: 'Picked up again', thread: 'Old thing' });
+    await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Old thing') && ![...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work'));
+    step('quiet threads gather under Earlier work, and come back when Claude goes on');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);

@@ -32,6 +32,7 @@ strong, b { font-weight: 600; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 ::placeholder { color: var(--soft); opacity: 1; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; border: 4px solid transparent; background-clip: content-box; }
 .grow { flex: 1; }
 /* The interface is not text to select. What someone wrote, and what is worth copying, is. */
@@ -79,7 +80,7 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 #sidebar { width: 264px; flex: none; display: flex; flex-direction: column; padding: 0 12px 14px; border-right: 1px solid var(--line); font-size: 14.5px; }
 .no-side #sidebar { display: none; }
 .brand { padding-left: 6px; font-weight: 600; font-size: 19px; letter-spacing: -.035em; }
-#new { margin-bottom: 10px; }
+#new { margin-bottom: 10px; } #home { margin-top: 12px; }
 .field { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 13px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s; cursor: text; }
 .field .i { color: var(--soft); }
 .field:hover { box-shadow: inset 0 0 0 1px var(--soft); }
@@ -166,9 +167,8 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .jobcard p { margin: 6px 0 0; } .jobcard p b { color: var(--text); }
 .jobcard:is(.failed, .lost) p b { color: var(--bad); }
 .checked { margin-top: 10px; } .checked summary { width: fit-content; cursor: pointer; } .checked .good { color: light-dark(#0f7350, #5fcf9f); } .checked .bad { color: var(--bad); }
-.raw { margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: 14px; background: var(--surface); font: 12.5px/1.65 'Cascadia Code', Consolas, monospace; }
 .may { display: flex; align-items: center; gap: 16px; max-width: 520px; margin-top: 18px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.may div { flex: 1; line-height: 1.45; } .may b { display: block; font-weight: 500; } .may small { color: var(--soft); font-size: 13px; }
+.may div { flex: 1; line-height: 1.45; } .may b { display: block; font-weight: 500; } .may.models { flex-direction: column; align-items: stretch; gap: 12px; } .may .picks { display: grid; gap: 8px; } .may small { color: var(--soft); font-size: 13px; }
 .changes { margin-top: 16px; } .changes .answers { justify-content: space-between; margin: 0 0 8px; } .changes .answers b { color: var(--text); }
 .file { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
 .file summary { display: flex; align-items: center; gap: 9px; padding: 9px 14px; color: var(--text); list-style: none; cursor: pointer; } .file summary small { flex: 1; color: var(--soft); }
@@ -177,6 +177,8 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .file pre > * { display: block; width: max-content; min-width: 100%; padding: 0 14px; text-decoration: none; } .file pre i { padding-block: 8px 3px; color: var(--soft); font-style: normal; }
 .file ins { background: color-mix(in srgb, light-dark(#1f7a4d, #5fd39b) 14%, transparent); } .file del { background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .file ins::before { content: "+ "; } .file del::before { content: "- "; }
+.file .by { margin: 0; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; } .file .by + pre { border-top: 0; }
+.md > .file { margin-bottom: 10px; }
 .file .plus { color: light-dark(#1f7a4d, #5fd39b); } .minus { color: var(--bad); }
 .path { display: flex; flex-wrap: wrap; gap: 7px; } .path button { padding: 0; color: var(--accent); } .path button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .user.claude { justify-content: flex-start; } .user.claude > div { max-width: 100%; background: none; border: 1px solid var(--line); }
@@ -317,6 +319,7 @@ main { isolation: isolate; }
 #notice { margin-bottom: 12px; padding: 13px 18px; border-radius: 16px; background: var(--sunken); font-size: 14.5px; }
 #notice .chip { display: inline-flex; margin-left: 12px; }
 #down { position: absolute; left: 50%; bottom: 178px; margin-left: -18px; }
+#dock[hidden] ~ #down { bottom: 24px; }
 #ready { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--soft); }
 #ready.on, #ready.loading { background: var(--accent); border-color: var(--accent); }
 #ready.loading { animation: glow 4s ease-in-out infinite; }
@@ -417,16 +420,11 @@ button.text { padding: 0; color: var(--accent); font-size: 14px; font-weight: 50
 #models { right: 0; bottom: calc(100% + 10px); width: 400px; max-width: 100%; max-height: 60vh; overflow-y: auto; line-height: 1.4; }
 .pickrow { position: relative; border-radius: 12px; }
 .pickrow:hover, .pickrow:focus-within { background: var(--sunken); }
-.pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px 36px; border-radius: 12px; text-align: left; }
+.pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border-radius: 12px; text-align: left; }
 .pick:focus-visible { outline-offset: -3px; }
-.uses { position: absolute; left: 12px; bottom: 8px; display: flex; gap: 5px; }
-.uses button { height: 23px; padding: 0 10px; border-radius: 99px; color: var(--soft); font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--line); }
-.uses button:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--soft); }
-.uses [aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); box-shadow: none; }
 #models b { font-weight: 500; }
 #models kbd { margin-left: auto; }
 #models .tick { color: var(--accent); stroke-width: 3; }
-#models p { margin: 8px 12px 6px; color: var(--soft); font-size: 13px; }
 progress { display: block; appearance: none; width: calc(100% - 24px); height: 6px; margin: 6px 12px; }
 progress::-webkit-progress-bar { background: var(--sunken); border-radius: 99px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }

@@ -47,7 +47,6 @@ const S = {
   place: 'work',       // the page on screen when there is no chat: 'work' or a project
   thread: null,        // the thread of that project, when only its work is shown
   shut: new Set(),     // projects whose threads are folded away in the sidebar
-  into: null,          // the project a new chat will belong to
   asking: new Set(),   // conversations waiting for a yes or no
   openThought: false,
   defaults: {},        // the model for each kind of work
@@ -61,8 +60,8 @@ let live = null;       // the reply element being written to
 marked.use({ gfm: true, breaks: true });
 
 function markdown(target, text) {
-  // Blocks that change files (lib/edits.js) are shown as they were written, not read as headings and quotes.
-  if (/^<{5,9} ?OLD/m.test(text)) { const pre = el('pre', 'raw'); pre.textContent = text; target.replaceChildren(pre); return; }
+  // Blocks that change files (lib/edits.js) are shown as the code they change, not read as headings and quotes.
+  if (/^<{5,9} ?OLD/m.test(text)) { target.replaceChildren(...codeWritten(text)); return; }
   target.innerHTML = DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: ['style', 'form', 'input', 'button'], FORBID_ATTR: ['style', 'class', 'id'], ADD_ATTR: ['data-lang'] });
   for (const code of target.querySelectorAll('pre > code')) {
     const lang = code.dataset.lang || '';
@@ -91,10 +90,11 @@ function iconButton(act, label) {
   return b;
 }
 
+const fromClaude = () => S.chat?.from === 'claude'; // work from Claude is steered from Claude, so it is only watched here
 function replyNode(m, writing) {
   const node = el('div', 'reply');
   const actions = el('div', 'actions');
-  actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
+  actions.append(iconButton('copy', 'Copy'), ...(fromClaude() ? [] : [iconButton('retry', 'Answer again with the chosen model')]), iconButton('look', 'Look behind this reply'), el('span'));
   const wait = el('div', 'wait');
   wait.append(alive(), el('span'), el('time'));
   node.append(el('div', 'parts'), wait, el('div', 'note'), actions);
@@ -123,8 +123,7 @@ function updateReply(node, m, writing) {
 function showChat() {
   const c = S.chat;
   document.body.classList.toggle('empty', !c && !S.place);
-  $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = !c && !!S.place;
-  $('hello').textContent = S.into ? `New chat in ${projectName(S.into)}` : 'What\'s on your mind?';
+  $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = c ? fromClaude() : !!S.place;
   $('title').textContent = c ? c.title : '';
   $('shared').textContent = c?.from === 'claude' ? 'Job from Claude' : 'Shared with Claude';
   $('shared').hidden = !c?.shared;
@@ -171,7 +170,7 @@ function mineActions(m, i, row) {
     back.onclick = go(m.version - 1); next.onclick = go(m.version + 1);
     box.append(back, el('span', '', `${m.version + 1} / ${m.versions.length}`), next);
   }
-  box.append(copy, edit);
+  box.append(copy, ...(fromClaude() ? [] : [edit]));
   return box;
 }
 function editMessage(m, i, row) {
@@ -218,8 +217,7 @@ function paint() {
 /* ---------- Chats ---------- */
 async function open(id) {
   S.drafts.set(S.id, $('input').value);
-  S.id = id; S.place = null;
-  if (id) S.into = null;
+  S.id = id; S.place = S.thread = null;
   live = null; // text for the chat being left must not land in the next one
   const chat = id ? await remai.open(id) : null;
   if (S.id !== id) return; // another chat was picked meanwhile
@@ -236,12 +234,12 @@ async function submit() {
   if (!text.trim()) return;
   if (!S.model) return openModels();
   $('input').value = ''; grow();
-  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden, into: S.into }));
+  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
 }
 function begin(chat) {
   if (!chat) return;
   S.drafts.delete(S.id);
-  S.id = chat.id; S.chat = chat; S.place = S.into = null;
+  S.id = chat.id; S.chat = chat; S.place = S.thread = null;
   S.busy.add(chat.id);
   showChat(); refreshList();
 }
@@ -293,7 +291,7 @@ function outsideChange(e) {
       live.message = last; updateReply(live, last, e.working);
       if (!e.working) live = null;
       if (follow) toBottom();
-      controls(); refreshList(); inspect(last); loadNetwork();
+      controls(); refreshList(); if (!P.replyId || P.replyId === last.id) inspect(last); loadNetwork();
       return;
     }
     const keep = follow, y = scroller.scrollTop;
@@ -312,6 +310,7 @@ async function refreshList() {
   }
   if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
   drawList(); drawPage(); refreshJobCard();
+  if (!S.chat && S.thread) drawPanel();
   const n = S.list.filter(c => c.job && active(c.job)).length;
   $('count').textContent = n; $('count').hidden = !n;
 }
@@ -327,10 +326,10 @@ function drawList() {
   const q = $('search').value.trim().toLowerCase();
   $('home').classList.toggle('on', S.place === 'work');
   // Jobs live in their projects. A search finds everything.
-  const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''}`.toLowerCase().includes(q) : !c.job));
+  const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job));
   const out = [];
   if (!q) {
-    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
+    const h = el('h3', 'with', 'Claude\'s projects'), add = iconButton('plus', 'Add a project Claude works in'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
     out.push(h, ...projectRows());
     if (!W.projects.length) out.push(el('p', '', 'Add a folder Claude works in.'));
     if (items.length) out.push(el('h3', 'gap', 'Your chats'));
@@ -405,7 +404,7 @@ const gb = n => (n / 1e9).toFixed(1) + ' GB';
 async function refreshModels() {
   try { S.models = await remai.models(); } catch { S.models = []; }
   if (!S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
-  controls(); drawModels();
+  controls(); drawModels(); drawPage();
 }
 
 function pick(name) {
@@ -415,7 +414,7 @@ function pick(name) {
   S.model = name;
   remai.settings({ model: name });
   $('notice').hidden = true;
-  controls(); loadDetails();
+  controls(); drawPanel();
 }
 
 function openModels() {
@@ -437,10 +436,9 @@ function drawModels() {
     if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
     if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }
     b.onclick = () => pick(m.name);
-    row.append(b, useChips(m.name));
+    row.append(b);
     return row;
   });
-  if (S.models.length) out.push(el('p', '', 'Everyday, Coding and Auditing mark your defaults. Claude uses them for the work it sends here.'));
   if (S.models.some(m => m.loaded)) {
     const free = el('button');
     const label = el('span');
@@ -455,20 +453,6 @@ function drawModels() {
   out.push(el('hr'), more);
   menu.replaceChildren(...out);
   if (focused >= 0) buttons()[focused]?.focus();
-}
-
-// The kinds of work, and the setting that holds the model for each.
-const USES = [['jobModel', 'Everyday'], ['codeModel', 'Coding'], ['auditModel', 'Auditing']];
-async function setDefault(key, name) { S.defaults = await remai.settings({ [key]: name }); drawModels(); drawShop(); }
-function useChips(name) {
-  const box = el('span', 'uses');
-  for (const [key, word] of USES) {
-    const on = S.defaults[key] === name, b = el('button', '', word);
-    b.setAttribute('aria-pressed', on); b.title = on ? `The default for ${word.toLowerCase()}` : `Make it the default for ${word.toLowerCase()}`;
-    b.onclick = e => { e.stopPropagation(); setDefault(key, on ? '' : name); };
-    box.append(b);
-  }
-  return box;
 }
 
 async function download(name) {
@@ -496,7 +480,8 @@ function controls() {
   $('web').setAttribute('aria-pressed', S.web);
   $('project').hidden = !tools || !X.data?.folders.length;
   $('project').setAttribute('aria-pressed', S.project);
-  $('foot').textContent = [S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. Its searches go to Exa, or to Tavily when Exa fails.') : '',
+  const still = busy && live?.message.model; // a reply stays with the model it was sent to
+  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. Its searches go to Exa, or to Tavily when Exa fails.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
@@ -515,7 +500,7 @@ $('project').onclick = () => { S.project = !S.project; remai.settings({ project:
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
-const togglePanel = () => { showPanel(!P.open); remai.settings({ panel: P.open }); };
+const togglePanel = () => { if (!panelOf()) return; showPanel(!P.open); remai.settings({ panel: P.open }); };
 $('peek').onclick = togglePanel;
 $('models').onkeydown = e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -549,11 +534,11 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') {
     if (!$('models').hidden || !$('ctx').hidden) { $('models').hidden = $('ctx').hidden = true; controls(); }
-    else if (S.busy.has(S.id)) remai.stop(S.id);
+    else if (S.busy.has(S.id) && !fromClaude()) remai.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
-  else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
-  else if (e.ctrlKey && k >= '1' && k <= '9') { const m = S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
+  else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('dock').hidden) return; if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
+  else if (e.ctrlKey && k >= '1' && k <= '9') { const m = !$('dock').hidden && S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
   else if (e.ctrlKey && k === 'b') { e.preventDefault(); toggleSide(); }
   else if (e.ctrlKey && k === 'k') { e.preventDefault(); document.body.classList.remove('no-side'); $('search').focus(); }
 });

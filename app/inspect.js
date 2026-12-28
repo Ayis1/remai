@@ -20,7 +20,7 @@ const isLive = () => P.trace && live?.message.id === P.trace.id;
 
 async function inspect(message) {
   P.replyId = message?.id || null;
-  P.trace = null;
+  if (P.trace?.id !== P.replyId) P.trace = null;
   if (message?.id) {
     const id = message.id;
     const t = await remai.trace(id);
@@ -29,6 +29,19 @@ async function inspect(message) {
   }
   markInspected();
   drawPanel(true);
+  if (modelShown() !== P.detailsOf) loadDetails();
+}
+// The model behind the reply being looked at. What is picked for the next message says nothing about it.
+const modelShown = () => P.trace?.model || S.chat?.messages.find(m => m.id && m.id === P.replyId)?.model || S.chat && S.list.find(c => c.id === S.id)?.job?.model || null;
+// Stats belong to a chat, a job or a thread. Other pages have none.
+const panelOf = () => (S.chat ? 'chat' : S.place && S.thread ? 'thread' : '');
+function fitPanel() {
+  const on = P.open && !!panelOf();
+  document.body.classList.toggle('no-panel', !on);
+  $('peek').hidden = !panelOf();
+  $('peek').setAttribute('aria-pressed', on);
+  $('tabs').hidden = panelOf() === 'thread'; // tokens and requests belong to one reply
+  if (P.watching !== on) remai.watch(P.watching = on);
 }
 function markInspected() {
   for (const n of document.querySelectorAll('.reply')) n.classList.toggle('seen', P.open && !!P.replyId && n.message?.id === P.replyId);
@@ -36,17 +49,17 @@ function markInspected() {
 
 function showPanel(on) {
   P.open = on;
-  document.body.classList.toggle('no-panel', !on);
-  $('peek').setAttribute('aria-pressed', on);
-  remai.watch(on);
+  fitPanel();
   markInspected();
   if (on) { loadDetails(); drawPanel(true); }
 }
 
 async function loadDetails() {
   P.totals = await remai.totals();
-  const name = S.model;
-  P.details = name ? await remai.details(name).catch(() => null) : null;
+  const name = P.detailsOf = modelShown();
+  const d = name ? await remai.details(name).catch(() => null) : null;
+  if (P.detailsOf !== name) return; // another reply is looked at by now
+  P.details = d;
   if (P.tab === 'stats') drawPanel();
 }
 
@@ -130,7 +143,9 @@ function drawStats() {
   const now = isLive() ? Date.now() - P.trace.startedAt : undefined;
   const m = P.trace ? measure(P.trace, now) : null;
 
-  if (P.loading) out.push(section('Loading', el('p', 'quiet', `${P.loading.model} is moving into memory: ${fmt.s(Date.now() - P.loading.since)}`)));
+  const model = modelShown(), job = S.list.find(c => c.id === S.id)?.job;
+  if (model) out.push(section(model, el('p', 'quiet', isLive() ? 'Is writing this reply now.' : job && active(job) ? msg ? 'Is working on this job.' : 'Will do this job. It is waiting for its turn.' : 'Wrote this reply.')));
+  if (P.loading && P.loading.model === model) out.push(section('Loading', el('p', 'quiet', `${P.loading.model} is moving into memory: ${fmt.s(Date.now() - P.loading.since)}`)));
 
   if (m) {
     const current = isLive() ? (m.speeds.at(-1)?.[1] ?? m.perSecond) : m.perSecond;
@@ -154,31 +169,24 @@ function drawStats() {
       ['Average certainty', m.sure == null ? null : fmt.pct(m.sure), 'The average chance the model gave to the token it picked']])));
     const net = NET.replies.find(r => r.reply === P.replyId);
     if (net) out.push(section('Network', netRows(netTotals(net.list))));
-    if (P.details) {
+    const room = P.trace.request?.options?.num_ctx || P.details?.context; // a job can have more room than a chat
+    if (room) {
       const used = m.context ?? (m.promptTokens || 0) + m.tokens;
-      out.push(section('Chat memory', meter('Context used', used, P.details.context, `${fmt.n(used)} of ${fmt.n(P.details.context)}`)));
+      out.push(section('Chat memory', meter('Context used', used, room, `${fmt.n(used)} of ${fmt.n(room)}`)));
     }
   } else {
-    out.push(section('This reply', el('p', 'quiet', msg ? 'This reply was written before RemAI recorded stats.' : 'Send a message and its numbers show up here, live.')));
+    out.push(section('This reply', el('p', 'quiet', msg ? 'There are no stats for this reply.' : 'Its numbers show up here, live, when the model starts.')));
   }
 
-  const g = P.machine;
-  if (g) {
-    out.push(section('This PC',
-      g.gpuLoad == null ? null : meter('Graphics card', g.gpuLoad, 100, `${g.gpuLoad}%`),
-      g.vramUsed == null ? null : meter('Graphics memory', g.vramUsed, g.vramTotal, `${(g.vramUsed / 1024).toFixed(1)} of ${(g.vramTotal / 1024).toFixed(1)} GB`),
-      g.gpuPower == null ? null : meter('Power', g.gpuPower, g.gpuPowerMax, `${Math.round(g.gpuPower)} of ${Math.round(g.gpuPowerMax)} W`),
-      g.cpuLoad == null ? null : meter('Processor', g.cpuLoad, 100, `${Math.round(g.cpuLoad)}%`),
-      meter('Memory', g.ramUsed, g.ramTotal, `${fmt.gb(g.ramUsed)} of ${fmt.gb(g.ramTotal)} GB`),
-      rows([['Card temperature', g.gpuTemp == null ? null : `${g.gpuTemp} °C`], ['Card clock', g.gpuClock == null ? null : `${fmt.n(g.gpuClock)} MHz`]]),
-      el('p', 'quiet', 'Counts everything on the PC, such as Unreal, not only the model.')));
-  }
+  const g = pcPart();
+  if (g) out.push(g);
 
-  const d = P.details;
+  const d = P.detailsOf === model && P.details;
   if (d) {
-    const info = S.models.find(x => x.name === S.model);
+    const info = S.models.find(x => x.name === model);
     const left = info?.expires ? new Date(info.expires) - Date.now() : 0;
-    out.push(section(S.model, rows([
+    out.push(section('About this model', rows([
+      ['Name', model],
       ['Parameters', d.parameters ? `${(d.parameters / 1e9).toFixed(2)} billion` : d.size],
       ['Compression', d.quant, 'How far the weights were rounded to save memory'],
       ['Family', d.family], ['Layers', d.layers && fmt.n(d.layers)], ['Vector width', d.width && fmt.n(d.width)],
@@ -190,21 +198,8 @@ function drawStats() {
   const chatReplies = S.chat?.messages.filter(x => x.stats) || [];
   if (chatReplies.length) {
     const sum = k => chatReplies.reduce((n, x) => n + (x.stats[k] || 0), 0);
-    out.push(section('This chat', rows([['Replies', fmt.n(chatReplies.length)], ['Tokens written', fmt.n(sum('tokens'))],
+    out.push(section(job ? 'This job' : 'This chat', rows([['Replies', fmt.n(chatReplies.length)], ['Tokens written', fmt.n(sum('tokens'))],
       ['Of which thinking', fmt.n(sum('thinking'))], ['Time writing', fmt.s(sum('writeMs'))]])));
-  }
-  const totals = Object.entries(P.totals);
-  if (totals.length) {
-    const table = el('table');
-    table.innerHTML = '<thead><tr><th>Model</th><th>Replies</th><th>Tokens</th><th>Tokens/s</th></tr></thead>';
-    const tb = el('tbody');
-    for (const [name, t] of totals) {
-      const tr = el('tr');
-      for (const v of [name, fmt.n(t.replies), fmt.n(t.tokens), fmt.speed(t.writeMs ? t.tokens / (t.writeMs / 1000) : null)]) tr.append(el('td', '', v));
-      tb.append(tr);
-    }
-    table.append(tb);
-    out.push(section('All time', table));
   }
   // Redrawing under the pointer would close the chart's readout.
   const spark = body.querySelector('.spark:hover');
@@ -212,6 +207,35 @@ function drawStats() {
   const y = body.scrollTop;
   body.replaceChildren(...out);
   body.scrollTop = y;
+}
+
+function pcPart() {
+  const g = P.machine;
+  return g && section('This PC',
+    g.gpuLoad == null ? null : meter('Graphics card', g.gpuLoad, 100, `${g.gpuLoad}%`),
+    g.vramUsed == null ? null : meter('Graphics memory', g.vramUsed, g.vramTotal, `${(g.vramUsed / 1024).toFixed(1)} of ${(g.vramTotal / 1024).toFixed(1)} GB`),
+    g.gpuPower == null ? null : meter('Power', g.gpuPower, g.gpuPowerMax, `${Math.round(g.gpuPower)} of ${Math.round(g.gpuPowerMax)} W`),
+    g.cpuLoad == null ? null : meter('Processor', g.cpuLoad, 100, `${Math.round(g.cpuLoad)}%`),
+    meter('Memory', g.ramUsed, g.ramTotal, `${fmt.gb(g.ramUsed)} of ${fmt.gb(g.ramTotal)} GB`),
+    rows([['Card temperature', g.gpuTemp == null ? null : `${g.gpuTemp} °C`], ['Card clock', g.gpuClock == null ? null : `${fmt.n(g.gpuClock)} MHz`]]),
+    el('p', 'quiet', 'Counts everything on the PC, such as Unreal, not only the model.'));
+}
+
+// A thread: what works on it now, and what its jobs took together.
+function drawThreadStats() {
+  const jobs = S.list.filter(c => c.job?.project === S.place && c.job.thread === S.thread), sum = (list, k) => list.reduce((n, c) => n + (c.job[k] || 0), 0);
+  const out = jobs.filter(c => c.job.state === 'running').map(c => section('Working now', rows([['Job', c.title], ['Model', c.job.model], ['For', fmt.s(Math.max(0, Date.now() - c.job.startedAt))]])));
+  const waiting = jobs.filter(c => c.job.state === 'waiting').length, table = el('table'), body = el('tbody'), top = el('tr');
+  out.push(section('This thread', rows([['Jobs', fmt.n(jobs.length)], ['Waiting for their turn', waiting ? fmt.n(waiting) : null], ['Tokens read', fmt.n(sum(jobs, 'read'))], ['Tokens written', fmt.n(sum(jobs, 'wrote'))], ['Time the model worked', fmt.s(sum(jobs, 'ms'))]])));
+  top.append(...['Model', 'Jobs', 'Written', 'Time'].map(t => el('th', '', t))); const head = el('thead'); head.append(top); table.append(head, body);
+  for (const name of new Set(jobs.map(c => c.job.model).filter(Boolean))) {
+    const its = jobs.filter(c => c.job.model === name), tr = el('tr');
+    tr.append(...[name, fmt.n(its.length), fmt.n(sum(its, 'wrote')), fmt.s(sum(its, 'ms'))].map(v => el('td', '', v))); body.append(tr);
+  }
+  if (body.children.length) out.push(section('Models in this thread', table));
+  const pc = pcPart(); if (pc) out.push(pc);
+  const box = $('panel-body'), y = box.scrollTop;
+  box.replaceChildren(...out); box.scrollTop = y;
 }
 
 /* ---------- Tokens ---------- */
@@ -288,7 +312,9 @@ function drawRaw() {
 }
 
 function drawPanel(reset) {
-  if (!P.open) return;
+  fitPanel();
+  if (!P.open || !panelOf()) return;
+  if (panelOf() === 'thread') { $('panel').dataset.tab = 'stats'; return drawThreadStats(); }
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.tab === P.tab);
   $('panel').dataset.tab = P.tab;
   if (P.tab === 'stats') drawStats();
@@ -310,7 +336,7 @@ let panelQueued = false;
 function panelEvent(e) {
   if (e.type === 'machine') {
     P.machine = e;
-    if (P.tab === 'stats') drawPanel();
+    if (P.tab === 'stats' || panelOf() === 'thread') drawPanel();
     if (P.open && Date.now() - (P.checked || 0) > 5000) { P.checked = Date.now(); refreshModels(); }
     return;
   }

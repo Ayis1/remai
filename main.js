@@ -9,7 +9,7 @@ const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
-const { Projects } = require('./lib/projects');
+const { Projects, modelFor, KINDS } = require('./lib/projects');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
@@ -18,6 +18,9 @@ const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
 
+// Whoever started the app may be gone, and then a line for the console has nowhere to go. That is no reason
+// for an error on screen. A test copy closes itself, because nobody is watching it any more.
+for (const s of [process.stdout, process.stderr]) s.on('error', () => { if (process.env.REMAI_UNSEEN) app.exit(); });
 if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
@@ -95,7 +98,9 @@ app.whenReady().then(() => {
   handle('pull', name => ollama.pull(String(name), p => chats.emit({ type: 'pull', name, ...p })));
   handle('cancelPull', () => ollama.cancelPull());
   handle('list', () => store.list(projects.list()));
-  handle('projects', () => { const setup = projects.claudeSetup(); return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup) })); });
+  handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
+    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), usual: usual(p) })); });
+  handle('projectModel', (id, kind, name) => projects.setModel(id, kind, name));
   handle('claudeProjects', () => { const have = projects.list(); return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase())); });
   // Adding a project lets Claude and the local model read its folder.
   handle('addProject', async folder => {
@@ -117,10 +122,11 @@ app.whenReady().then(() => {
   handle('open', id => store.get(id));
   handle('rename', (id, title) => store.rename(id, String(title)));
   const theirs = id => !chats.running.has(id) && Store.working(store.get(id)); // a job Claude's connector is running
+  const closed = id => theirs(id) || store.get(id)?.from === 'claude'; // work from Claude is steered from Claude
   handle('delete', id => { if (theirs(id)) store.askStop(id); chats.stop(id); return store.remove(id); });
-  handle('send', req => (theirs(req.id) ? null : chats.send(req)));
-  handle('retry', req => (theirs(req.id) ? null : chats.retry(req)));
-  handle('edit', req => (theirs(req.id) ? null : chats.edit(req)));
+  handle('send', req => (closed(req.id) ? null : chats.send(req)));
+  handle('retry', req => (closed(req.id) ? null : chats.retry(req)));
+  handle('edit', req => (closed(req.id) ? null : chats.edit(req)));
   handle('version', req => (theirs(req.id) ? null : chats.version(req)));
   handle('stop', id => (theirs(id) ? store.askStop(id) : chats.stop(id)));
   handle('share', (id, on) => { if (!theirs(id)) store.share(id, on); });
