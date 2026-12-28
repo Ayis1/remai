@@ -154,7 +154,7 @@ server.listen(0, '127.0.0.1', () => {
     await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
     assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
     step('changes files for Claude, shows the change and undoes it');
-    replies.push(block('src/c.cpp', 'int two;', 'x'), block('src/c.cpp', 'int one;\nint two;', 'int one;\nint 2;')); assert.match(await edit({ files: ['src/c.cpp'] }), /^Changed/); assert.match(text('src/c.cpp'), /^int one;\r\nint 2;\r\nint two;/);
+    replies.push(block('src/c.cpp', 'int two;', 'x'), block('src/c.cpp', 'int one;\nint two;', 'int one;\nint 2;')); assert.match(await edit({ files: ['src/c.cpp'] }), /^Changed.*@@ line 2\n-int two;\n\+int 2;\n\n/s); assert.match(text('src/c.cpp'), /^int one;\r\nint 2;\r\nint two;/);
     assert.match(sent.at(-1).messages.at(-1).content, /in src\/c\.cpp 2 times/);
     const was = text('src/c.cpp'), bad = async (a, want) => { assert.match(await edit(a), want); assert.equal(text('src/c.cpp'), was); replies.length = 0; };
     replies.push(block('src/c.cpp', 'int one;', 'y') + block('src/a.cpp', 'int apple;', 'z'), 'sorry'); await bad({ files: ['src/c.cpp'] }, /^ERROR.*no file was changed/);
