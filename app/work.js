@@ -31,6 +31,7 @@ function projectRows() {
     const flip = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
     b.onclick = () => { if (threads.length) flip(); go(p.id); }; // the whole pill folds, and its page opens
     row.append(b);
+    row.oncontextmenu = e => { e.preventDefault(); showMenu(row, b, removeButtonOf(p, 'bad')); };
     if (threads.length) {
       const fold = iconButton('down', shut ? `Show the threads of ${p.name}` : `Hide the threads of ${p.name}`);
       fold.classList.add('fold'); fold.setAttribute('aria-expanded', !shut);
@@ -54,6 +55,18 @@ function threadsOf(items) {
   const map = new Map();
   for (const c of items) { if (!map.has(c.job.thread)) map.set(c.job.thread, []); map.get(c.job.thread).push(c); }
   return [...map].map(([name, jobs]) => ({ name, jobs }));
+}
+
+// Takes a project off the list, from its page or its menu. Its jobs stay.
+function removeButtonOf(p, cls) {
+  const b = pageButton('Remove from the list', 'trash', async e => {
+    e.stopPropagation();
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.title = 'Its jobs are kept under Work from Claude'; b.lastChild.data = 'Remove? Jobs are kept'; return; }
+    $('ctx').hidden = true;
+    await remai.removeProject(p.id);
+    if (S.place === p.id) go('work'); else loadProjects().then(refreshList);
+  }, cls);
+  return b;
 }
 
 /* ---------- Pages ---------- */
@@ -105,11 +118,7 @@ function drawPage() {
       try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
       loadProjects();
     }, 'btn primary'));
-    const gone = pageButton('Remove from the list', 'trash', async () => {
-      if (!gone.dataset.sure) { gone.dataset.sure = 1; gone.lastChild.data = 'Remove? Its jobs are kept under Work'; return; }
-      await remai.removeProject(project.id); go('work');
-    });
-    tools.append(gone);
+    tools.append(removeButtonOf(project));
     head.append(tools);
     if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
     const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'In jobs from Claude and in your chats, without asking first. You see every change and can undo it.'));

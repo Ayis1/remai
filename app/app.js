@@ -389,7 +389,12 @@ function chatMenu(c, row, anchor) {
   share.append(icon('share'), c.shared ? 'Stop sharing' : 'Share with Claude');
   share.title = c.shared ? '' : 'Claude can then read this chat. What Claude reads leaves this PC.';
   share.onclick = async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; $('shared').hidden = c.shared; controls(); } };
-  menu.replaceChildren(rename, share, del);
+  showMenu(row, anchor, rename, share, del);
+}
+// The small menu of a row in the sidebar.
+function showMenu(row, anchor, ...buttons) {
+  const menu = $('ctx');
+  menu.replaceChildren(...buttons);
   menu.hidden = false;
   const r = (anchor.offsetParent ? anchor : row).getBoundingClientRect();
   menu.style.width = '210px';
