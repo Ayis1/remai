@@ -458,8 +458,8 @@ function drawModels() {
   more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Get more models' : 'Get your first model');
   more.onclick = e => { e.stopPropagation(); openShop(); };
   out.push(el('hr'), more);
-  menu.replaceChildren(...out);
-  if (focused >= 0) buttons()[focused]?.focus();
+  const at = menu.scrollTop; menu.replaceChildren(...out); fitModels(); menu.scrollTop = at;
+  if (focused >= 0) buttons()[focused]?.focus({ preventScroll: true });
 }
 
 async function download(name) {
@@ -504,6 +504,13 @@ $('search').oninput = drawList;
 $('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
 $('project').onclick = () => { S.project = !S.project; remai.settings({ project: S.project }); controls(); };
+// The list opens to the side with more room, and scrolls when even that is too little.
+function fitModels() {
+  const menu = $('models'); if (menu.hidden) return;
+  const box = $('composer').getBoundingClientRect(), above = box.top - 10 - 60, below = innerHeight - box.bottom - 10 - 12, under = below > above && menu.scrollHeight + 2 > above; // 60 is the bar at the top
+  menu.classList.toggle('under', under); menu.style.maxHeight = `${Math.max(120, Math.min(560, under ? below : above))}px`;
+}
+addEventListener('resize', fitModels);
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
