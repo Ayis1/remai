@@ -45,7 +45,7 @@ input, textarea, pre, .md, .user > div, .note, .flow, .ask dd, .request, p.bad, 
 /* Icons act out what they do when their button is pointed at */
 .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: translate .3s var(--bounce), rotate .3s var(--bounce), scale .3s var(--bounce); }
 .i .fill { fill: currentColor; stroke: none; }
-:is(button, label):hover > .plus { rotate: 90deg; }
+:is(button, label):hover > .i.plus { rotate: 90deg; }
 :is(button, label):hover > .search { rotate: -12deg; }
 :hover > .up { translate: 0 -2px; }
 button:not(.chip):hover > .down { translate: 0 2px; } /* a chip rises itself, and its chevron rises with it */
@@ -177,7 +177,7 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .file summary .i { width: 14px; height: 14px; rotate: -90deg; } .file[open] summary .i { rotate: 0deg; } .file b { font-weight: 500; }
 .md > .file { margin-bottom: 10px; }
 .file .plus { color: light-dark(#1f7a4d, #5fd39b); } .minus { color: var(--bad); }
-.path { display: flex; flex-wrap: wrap; gap: 7px; } .path button { padding: 0; color: var(--accent); } .path button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.path { display: flex; flex-wrap: wrap; gap: 7px; } .path [aria-current] { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); } .path button { padding: 0; color: var(--accent); } .path button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .user.claude { justify-content: flex-start; } .user.claude > div { max-width: 100%; background: none; border: 1px solid var(--line); }
 .user .who { display: block; color: var(--accent); font-size: 13px; font-weight: 500; }
 
@@ -547,13 +547,13 @@ form.details.entry { padding: 18px; }
 .question { display: block; } .question > b { display: block; color: var(--text); white-space: pre-wrap; } .question > small { display: block; margin-top: 10px; }
 
 /* Changed files, as in a commit */
-.commit { display: grid; grid-template-columns: minmax(170px, 250px) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; color: var(--text); } .commit.one { display: block; }
-.commit .names { max-height: 540px; padding: 6px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--canvas); }
+.commit { display: grid; grid-template-columns: minmax(170px, 250px) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: clip; color: var(--text); } .commit.one { display: block; }
+.commit .side { border-right: 1px solid var(--line); background: var(--canvas); } .commit .names { position: sticky; top: 0; padding: 6px; }
 .commit .names button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border-radius: 12px; text-align: left; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .commit .names button:hover { background: var(--see); } .commit .names [aria-selected=true] { background: color-mix(in srgb, var(--text) 9%, transparent); } .commit .names button:focus-visible { outline-offset: -3px; }
 .commit .names button > :is(.plus, .minus) { white-space: nowrap; font-variant-ligatures: none; }
 .commit .names button > span:first-child { flex: 1; min-width: 0; } .commit .names :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .commit b { font-weight: 500; } .commit small { color: var(--soft); font-size: 12px; } .commit small:empty { display: none; }
-.commit .view { min-width: 0; max-height: 540px; overflow: auto; } .commit header { position: sticky; top: 0; left: 0; z-index: 1; display: flex; align-items: baseline; gap: 9px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 14px; } .commit header small { flex: 1; }
+.commit .view { min-width: 0; } .commit .view .lines { overflow-x: auto; } .commit .side > .more { display: block; width: 100%; padding: 9px 12px 13px; } .commit .more { color: var(--soft); font-size: 13px; text-align: center; } .commit .view > .more { display: block; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line); } .commit .more:hover { color: var(--text); background: var(--see); } .commit header { position: sticky; top: 0; left: 0; z-index: 1; display: flex; align-items: baseline; gap: 9px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 14px; } .commit header small { flex: 1; }
 .commit .plus { color: light-dark(#1f7a4d, #5fd39b); } .commit .by { position: sticky; left: 0; margin: 0; padding: 9px 14px 0; color: var(--soft); font-size: 13px; }
 :is(.file, .commit) pre { margin: 0; padding: 0 0 8px; color: var(--text); font: 12.5px/1.65 'Cascadia Code', Consolas, monospace; } .file pre { max-height: 420px; overflow: auto; border-top: 1px solid var(--line); }
 :is(.file, .commit) pre > * { display: block; width: max-content; min-width: 100%; padding: 0 14px; text-decoration: none; } :is(.file, .commit) pre i { padding-block: 8px 3px; color: var(--soft); font-style: normal; }
@@ -577,6 +577,6 @@ form.details.entry { padding: 18px; }
 
 @media (max-width: 1240px) { .totals { grid-template-columns: repeat(2, auto); } .totals dt, .totals dd { grid-row: auto; } .totals { grid-template-columns: auto 1fr; } .totals dt { order: 0; max-width: none; } .totals dd { font-size: 15px; } }
 @media (max-width: 1140px) { #panel { width: 310px; } #sidebar { width: 224px; } }
-@media (max-width: 1000px) { .commit { grid-template-columns: 1fr; } .commit .names { max-height: 190px; border-right: 0; border-bottom: 1px solid var(--line); } }
+@media (max-width: 1000px) { .commit { grid-template-columns: 1fr; } .commit .side { border-right: 0; border-bottom: 1px solid var(--line); } .commit .names { position: static; } }
 @media (max-width: 900px) { #panel { position: absolute; inset: 0 0 0 auto; z-index: 4; background: var(--canvas); box-shadow: var(--pop); } .no-panel #panel { display: none; } main .bar { padding-right: 324px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
