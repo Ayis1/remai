@@ -7,9 +7,10 @@
   S.model = prefs.model || null;
   P.tab = prefs.tab || 'stats';
   if (prefs.side === false) document.body.classList.add('no-side');
+  W.projects = await remai.projects();
   showChat(); grow(); refreshList(); drawExtras();
   remai.pc().then(pc => { P.pc = pc; });
   await connect();
   showPanel(prefs.panel ?? true);
-  $('input').focus();
+  setInterval(() => { if (!document.hidden && S.list.some(c => c.job?.state === 'running' || c.job?.state === 'waiting')) refreshList(); }, 1000);
 })();

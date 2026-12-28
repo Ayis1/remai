@@ -1,5 +1,6 @@
 // Window, IPC and app lifetime. Chat logic lives in lib/.
 const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
 const { Ollama } = require('./lib/ollama');
@@ -8,6 +9,7 @@ const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
+const { Projects } = require('./lib/projects');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const { Toolbox } = require('./lib/toolbox');
@@ -16,7 +18,7 @@ if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
-let win, store, ollama, chats, machine, connectors, skills, shared, search;
+let win, store, ollama, chats, machine, connectors, skills, shared, search, projects;
 
 const overlay = () => ({
   color: '#00000000',
@@ -71,6 +73,8 @@ app.whenReady().then(() => {
     openUrl, changed: () => emit({ type: 'connectors' })
   });
   shared = new Shared(app.getPath('userData'));
+  projects = new Projects(app.getPath('userData'));
+  if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
   chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search }), emit);
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
@@ -83,7 +87,19 @@ app.whenReady().then(() => {
   handle('unload', () => ollama.unloadAll());
   handle('pull', name => ollama.pull(String(name), p => chats.emit({ type: 'pull', name, ...p })));
   handle('cancelPull', () => ollama.cancelPull());
-  handle('list', () => store.list());
+  handle('list', () => store.list(projects.list()));
+  handle('projects', () => { const setup = projects.claudeSetup(); return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup) })); });
+  handle('claudeProjects', () => { const have = projects.list(); return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase())); });
+  // Adding a project lets Claude and the local model read its folder.
+  handle('addProject', async folder => {
+    folder ||= process.env.REMAI_TEST_FOLDER || (await dialog.showOpenDialog(win, { title: 'Pick the folder of the project', properties: ['openDirectory'] })).filePaths[0];
+    const p = folder && fs.statSync(folder).isDirectory() ? projects.add(folder, true) : null;
+    if (p && !shared.folders().includes(p.folder)) shared.setFolders([...shared.folders(), p.folder]);
+    return p;
+  });
+  handle('linkProject', id => { const p = projects.list().find(p => p.id === id); return p && projects.link(p.folder); });
+  handle('renameProject', (id, name) => projects.rename(id, name));
+  handle('removeProject', id => projects.remove(id));
   handle('open', id => store.get(id));
   handle('rename', (id, title) => store.rename(id, String(title)));
   const theirs = id => !chats.running.has(id) && Store.working(store.get(id)); // a job Claude's connector is running

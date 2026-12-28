@@ -25,7 +25,7 @@ function harness(extraEnv = {}) {
     page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
     h.until = (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
-    h.ask = async text => { const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
+    h.ask = async text => { if (!await page.locator('#input').isVisible()) await page.click('#new'); const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };

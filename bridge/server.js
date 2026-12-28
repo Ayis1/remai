@@ -22,12 +22,13 @@ tool('local_job', {
     task: { type: 'string', description: 'Complete instructions, including the wanted format and length' },
     files: { type: 'array', items: { type: 'string' }, description: 'Paths or patterns such as Source/**/*.cpp inside the shared folders' },
     each: { type: 'boolean', description: 'Do the task for every file separately. Happens by itself when the files do not fit together' },
-    code: { type: 'boolean', description: 'Use the model chosen for code' },
+    kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'The kind of work. The user chose a model for each: code for writing or changing code, audit for reviewing and finding mistakes, general for everything else' },
+    thread: { type: 'string', description: 'The larger piece of work this belongs to, in a few plain words, such as Combat audit. The user follows your work by it in RemAI, so give related jobs exactly the same name' },
     think: { type: 'boolean', description: 'Let it reason first. Slower, better for review and logic' },
-    model: { type: 'string', description: 'Leave out for the user\'s choice' },
-    title: { type: 'string', description: 'Short name shown in RemAI' },
+    model: { type: 'string', description: 'Only when the user names a model for this job. Otherwise leave it out, so the model they chose for this kind of work is used' },
+    title: { type: 'string', description: 'What this job does, in a few plain words. The user sees it in RemAI' },
     save_as: { type: 'string', description: 'Save the whole answer under this name in the shared notes folder and get back only its path and beginning' }
-  }, ['task']),
+  }, ['task', 'kind', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, async (a, ctx) => {
   const token = ctx?.mcpReq?._meta?.progressToken;
@@ -35,7 +36,7 @@ tool('local_job', {
   const show = r.saved ? 600 : SHOW;
   return [`Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
     [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && `The rest: shared_chats with id ${r.id} and from ${show}`, r.stopped && 'The user stopped the job.', r.swapped, r.problem && `It broke off: ${r.problem}`,
-      `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`].filter(Boolean).join('\n')].join('\n\n');
+      `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 });
 
 tool('shared_chats', {
@@ -48,7 +49,7 @@ tool('shared_chats', {
   if (!a.id) {
     const q = (a.search || '').toLowerCase();
     const hit = all.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.content.toLowerCase().includes(q))).slice(0, 30);
-    return hit.map(c => `${c.id}  ${new Date(c.updatedAt).toISOString().slice(0, 16)}  ${c.from === 'claude' ? 'job' : 'user'}  ${c.title}`).join('\n') || 'No shared chats fit.';
+    return hit.map(c => `${c.id}  ${new Date(c.updatedAt).toISOString().slice(0, 16)}  ${c.from === 'claude' ? `job${c.job ? `, ${c.job.state}, ${[c.projectName, c.job.thread].filter(Boolean).join(' > ')}` : ''}` : 'user'}  ${c.title}`).join('\n') || 'No shared chats fit.';
   }
   const c = all.find(c => c.id === a.id);
   if (!c) throw new Error('There is no shared chat with that id.');

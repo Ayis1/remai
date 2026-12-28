@@ -1,0 +1,177 @@
+// What Claude sends here: every job with its project, its thread and how it
+// went. This is the first thing on screen; a chat of your own is one click away.
+const W = { projects: [], drawn: '', folded: new Set(), adding: null, problem: '' };
+const KIND = { general: 'Everyday', code: 'Coding', audit: 'Auditing' };
+const STATEWORD = { waiting: 'Waiting for its turn', running: 'Working', done: 'Done', failed: 'Did not work', stopped: 'Stopped by you', lost: 'Broke off' };
+const active = j => j.state === 'running' || j.state === 'waiting';
+const plural = (n, one, many = one + 's') => `${fmt.n(n)} ${n === 1 ? one : many}`;
+const projectName = id => W.projects.find(p => p.id === id)?.name;
+const when = t => { const d = new Date(t), days = group(t); return days === 'Today' ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : days === 'Yesterday' ? days : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+
+async function loadProjects() { W.projects = await remai.projects(); drawList(); drawPage(); }
+
+// place: 'work', or the id of a project.
+async function go(place, thread) {
+  S.drafts.set(S.id, $('input').value);
+  Object.assign(S, { id: null, chat: null, place, into: null });
+  live = null; W.drawn = W.note = ''; W.adding = null; W.problem = '';
+  showChat(); drawList(); drawPage();
+  $('page').scrollTop = 0;
+  if (thread) [...document.querySelectorAll('.workthread')].find(n => n.dataset.name === thread)?.scrollIntoView({ block: 'start' });
+  loadProjects();
+}
+
+/* ---------- Sidebar ---------- */
+function projectRows() {
+  const out = [];
+  for (const p of W.projects) {
+    const jobs = S.list.filter(c => c.job?.project === p.id), here = S.place === p.id || S.chat && (S.list.find(c => c.id === S.id)?.job?.project ?? S.chat.project) === p.id;
+    const row = el('div', 'item project' + (S.place === p.id ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : ''));
+    const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder; b.onclick = () => go(p.id);
+    row.append(b); out.push(row);
+    if (here) for (const t of threadsOf(jobs).slice(0, 6)) {
+      const sub = el('div', 'item sub' + (S.chat?.job?.thread === t.name ? ' on' : '')), tb = el('button', '', t.name);
+      tb.title = t.name; tb.onclick = () => go(p.id, t.name); sub.append(tb); out.push(sub);
+    }
+  }
+  return out;
+}
+function threadsOf(items) {
+  const map = new Map();
+  for (const c of items) { if (!map.has(c.job.thread)) map.set(c.job.thread, []); map.get(c.job.thread).push(c); }
+  return [...map].map(([name, jobs]) => ({ name, jobs }));
+}
+
+/* ---------- Pages ---------- */
+function jobRow(c, withProject) {
+  const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), KIND[j.kind], j.model, j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  info.append(el('b', '', c.title), el('small', '', about));
+  if (active(j)) {
+    if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
+    end.append(el('span', 'state', j.state === 'waiting' ? STATEWORD.waiting : j.parts > 1 ? `Part ${Math.min(j.finished + 1, j.parts)} of ${j.parts}` : 'Working'), el('time', '', j.state === 'running' ? fmt.s(Math.max(1000, Math.floor((Date.now() - j.startedAt) / 1000) * 1000)).replace('.0', '') : ''));
+  } else end.append(el('span', 'state', j.state === 'done' ? `${fmt.n(j.read)} tokens read` : STATEWORD[j.state]), el('time', '', when(c.updatedAt)));
+  const mark = el('i', 'mark'); mark.title = STATEWORD[j.state];
+  if (j.state === 'done') mark.append(icon('check')); else if (!active(j)) mark.append(icon('close'));
+  b.append(mark, info, end);
+  b.title = j.note || '';
+  b.onclick = () => open(c.id);
+  return b;
+}
+function totalsLine(jobs) {
+  const sum = k => jobs.reduce((n, c) => n + (c.job[k] || 0), 0);
+  const box = el('dl', 'totals');
+  for (const [name, value] of [[jobs.length === 1 ? 'job from Claude' : 'jobs from Claude', fmt.n(jobs.length)], ['tokens read here, so Claude did not have to', fmt.n(sum('read'))], ['tokens written here', fmt.n(sum('wrote'))], ['time the model worked', fmt.s(sum('ms'))]])
+    box.append(el('dt', '', name), el('dd', '', value));
+  return box;
+}
+const pageButton = (text, pic, fn, cls = 'chip') => { const b = el('button', cls); b.append(icon(pic), text); b.onclick = fn; return b; };
+
+function drawPage() {
+  const page = $('page');
+  if (page.hidden) return;
+  const project = W.projects.find(p => p.id === S.place);
+  const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place));
+  const chats = project ? S.list.filter(c => !c.job && c.project === project.id) : [];
+  // Drawn again only when something in it changed, so nothing jumps under the pointer.
+  const now = JSON.stringify([S.place, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  if (W.drawn === now) return;
+  W.drawn = now;
+  const old = page.scrollTop, out = [];
+  const head = el('header'), tools = el('div', 'answers');
+  if (project) {
+    const name = el('h2', '', project.name);
+    head.append(name, el('p', 'quiet', project.folder));
+    tools.append(pageButton('New chat in this project', 'plus', () => newChat(project.id)));
+    if (!project.linked) tools.append(pageButton('Let Claude send work from here', 'plug', async e => {
+      const b = e.currentTarget; b.disabled = true; W.problem = '';
+      try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
+      loadProjects();
+    }, 'btn primary'));
+    const gone = pageButton('Remove from the list', 'trash', async () => {
+      if (!gone.dataset.sure) { gone.dataset.sure = 1; gone.lastChild.data = 'Remove? Its jobs are kept under Work'; return; }
+      await remai.removeProject(project.id); go('work');
+    });
+    tools.append(gone);
+    head.append(tools);
+    if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
+  } else {
+    head.append(el('h2', '', 'Work from Claude'));
+    if (!jobs.length) head.append(el('p', 'quiet', 'When Claude hands a job to this PC, it shows up here by itself: what it asked for, which model did it, how it went and what came back.'));
+  }
+  if (W.problem) head.append(el('p', 'bad', W.problem));
+  out.push(head);
+  if (jobs.length) out.push(totalsLine(jobs));
+
+  const running = jobs.filter(c => active(c.job)).reverse(), past = jobs.filter(c => !active(c.job));
+  if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
+  if (project) {
+    for (const t of threadsOf(jobs)) {
+      const s = el('details', 'workthread'), label = el('summary'), done = t.jobs.filter(c => !active(c.job));
+      s.dataset.name = t.name; s.open = !W.folded.has(project.id + t.name);
+      label.append(icon('down'), el('b', '', t.name), el('small', '', `${plural(t.jobs.length, 'job')} · ${fmt.n(t.jobs.reduce((n, c) => n + c.job.read, 0))} tokens read · ${when(t.jobs[0].updatedAt)}`));
+      label.onclick = () => W.folded[s.open ? 'add' : 'delete'](project.id + t.name);
+      s.append(label, ...done.map(c => jobRow(c)));
+      out.push(s);
+    }
+    if (chats.length) { const s = el('section'); s.append(el('h3', '', 'Your chats'), ...chats.map(c => { const b = el('button', 'job'); const i = el('span', 'about'); i.append(el('b', '', c.title)); const e = el('span', 'end'); e.append(el('time', '', when(c.updatedAt))); b.append(i, e); b.onclick = () => open(c.id); return b; })); out.push(s); }
+    if (!jobs.length) out.push(el('p', 'quiet', project.linked ? 'No work yet. Ask Claude in this project to hand something to RemAI.' : 'No work yet.'));
+  } else {
+    let last;
+    for (const c of past.slice(0, 200)) {
+      const g = group(c.updatedAt);
+      if (g !== last) { const s = el('section'); s.append(el('h3', '', last = g)); out.push(s); }
+      out.at(-1).append(jobRow(c, true));
+    }
+    if (W.adding) out.splice(1, 0, addCard());
+  }
+  page.firstElementChild.replaceChildren(...out);
+  page.scrollTop = old;
+}
+
+/* ---------- Adding a project ---------- */
+async function addProjects() {
+  await go('work');
+  W.adding = await remai.claudeProjects();
+  drawPage();
+}
+function addCard() {
+  const card = el('section', 'adding'), row = el('div', 'answers');
+  const add = async folder => {
+    const p = await remai.addProject(folder).catch(e => { W.problem = clearError(e); return null; });
+    drawExtras();
+    if (p) { await go(p.id); } else drawPage();
+  };
+  card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add; its files are never changed.' : 'Every folder Claude has worked in is already here.'));
+  for (const p of W.adding) {
+    const line = el('div', 'entry'), info = el('div'), b = el('button', 'btn primary', 'Add');
+    info.append(el('b', '', p.name), el('small', '', [p.folder, p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')));
+    b.setAttribute('aria-label', `Add ${p.name}`); b.onclick = () => { b.disabled = true; add(p.folder); };
+    line.append(info, b); card.append(line);
+  }
+  const close = el('button', 'chip', 'Close'); close.onclick = () => { W.adding = null; drawPage(); };
+  row.append(pageButton('Pick another folder', 'folder', () => add()), close);
+  card.append(row);
+  return card;
+}
+
+/* ---------- The top of a job ---------- */
+function jobCard(c) {
+  const item = S.list.find(x => x.id === c.id), j = item?.job;
+  if (!j) return null;
+  const card = el('div', 'jobcard ' + j.state), path = el('div', 'path');
+  const link = (text, fn) => { const b = el('button', '', text); b.onclick = fn; return b; };
+  path.append(link('Work', () => go('work')));
+  if (j.project) path.append('›', link(projectName(j.project), () => go(j.project)), '›', link(j.thread, () => go(j.project, j.thread)));
+  const facts = el('p');
+  facts.append(el('b', '', STATEWORD[j.state]), [KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} parts`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
+  card.append(path, facts);
+  if (j.note) card.append(el('p', 'why', j.note));
+  return card;
+}
+function refreshJobCard() {
+  const old = $('thread').querySelector('.jobcard'), fresh = S.chat && old && jobCard(S.chat);
+  if (fresh && fresh.textContent !== old.textContent) old.replaceWith(fresh);
+}
+function newChat(into = null) { S.into = into; open(null); }
+$('home').onclick = () => go('work');

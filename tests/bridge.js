@@ -37,49 +37,71 @@ server.listen(0, '127.0.0.1', () => {
   fs.mkdirSync(path.join(project, 'src'), { recursive: true });
   const put = (f, t) => fs.writeFileSync(path.join(project, f), t);
   put('src/a.cpp', 'int apple;\n'); put('src/b.cpp', 'int banana;\n'); put('.env', 'KEY=hush'); put('big.txt', ('x'.repeat(99) + '\n').repeat(800)); fs.writeFileSync(path.join(dir, 'outside.txt'), 'not yours');
-  const env = { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_TEST_FOLDER: project, REMAI_CATALOG: `http://127.0.0.1:${server.address().port}` };
+  // What Claude leaves on a PC: its setup, and one record per thread with the title in it.
+  const home = path.join(dir, 'home'), other = path.join(dir, 'website'), records = path.join(home, '.claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'));
+  fs.mkdirSync(records, { recursive: true }); fs.mkdirSync(other); fs.mkdirSync(path.join(project, '.git'));
+  fs.writeFileSync(path.join(records, 'abc-1.jsonl'), JSON.stringify({ cwd: project }) + '\n' + 'x'.repeat(9e5) + '\n' + JSON.stringify({ type: 'ai-title', aiTitle: 'Fix the "jump"' }) + '\n');
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: { [project]: { mcpServers: { remai: {} } }, [other]: {} } }));
+  fs.writeFileSync(path.join(home, 'claude.js'), `const f=require('path').join(__dirname,'.claude.json'),fs=require('fs'),d=JSON.parse(fs.readFileSync(f));d.projects[process.cwd()]={mcpServers:{remai:process.argv.slice(2)}};fs.writeFileSync(f,JSON.stringify(d));`);
+  const env = { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_TEST_FOLDER: project, REMAI_CATALOG: `http://127.0.0.1:${server.address().port}`, REMAI_CLAUDE_HOME: home, REMAI_CLAUDE: `node "${path.join(home, 'claude.js')}"` };
   const h = harness(env);
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
-    await page.waitForSelector('#web:visible');
+    await page.click('#new'); await page.waitForSelector('#web:visible');
     assert.ok(await page.locator('#project').isHidden());
-    await page.click('#open-extras'); await page.click('text=Add a folder'); await until(() => /game/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); await page.click('#extras >> text=Add a folder'); await until(() => /game/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
     assert.ok(await page.locator('#project').isVisible());
 
     const claude = new Client({ name: 'claude', version: '1' });
-    await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500' } }));
+    await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
     assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'shared_chats', 'share_note']);
 
-    let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit' });
+    let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
     assert.ok(/apple/.test(sent.at(-1).messages.at(-1).content) && /banana/.test(sent.at(-1).messages.at(-1).content));
-    await until(() => /Fruit/.test(document.querySelector('#list').textContent));
-    await page.click('text=Fruit'); await until(() => document.querySelector('.reply'));
-    assert.match(await page.textContent('.user'), /a\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
+    assert.match(r, /Kept in RemAI under game > Fix the "jump"/);
+    await page.click('#home'); await until(() => /Fruit.*game › Fix the "jump" · Auditing · tool:1b · 2 files.*1,000 tokens read/.test(document.querySelector('#page').textContent));
+    await page.click('#list .project'); await until(() => /Fix the "jump".*1 job · 1,000 tokens read.*Fruit/.test(document.querySelector('.workthread').textContent));
+    await page.click('.job'); await until(() => document.querySelector('.reply'));
+    assert.match(await page.textContent('.user'), /Claudea\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
     await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
     await h.shot('14-job');
-    step('a job from Claude shows up with its stats');
+    assert.match(await page.textContent('.jobcard'), /Work›game›Fix the "jump"Done · Auditing · tool:1b · 1,000 tokens read · 3 written/);
+    step('a job from Claude is filed under its project and thread');
 
-    r = await use('local_job', { task: 'One by one', files: ['src/*.cpp'], each: true });
+    await page.click('#home'); await page.click('#add-project');
+    assert.match(await page.textContent('.adding'), /website/); assert.ok(!/game/.test(await page.textContent('.adding')), 'offers only what is not there yet');
+    await h.shot('17-add-project');
+    await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
+    assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js/);
+    await page.click('text=New chat in this project'); await h.ask('about the site'); await h.finished();
+    await page.click('#list .project >> nth=1'); await until(() => /Your chatsabout the site/.test(document.querySelector('#page').textContent));
+    await page.click('text=Remove from the list'); await page.click('text=Its jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
+    step('adds other projects from Claude and connects them');
+
+    r = await use('local_job', { task: 'One by one', kind: 'general', title: 'Each', thread: 'Second thing', files: ['src/*.cpp'], each: true });
     assert.match(r, /## .*a\.cpp\nw0.*## .*b\.cpp\nw0.*2 of 2 parts/s);
     assert.ok(!/apple/.test(JSON.stringify(sent.at(-1).messages)), 'parts do not see each other');
-    r = await use('local_job', { task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
+    r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
     step('one job for many or long files');
-    for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }
+    for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { kind: 'general', title: 't', task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }
     step('secrets and other folders are out of reach');
 
-    r = await use('local_job', { task: 'LONG', save_as: 'draft' });
+    r = await use('local_job', { kind: 'general', title: 't', task: 'LONG', save_as: 'draft' });
     const saved = /Saved to (.*)/.exec(r)[1]; assert.ok(r.length < 1200 && fs.readFileSync(saved, 'utf8').length > 12000);
-    r = await use('local_job', { task: 'LONG' }); const id = /shared_chats with id (\S+) and from (\d+)/.exec(r);
+    r = await use('local_job', { kind: 'general', title: 't', task: 'LONG' }); const id = /shared_chats with id (\S+) and from (\d+)/.exec(r);
     assert.match(await use('shared_chats', { id: id[1], from: +id[2] }), /w2999/);
     step('long results stay on the PC until asked for');
 
-    const job = use('local_job', { task: 'SLOW work', title: 'Slow one' });
-    await until(() => document.querySelector('.item.busy') && /Slow one/.test(document.querySelector('.item.busy').textContent));
-    await page.click('text=Slow one'); await until(() => /w9 /.test(document.querySelector('.reply.live')?.textContent || ''));
+    const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' });
+    const queued = use('local_job', { task: 'quick', title: 'Next one', kind: 'general' });
+    await page.click('#home'); await until(() => /Now.*Slow one.*Working.*Next one.*Waiting for its turn/.test(document.querySelector('.now')?.textContent || ''));
+    assert.equal(await page.textContent('#count'), '2'); assert.ok(await page.locator('.project.busy').count());
+    await h.shot('16-work'); await h.shot('16-work-light', 'light');
+    await page.click('.now .job >> nth=0'); await until(() => /w9 /.test(document.querySelector('.reply.live')?.textContent || ''));
     await page.keyboard.press('Escape'); assert.match(await job, /user stopped the job/);
-    await until(() => !document.querySelector('.item.busy'));
+    assert.match(await queued, /w0 w1 w2/); await until(() => !document.querySelector('.item.busy') && /Stopped by you/.test(document.querySelector('.jobcard').textContent));
     step('can be watched and stopped in the app');
     await h.ask('and now?'); await h.finished(); assert.ok(sent.at(-1).messages.length > 2);
     step('can be continued in the app');
@@ -104,11 +126,11 @@ server.listen(0, '127.0.0.1', () => {
     step('the local model reads the project and notes from Claude');
     await page.keyboard.press('Control+m'); await page.click('text=Get more models');
     await page.locator('.picks select').nth(1).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
-    assert.match(await use('local_job', { task: 'x', code: true }), /Written by code:2b/); assert.match(await use('local_job', { task: 'x' }), /Written by tool:1b/);
+    assert.match(await use('local_job', { task: 'x', kind: 'code', title: 'c' }), /Written by code:2b/); assert.match(await use('local_job', { kind: 'general', title: 't', task: 'x' }), /Written by tool:1b/);
     step('code jobs use the model chosen for them');
-    r = await use('local_job', { task: 'HANG', code: true }); assert.match(r, /Written by tool:1b.*w0 w1 w2.*code:2b got stuck/s);
-    assert.match(await use('local_job', { task: 'HANG ALL', code: true }), /^ERROR The model got stuck/);
-    assert.match(await use('local_job', { task: 'fine' }), /w0 w1 w2/);
+    r = await use('local_job', { task: 'HANG', kind: 'code', title: 'c' }); assert.match(r, /Written by tool:1b.*w0 w1 w2.*code:2b got stuck/s);
+    assert.match(await use('local_job', { task: 'HANG ALL', kind: 'code', title: 'c' }), /^ERROR The model got stuck/);
+    assert.match(await use('local_job', { kind: 'general', title: 't', task: 'fine' }), /w0 w1 w2/);
     step('a stuck model is let go, and the lighter one takes over');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });

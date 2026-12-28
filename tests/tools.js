@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     const told = () => chats.at(-1).messages.findLast(m => m.role === 'tool').content;
     await until(() => document.querySelector('#model-name').textContent === 'tool:1b');
 
-    await page.waitForSelector('#web:visible');
+    await page.click('#new'); await page.waitForSelector('#web:visible');
     await ask('hi'); await finished();
     assert.ok(!chats.at(-1).tools && chats.at(-1).messages.length === 1, 'no tools and no hidden instructions while everything is off');
     assert.match(await page.textContent('#foot'), /Nothing you type leaves it/);

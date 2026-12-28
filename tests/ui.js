@@ -58,7 +58,8 @@ server.listen(0, '127.0.0.1', () => {
     const until = (...a) => h.until(...a), finished = (...a) => h.finished(...a), ask = t => h.ask(t);
     const text = s => page.locator(s).last().textContent();
     await until(() => document.querySelector('#model-name').textContent === 'alpha:1b');
-    assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
+    assert.match(await text('#page'), /Work from Claude.*shows up here by itself/);
+    await page.click('#new'); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
 
     await ask('hello');
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);

@@ -6,6 +6,7 @@ const { Store } = require('../lib/store');
 const { Ollama } = require('../lib/ollama');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
+const { Projects } = require('../lib/projects');
 
 const ROOM = 36000; // characters of input that leave space for an answer in the model's memory
 const STALL = +process.env.REMAI_STALL || 90000; // no new token for this long means the PC is too full for the model
@@ -17,21 +18,37 @@ class Jobs {
     this.store = new Store(root);
     this.shared = new Shared(root);
     this.ollama = new Ollama();
+    this.projects = new Projects(root);
+    this.from = { folder: process.env.CLAUDE_PROJECT_DIR || process.cwd(), session: process.env.CLAUDE_CODE_SESSION_ID };
     this.done = new Map();
     this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: RULES }) }, e => { if (e.type === 'done') this.done.get(e.id)?.(e.reply); });
     this.queue = Promise.resolve();
   }
+  // The model the user chose for this kind of work in RemAI.
   defaultModel(kind) {
     let s = {}; try { s = JSON.parse(fs.readFileSync(path.join(this.root, 'settings.json'), 'utf8')); } catch { /* none yet */ }
-    return (kind === 'code' && s.codeModel) || s.jobModel || s.model;
+    return { code: s.codeModel, audit: s.auditModel }[kind] || s.jobModel || s.model;
   }
-  // One at a time: the graphics card holds one model.
-  run(job, progress) { const p = this.queue.then(() => this.work(job, progress)); this.queue = p.catch(() => {}); return p; }
+  // The project and thread in Claude this work belongs to.
+  place(thread) {
+    let project = null; try { project = this.projects.add(this.from.folder); } catch { /* still worth doing the job */ }
+    thread = String(thread || this.projects.threadTitle(this.from.session, this.from.folder) || this.thread || `Work on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`).trim().slice(0, 80);
+    this.thread = thread;
+    return { project, thread };
+  }
 
-  async work({ task, files = [], each = false, model, code = false, think = false, title, save_as }, progress = () => {}) {
+  // The job is on the user's screen from the moment it is asked for. One runs at a time: the graphics card holds one model.
+  async run(wish, progress = () => {}) {
+    const job = await this.prepare(wish);
+    const turn = this.queue.then(() => this.work(job, wish, progress));
+    this.queue = turn.catch(() => {});
+    return turn;
+  }
+
+  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
-    model = model || this.defaultModel(code ? 'code' : '') || names[0];
+    model = model || this.defaultModel(kind) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
     const paths = [...new Set(files.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))];
     if (files.length && !paths.length) throw new Error('No shared file fits that.');
@@ -39,56 +56,65 @@ class Jobs {
     const room = ROOM - task.length;
     if (room < 4000) throw new Error('The task is too long. Put the material in a file and pass its path.');
     const size = read.reduce((n, f) => n + f.text.length, 0);
-    let rounds;
-    if (each || size > room) rounds = read.flatMap(f => pieces(f, room)).map(f => [f]);
-    else rounds = [read];
+    const rounds = each || size > room ? read.flatMap(f => pieces(f, room)).map(f => [f]) : [read];
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
-    const c = this.store.create((title || task).split('\n')[0].slice(0, 60));
-    Object.assign(c, { from: 'claude', shared: true, beat: Date.now() });
-    const out = [], total = { read: 0, wrote: 0, ms: 0 };
-    let problem = '', swapped = '';
-    const stopFile = path.join(this.store.dir, c.id + '.stop');
-    const file = path.join(this.store.dir, c.id + '.json');
-    let saved = false, stopped = false, stalled = false, count = -1, since = Date.now();
-    const beat = setInterval(() => {
-      if (fs.existsSync(stopFile) || (saved && !fs.existsSync(file))) { stopped = true; this.chats.stop(c.id); return; }
+    const c = this.store.create((title || task).split('\n')[0].slice(0, 60)), at = this.place(thread);
+    Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
+      job: { state: 'waiting', kind, thread: at.thread, task, model, files: read.length, parts: rounds.length, finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+    const file = path.join(this.store.dir, c.id + '.json'), stopFile = path.join(this.store.dir, c.id + '.stop');
+    const job = { c, names, rounds, file, stopFile, stopped: false, stalled: false, since: Date.now(), count: -1 };
+    this.store.save(c);
+    let tick = 0;
+    job.beat = setInterval(() => {
+      if (fs.existsSync(stopFile) || !fs.existsSync(file)) { job.stopped = true; this.chats.stop(c.id); return; }
       const live = this.chats.running.get(c.id);
-      if (!live || live.trace.tokens.length !== count) { count = live ? live.trace.tokens.length : -1; since = Date.now(); }
-      else if (Date.now() - since > STALL) { stalled = true; this.chats.stop(c.id); }
+      if (!live || live.trace.tokens.length !== job.count) { job.count = live ? live.trace.tokens.length : -1; job.since = Date.now(); }
+      else if (Date.now() - job.since > STALL) { job.stalled = true; this.chats.stop(c.id); }
       c.beat = Date.now();
-      if (live) { this.store.save(c); this.store.saveTrace(live.trace); saved = true; }
+      if (live) this.store.saveTrace(live.trace);
+      if (live || ++tick % 5 === 0) this.store.save(c);
     }, 1000);
+    return job;
+  }
+
+  async work(job, { task, think = false, save_as }, progress) {
+    const { c, names, rounds } = job, state = c.job, out = [];
+    let problem = '', swapped = '';
     try {
+      if (!job.stopped) Object.assign(state, { state: 'running', startedAt: Date.now() });
       for (const [i, part] of rounds.entries()) {
-        if (stopped) break;
+        if (job.stopped) break;
         progress(i, rounds.length, part.map(f => path.basename(f.path)).join(', '));
         const ask = m => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text: task, model: m, think, web: false, files: part, alone: true }); });
-        let reply = await ask(model);
+        let reply = await ask(state.model);
         const small = this.defaultModel() || names[0];
-        if (stalled && !stopped) { // the graphics card is probably full, so make room and try the lighter model once
-          await this.ollama.unload([model]);
-          stalled = false; since = Date.now(); count = -1;
-          if (small && small !== model && names.includes(small)) { swapped = `${model} got stuck, probably because the PC's memory is full, so ${small} did the rest`; model = small; reply = await ask(model); }
+        if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
+          await this.ollama.unload([state.model]);
+          Object.assign(job, { stalled: false, since: Date.now(), count: -1 });
+          if (small && small !== state.model && names.includes(small)) { swapped = `${state.model} got stuck, probably because the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await ask(small); }
         }
-        if (stalled || (reply.stopped && !stopped)) { await this.ollama.unload([model]); problem = 'The model got stuck, probably because the PC\'s memory is full. Do this part yourself or try later.'; break; }
-        total.read += reply.stats?.promptTokens || 0; total.wrote += reply.stats?.tokens || 0; total.ms += reply.stats?.totalMs || 0;
-        if (reply.stopped) { stopped = true; break; }
+        if (job.stalled || (reply.stopped && !job.stopped)) { await this.ollama.unload([state.model]); problem = 'The model got stuck, probably because the PC\'s memory is full. Do this part yourself or try later.'; break; }
+        state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
+        if (reply.stopped) { job.stopped = true; break; }
         if (reply.error) { problem = reply.error; break; }
         const name = part.length === 1 && rounds.length > 1 ? `## ${part[0].label || part[0].path}\n` : '';
         out.push(name + (reply.content.trim() || '(no answer)') + (reply.cut ? '\n[cut off at the length limit]' : ''));
+        state.finished = out.length;
       }
-    } finally {
-      clearInterval(beat);
+    } catch (e) { problem = e.message; throw e; }
+    finally {
+      clearInterval(job.beat);
       this.done.delete(c.id);
-      fs.rmSync(stopFile, { force: true });
+      fs.rmSync(job.stopFile, { force: true });
       delete c.beat;
-      if (!saved || fs.existsSync(file)) this.store.save(c);
+      Object.assign(state, { state: job.stopped ? 'stopped' : problem ? 'failed' : 'done', endedAt: Date.now(), ...(problem || swapped ? { note: problem || swapped } : {}) });
+      if (fs.existsSync(job.file)) this.store.save(c);
       this.store.items.delete(c.id);
     }
     if (problem && !out.length) throw new Error(problem);
-    const text = out.join('\n\n');
-    return { id: c.id, model, text, rounds: rounds.length, finished: out.length, stopped, problem, swapped, ...total, saved: save_as && text ? this.shared.write(save_as, text) : null };
+    const text = out.join('\n\n'), saved = save_as && text ? this.shared.write(save_as, text) : null;
+    return { id: c.id, text, model: state.model, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
   }
 
   // Only chats the user shared, and Claude's own jobs.

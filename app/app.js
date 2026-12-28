@@ -40,6 +40,8 @@ const S = {
   think: true,
   web: false,
   project: false,
+  place: 'work',       // the page on screen when there is no chat: 'work' or a project
+  into: null,          // the project a new chat will belong to
   asking: new Set(),   // conversations waiting for a yes or no
   showThought: true,
   busy: new Set(),     // conversations that are answering
@@ -111,12 +113,15 @@ function updateReply(node, m, writing) {
 
 function showChat() {
   const c = S.chat;
-  document.body.classList.toggle('empty', !c);
+  document.body.classList.toggle('empty', !c && !S.place);
+  $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = !c && !!S.place;
+  $('hello').textContent = S.into ? `New chat in ${projectName(S.into)}` : 'What\'s on your mind?';
   $('title').textContent = c ? c.title : '';
   $('shared').textContent = c?.from === 'claude' ? 'Job from Claude' : 'Shared with Claude';
   $('shared').hidden = !c?.shared;
   document.title = c ? `${c.title} - RemAI` : 'RemAI';
-  const nodes = [];
+  const nodes = [c && jobCard(c)].filter(Boolean);
+  let asked;
   live = null;
   let previous = null;
   c?.messages.forEach((m, i) => {
@@ -127,7 +132,9 @@ function showChat() {
     if (m.role === 'user') {
       const row = el('div', 'user'); const bubble = el('div');
       if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
-      bubble.append(m.content); row.append(bubble); nodes.push(row);
+      // A job in parts asks the same for each part, so it is written out once.
+      if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', 'Claude')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
+      row.append(bubble); nodes.push(row);
     } else {
       const writing = S.busy.has(c.id) && i === c.messages.length - 1;
       const node = replyNode(m, writing);
@@ -166,13 +173,14 @@ function paint() {
 /* ---------- Chats ---------- */
 async function open(id) {
   S.drafts.set(S.id, $('input').value);
-  S.id = id;
+  S.id = id; S.place = null;
+  if (id) S.into = null;
   live = null; // text for the chat being left must not land in the next one
   const chat = id ? await remai.open(id) : null;
   if (S.id !== id) return; // another chat was picked meanwhile
   S.chat = chat;
   $('input').value = S.drafts.get(id) || '';
-  grow(); showChat(); drawList();
+  showChat(); grow(); drawList();
   $('input').focus();
 }
 
@@ -182,12 +190,12 @@ async function submit() {
   if (!text.trim()) return;
   if (!S.model) return openModels();
   $('input').value = ''; grow();
-  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
+  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden, into: S.into }));
 }
 function begin(chat) {
   if (!chat) return;
   S.drafts.delete(S.id);
-  S.id = chat.id; S.chat = chat;
+  S.id = chat.id; S.chat = chat; S.place = S.into = null;
   S.busy.add(chat.id);
   showChat(); refreshList();
 }
@@ -249,7 +257,10 @@ function outsideChange(e) {
 }
 async function refreshList() {
   S.list = await remai.list();
-  drawList();
+  if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
+  drawList(); drawPage(); refreshJobCard();
+  const n = S.list.filter(c => c.job && active(c.job)).length;
+  $('count').textContent = n; $('count').hidden = !n;
 }
 
 function group(time) {
@@ -261,15 +272,23 @@ function group(time) {
 function drawList() {
   if ($('list').querySelector('.item input')) return; // a rename is being typed
   const q = $('search').value.trim().toLowerCase();
-  const items = S.list.filter(c => c.title.toLowerCase().includes(q));
+  $('home').classList.toggle('on', S.place === 'work');
+  // Jobs live in their projects. A search finds everything.
+  const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''}`.toLowerCase().includes(q) : !c.job));
   const out = [];
+  if (!q) {
+    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
+    out.push(h, ...projectRows());
+    if (!W.projects.length) out.push(el('p', '', 'Add a folder Claude works in.'));
+    if (items.length) out.push(el('h3', 'gap', 'Your chats'));
+  }
   let last;
   for (const c of items) {
     const g = group(c.updatedAt);
     if (g !== last) out.push(el('h3', '', last = g));
     const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : ''));
     const b = el('button', '', c.title);
-    if (c.shared) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
+    if (c.shared && !c.job) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
     b.title = S.asking.has(c.id) ? `${c.title} (waiting for your answer)` : c.title;
     b.onclick = () => open(c.id);
     const more = iconButton('more', 'Rename or delete');
@@ -279,7 +298,7 @@ function drawList() {
     row.append(b, more);
     out.push(row);
   }
-  if (!items.length) out.push(el('p', '', q ? 'No chats match.' : 'Your chats will show up here.'));
+  if (!items.length && q) out.push(el('p', '', 'Nothing matches.'));
   $('list').replaceChildren(...out);
 }
 
@@ -314,7 +333,7 @@ function chatMenu(c, row, anchor) {
     await remai.delete(c.id);
     S.busy.delete(c.id);
     S.drafts.delete(c.id);
-    if (S.id === c.id) { S.id = null; await open(null); }
+    if (S.id === c.id) { S.id = null; await go('work'); }
     refreshList();
   };
   const share = el('button');
@@ -422,7 +441,7 @@ $('input').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!S.busy.has(S.id)) submit(); }
 };
 $('send').onclick = submit;
-$('new').onclick = () => open(null);
+$('new').onclick = () => newChat();
 $('search').oninput = drawList;
 $('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
@@ -465,7 +484,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('models').hidden || !$('ctx').hidden) { $('models').hidden = $('ctx').hidden = true; controls(); }
     else if (S.busy.has(S.id)) remai.stop(S.id);
-  } else if (e.ctrlKey && k === 'n') { e.preventDefault(); open(null); }
+  } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
   else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
   else if (e.ctrlKey && k >= '1' && k <= '9') { const m = S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
