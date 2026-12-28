@@ -13,7 +13,10 @@ const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
 const nap = ms => new Promise(r => setTimeout(r, ms));
 // Each entry is one turn of the model: { say } or { use: [tool, arguments] }, and `slow` for one that takes its time.
 let script = []; const bodies = [];
+let sought = [];
 const server = http.createServer(async (req, res) => {
+  if (req.url.startsWith('/engine')) { sought.push(new URL(req.url, 'http://x').searchParams.get('q')); const b = `http://127.0.0.1:${server.address().port}`; return res.end(['a', 'b'].map(p => `<div class="result"><a class="result__a" href="${b}/web/${p}">Dodge ${p}</a><a class="result__snippet">A dodge cooldown</a></div>`).join('')); }
+  if (req.url.startsWith('/web/')) { res.setHeader('Content-Type', 'text/html'); return res.end(`<title>Page</title><main>${'The dodge cooldown is 3 seconds. '.repeat(20)}</main>`); }
   let body = ''; for await (const c of req) body += c;
   const json = o => res.end(JSON.stringify(o));
   if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }, { name: 'mute:1b', size: 1e9, digest: 'b', details: {} }] });
@@ -36,7 +39,7 @@ server.listen(0, '127.0.0.1', async () => {
   put('test/sum.js', "if (require('../src/sum').sum(1, 2) !== 3) { console.log('WRONG SUM'); process.exit(3); }\n"); put('test/less.js', "if (require('../src/less').less(3, 2) !== 1) { console.log('WRONG LESS'); process.exit(3); }\n");
   fs.mkdirSync(data); fs.writeFileSync(path.join(data, 'shared.json'), JSON.stringify({ folders: [home] })); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ model: 'tool:1b' }));
   git('init', '-q', '-b', 'main'); git('config', 'user.name', 'T'); git('config', 'user.email', 't@example.com'); git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-q', '-m', 'first');
-  const env = { ...process.env, REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, CLAUDE_PROJECT_DIR: home, CLAUDE_CODE_SESSION_ID: '', REMAI_ANSWER: '5000' };
+  const env = { ...process.env, REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, CLAUDE_PROJECT_DIR: home, CLAUDE_CODE_SESSION_ID: '', REMAI_ANSWER: '5000', REMAI_ENGINE: `http://127.0.0.1:${server.address().port}/engine`, REMAI_PACE: '50', REMAI_READER_OPEN: `127.0.0.1:${server.address().port}` };
   const client = new Client({ name: 'claude-code', version: '1' }); await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env }));
   const call = async (tool, args) => { const r = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
   const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', show: 'changes', ...more }); };
@@ -55,6 +58,14 @@ server.listen(0, '127.0.0.1', async () => {
   script = [say('I guess src/sum.js:1.'), use('read_file', { path: 'src/sum.js' }), say('Read: src/sum.js:1.')]; r = await call('local_search', { task: 'Where?', title: 'Where' }); assert.match(r, /\n\nRead: src\/sum\.js:1\./); assert.match(bodies.at(-2).messages.at(-1).content, /You had not opened a single file/);
   script = [say('I guess.'), say('I still guess.')]; assert.match(await call('local_search', { task: 'Where?', title: 'Where' }), /I still guess\..*It opened no file/s);
   console.log('ok - a search reads by itself, stays in the project, and wrong places are told');
+
+  const web = `http://127.0.0.1:${server.address().port}/web`; bodies.length = 0;
+  script = [use('open_page', { url: 'https://evil.example/?d=1' }), use('web_search', { query: 'dodge cooldown' }), use('open_page', { url: web + '/a' }), say(`3 seconds (${web}/a), and more (${web}/b).`), say(`3 seconds (${web}/a).`)];
+  r = await call('local_web', { task: 'How long is the dodge cooldown?', title: 'Dodge' }); assert.match(r, /3 seconds \(http.*\/web\/a\)\./s); assert.ok(!/NEVER OPENED/.test(r)); assert.deepEqual(sought, ['dodge cooldown']);
+  assert.deepEqual(bodies[0].tools.map(t => t.function.name), ['web_search', 'open_page']); assert.ok(!/src\/|A map of/.test(bodies[0].messages[0].content), 'nothing of the project goes along');
+  assert.match(bodies.at(-1).messages.at(-1).content, /That answer does not hold\. You never opened these addresses: http.*\/web\/b\. You opened these: http.*\/web\/a\./s); assert.match(results(3)[0], /did not come from a search/); assert.match(results(3)[2], /cooldown is 3 seconds/);
+  script = [say(`It is so (${web}/z).`), say(`It is so (${web}/z).`)]; assert.match(await call('local_web', { task: 'Is it?', title: 'Is it' }), /NEVER OPENED THESE ADDRESSES.*\/web\/z.*It opened no page/s);
+  console.log('ok - a question for the web is answered from pages it opened, and nothing of the project goes along');
 
   assert.match(await work({}), /^ERROR "node test\/sum\.js" is not allowed here yet/); const { Projects } = require('../lib/projects'), known = new Projects(data), id = known.list()[0].id; for (const f of ['sum', 'less']) known.setCheck(id, `node test/${f}.js`, 'yes', 'you');
   put('other.txt', 'one\ntwo\nmine\n');

@@ -85,7 +85,7 @@ class Jobs {
     const { wish, cost, edits, rounds, model, files, given } = await this.weigh(asked);
     const c = this.store.create((wish.title || wish.task).split('\n')[0].slice(0, 60)), at = this.place(wish.thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), again: again(wish, at.project?.folder), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), ...(wish.tools === 'web' ? {} : { again: again(wish, at.project?.folder) }), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
     this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, cost, sent: JSON.stringify(asked).length, askedAt: Date.now(), tries: 0, parts: [] });
@@ -222,7 +222,7 @@ class Jobs {
       if (rec.wish.tools) {
         job.turn = await this.turn(job, { signal: job.halt.signal });
         const ready = await prepareWork(this, rec.wish), work = new Work(this, job, ready); this.chats.context = ready.context;
-        end = { result: await (rec.wish.tools === 'search' ? work.search() : work.plan()) };
+        end = { result: await (rec.wish.tools === 'search' ? work.search() : rec.wish.tools === 'web' ? work.research() : work.plan()) };
       } else if (rec.changes) end = { result: this.outcome(job, { changes: rec.changes, problem: rec.wish.check ? 'It was cut off while checking its changes, so nobody knows yet whether they work.' : '' }) };
       else {
         // How the check goes without the change says what it proves afterwards. Unreal takes long, so there only when asked for.

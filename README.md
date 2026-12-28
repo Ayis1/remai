@@ -16,6 +16,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Jobs** (`local_job`): read, summarise, review or draft from files Claude only names, so their text costs Claude nothing.
 - **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back, and you can undo them. What fits is kept, and Claude is told which files were left as they were.
 - **Search** (`local_search`): Claude asks where something is or how it works. The model searches and reads by itself, changes nothing, and answers with files and lines. An answer without an opened file, or with places that do not exist, is sent back once, and what is still wrong is pointed out.
+- **Web research** (`local_web`): the model searches, reads the pages and gives short notes with the address of every source. An answer without an opened page, or with an address it never opened, is sent back once, and what is still wrong is pointed out. The project, its files and its rules stay out of it.
 - **Goals** (`local_work`): the model searches, reads, changes files, runs the check and goes on in fresh rounds, with notes of what it tried, until the check passes. It stops when nothing gets better, or at a limit on rounds or hours. It can get several fresh attempts.
 - **Plans, also overnight** (`local_work` with `plan`): one step at a time, each checked, put into the project and committed before the next. It stops at the first step that does not work.
 - **A separate copy**: goals and plans are worked on in a temporary copy of the same git repository. The result goes into the same branch when it is finished and fits, also next to changes somebody else made meanwhile. Otherwise it waits and nothing is overwritten.
@@ -62,6 +63,7 @@ For you, as a chat app:
 - Find, download and remove models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. Of Hugging Face only versions that Ollama really accepts are shown. Such a model is tested for chat and tools after the download, and jobs use it only when it passed.
 - Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
 - A long result, such as a log, keeps its beginning and end, and the model can search the rest.
+- RemAI's own web search: it searches and reads pages in a hidden browser, without your logins and without a key. Wikipedia, GitHub and Stack Overflow are asked directly when the question is one for them. When that finds nothing useful, or a site says no, Exa and then Tavily step in, and the answer says so. The backup can be switched off.
 - Web search and reading pages, folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
 - An Unreal connector that builds, tests, playtests and reads the log.
 
@@ -72,7 +74,9 @@ For you, as a chat app:
 - A job that was cut off, by a restart of Windows for example, is taken up again only when a Claude session starts or asks for it, within a day and three tries at most.
 - Models are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced.
 - After a cut-off during a build or test, the change stays but nobody has checked it.
-- `local_job` and `local_edit` see only the files they were given. Searches and goals can look around in the project. No job has the web.
+- `local_job` and `local_edit` see only the files they were given. Searches and goals can look around in the project. Only `local_web` has the web, and it does not see the project.
+- RemAI's own search never gets around a site that asks for a human, a login or a pause. It does not read PDF files; the backup can. Whether results fit a question is judged by the words in them.
+- Jobs cannot use your own keys for Exa and Tavily, because those are locked to the app. They use Exa without a key.
 - A goal cannot delete or rename files, and cannot run commands other than its check.
 - A separate copy needs a git repository with a commit. Unreal projects that are built, very large repositories and those with submodules are worked on in their own folder.
 - Without a check nothing proves that a goal is reached: it ends when the model says so.
@@ -96,6 +100,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `main.js`: window, IPC, app lifetime
 - `lib/network.js`, `app/network.js`: records every request a reply causes. `lib/catalog.js`, `lib/hugging.js`, `app/models.js`: the lists of models on ollama.com and Hugging Face. `lib/probe.js`: the test of a new model.
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
+- `lib/web.js`: RemAI's own search: pace, memory of what was found, whether it fits. `lib/browser.js`, `reader.js`: the hidden browser, a second RemAI without a window. `lib/filter.js`: the only way out for it, public addresses only. `lib/scout.js`: the tools of a job for the web.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
@@ -123,8 +128,8 @@ The context is 16,384 tokens (`CONTEXT` in `lib/ollama.js`) unless a model or a 
 The rules are in `lib/toolbox.js`, not in the prompt, because a web page can talk a model into things.
 
 - Web, connectors and skills are off or empty until you turn them on.
-- `lib/search.js`: Exa first, Tavily as backup. A service that is out rests for a while (longer each time it fails again), nothing is sent to it meanwhile, and the model is told to answer from what it knows.
-- Pages are read through Exa or Tavily and arrive as text. RemAI never loads a page itself, so it has no logins to misuse.
+- `lib/search.js`: RemAI's own search first, then Exa, then Tavily. A service that is out rests for a while (longer each time it fails again), nothing is sent to it meanwhile, and the model is told to answer from what it knows.
+- RemAI reads pages in a separate program without a window: a sandboxed browser with an empty profile in memory for every page, so there are no logins to misuse. Pictures, downloads, new windows and permissions are blocked. All its traffic goes through a filter that looks up each name itself and connects only to public addresses, so a page cannot reach this PC or the home network. Only text comes back.
 - A page opens without asking only if you or a search result gave the exact address. Addresses on this PC or the home network are refused.
 - Reading and changing files in a project you added never asks, and neither does the Unreal connector that comes with RemAI. After a chat has read the web, that connector does ask, because building runs code.
 - Any other connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
@@ -135,7 +140,7 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 
 - `edit_file` changes files in a chat that has Project on. It does not ask, follows the rules of `lib/edits.js`, and can be undone. The switch on the project's page takes it away.
 
-Tests: `tests/library.js` covers the library. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+Tests: `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
 
 ## Working in Unreal
 
@@ -155,7 +160,7 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
 
 - `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. `kind` (general, code, audit) picks the model set for that work under Settings on the project's page, or the default when nothing is set there (`modelFor` in `lib/projects.js`; the defaults are `jobModel`, `codeModel` and `auditModel` in `settings.json`), and `thread` groups related jobs. `wait: false` gives the number of the job at once. Cancelling the call in Claude stops the job, closing Claude does not. Another program, such as a build loop, stops its job by closing the connection. Each job is a chat in RemAI that can be watched and stopped. It is continued from Claude, not in the app. Projects hold only this work. A thread where nothing happened for 3 days is shown under Earlier work; its chats are not changed, so it comes back when Claude goes on with it. These jobs have no tools.
 - `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes to a file fit or that file is left alone, every other byte stays as it was (the encoding and the end of each line are kept, `lib/files.js`), and a file someone else changed meanwhile is left alone. The earlier bytes are kept in `undo`, so the job page can put it back. A project can switch it off. With `check` it runs a command the user allowed for this project (or `build` and `test` in an Unreal project) and lets the model repair its own work, twice at most. An ordinary command also runs before the change; `fails_first` insists that it fails there. `change_tests` lets the job change tests. All a failed check said is kept in `outputs`.
-- `local_search`: a question about the project. The model has only tools that read. `local_work`: a goal or a plan. What it did so far is kept in `work`, so it goes on after a cut-off, and separate copies are in `copies` until the job ends. Files named in `may_change` are the only ones it can touch. Tests and build settings are protected when there is a check. A plan commits its own files only, never what else is unsaved, and never pushes.
+- `local_search`: a question about the project. The model has only tools that read. `local_web`: a question for the web, with only a search and pages that the search, a page or the question named. `local_work`: a goal or a plan. What it did so far is kept in `work`, so it goes on after a cut-off, and separate copies are in `copies` until the job ends. Files named in `may_change` are the only ones it can touch. Tests and build settings are protected when there is a check. A plan commits its own files only, never what else is unsaved, and never pushes.
 - `project_rules`: reads and writes the rules of the project Claude works in. The project's own documents stay in charge: a topic links to a heading there, and Claude is told when the heading is gone or `CLAUDE.md` changed. Local models have no way to write rules.
 - `follow_job`: looks at a job, waits for it, stops it, answers or corrects it (`say`), or puts work that waits into the project (`apply`), by its number. Without a number it lists the latest.
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.

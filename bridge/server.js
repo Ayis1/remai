@@ -21,7 +21,7 @@ const n = v => Math.round(v).toLocaleString('en-US');
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
 function instructions() {
   const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
-    'Good for: reading and summarising long files or logs, a first review, drafts (local_job); finding where or how something works (local_search); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
+    'Good for: reading and summarising long files or logs, a first review, drafts (local_job); finding where or how something works (local_search); looking something up on the web, with sources (local_web); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
     'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went.',
     'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'];
   try {
@@ -92,6 +92,7 @@ tool('local_edit', {
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
 
 const SHARED = { continues: GOES, show: SHOWS, only_cost: COST, thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, memory: MEMORY, model: { type: 'string', description: 'Only when the user names a model for this job' } };
+const { topics: _topics, ...OPEN } = SHARED;
 const STARTS = { type: 'array', items: { type: 'string' }, description: 'Files to start with, when you know them' };
 const MAY = { type: 'array', items: { type: 'string' }, description: 'The only files it may change, such as src/shop/ or *.css. Without it any ordinary file of the project' };
 tool('local_search', {
@@ -100,6 +101,13 @@ tool('local_search', {
   inputSchema: object({ task: { type: 'string', description: 'The question, with what you know already and the form of the answer you want' }, files: STARTS, kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'Which of the user\'s models answers. Without it general' }, ...SHARED }, ['task', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, (a, ctx) => run({ kind: 'general', ...a, tools: 'search' }, ctx));
+
+tool('local_web', {
+  title: 'Let the local model look something up on the web',
+  description: 'A question for the web. The model on the user\'s PC searches, reads the pages and gives short notes with the address of each source, so whole pages cost you nothing. RemAI checks that it opened the pages it names, not that it understood them: open the source yourself for anything that matters. It knows nothing of the project, and what you write in the question can end up in a search, so leave out private details.',
+  inputSchema: object({ task: { type: 'string', description: 'The question, with versions and dates that matter, addresses to start from if you know any, and the form of the answer you want' }, kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'Which of the user\'s models answers. Without it general' }, ...OPEN }, ['task', 'title']),
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
+}, (a, ctx) => run({ kind: 'general', ...a, tools: 'web' }, ctx));
 
 tool('local_work', {
   title: 'Hand over a goal or a plan',
@@ -133,7 +141,7 @@ tool('ready_job', {
 const made = a => ready(a, f => { try { jobs.shared.resolve(path.resolve(jobs.from.folder, f)); return true; } catch { return false; } });
 
 // What each tool turns its input into. local_jobs uses the same.
-const WISH = { local_job: a => a, local_edit: a => ({ ...a, kind: 'code', change: true }), local_search: a => ({ kind: 'general', ...a, tools: 'search' }), local_work: a => ({ ...a, kind: 'code', tools: 'work' }), ready_job: a => made(a) };
+const WISH = { local_job: a => a, local_edit: a => ({ ...a, kind: 'code', change: true }), local_search: a => ({ kind: 'general', ...a, tools: 'search' }), local_web: a => ({ kind: 'general', ...a, files: undefined, git: undefined, topics: undefined, tools: 'web' }), local_work: a => ({ ...a, kind: 'code', tools: 'work' }), ready_job: a => made(a) };
 tool('local_jobs', {
   title: 'Give several jobs at once',
   description: 'Several jobs in one call. RemAI does them sorted by model, so models are loaded less often, and gives all results together. They do not know of each other and their order can change, so put steps that build on one another into a plan of local_work.',
@@ -248,7 +256,7 @@ function told(r, how = {}) {
   const { text, rest } = part(r, how), by = `by ${r.model} on the user's PC`;
   return [r.change ? `Changed ${by}. ${r.check?.ok ? 'The check passed.' : 'Not checked.'}` : `Written ${by}. ${r.proof ? 'Each finding was looked at twice.' : 'Not checked.'}`, text,
     [r.missed.length && `NOT CHANGED, because it did not fit:\n${r.missed.map(m => '- ' + (m.file && !m.why.includes(m.file) ? m.file + ': ' : '') + m.why).join('\n')}`,
-      r.saved && `Saved to ${r.saved}`, rest, r.faulty && `NOT IN THE FORM, so left out: ${r.faulty.join('; ')}`, r.left && `Not read: ${r.left.join('; ')}`, r.joined && `Joined from ${r.joined} parts. The answer of each part: shared_chats with id ${r.id}`, r.apart && 'The parts could not be joined, so this is the answer of each.', r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.small && `${r.small} tried first and did not pass the check, so ${r.model} did it from the start.`, r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.wrong?.length && `THESE PLACES DO NOT EXIST, so look at the answer with care: ${r.wrong.join(', ')}`, r.ended, r.asked && asked(r.asked), r.heard?.length && 'It got your corrections.', r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
+      r.saved && `Saved to ${r.saved}`, rest, r.faulty && `NOT IN THE FORM, so left out: ${r.faulty.join('; ')}`, r.left && `Not read: ${r.left.join('; ')}`, r.joined && `Joined from ${r.joined} parts. The answer of each part: shared_chats with id ${r.id}`, r.apart && 'The parts could not be joined, so this is the answer of each.', r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.small && `${r.small} tried first and did not pass the check, so ${r.model} did it from the start.`, r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.unread?.length && `IT NEVER OPENED THESE ADDRESSES, so do not rely on them: ${r.unread.join(', ')}`, r.wrong?.length && `THESE PLACES DO NOT EXIST, so look at the answer with care: ${r.wrong.join(', ')}`, r.ended, r.asked && asked(r.asked), r.heard?.length && 'It got your corrections.', r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 }
 

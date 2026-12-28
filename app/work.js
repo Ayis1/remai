@@ -73,7 +73,7 @@ const WENT = { used: 'used the result as it was', corrected: 'had to correct it'
 /* ---------- Pages ---------- */
 function jobRow(c, withProject) {
   const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
-  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.verdict && j.verdict.how !== 'used' && { corrected: 'Corrected by Claude', thrown_away: 'Thrown away by Claude' }[j.verdict.how], j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.verdict && j.verdict.how !== 'used' && { corrected: 'Corrected by Claude', thrown_away: 'Thrown away by Claude' }[j.verdict.how], j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
     if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
@@ -203,7 +203,7 @@ const USES = [['general', 'Everyday'], ['code', 'Coding'], ['audit', 'Auditing']
 function modelsPart(p) {
   const box = el('details', 'may rules models'), label = el('summary'), picks = el('div', 'picks'), own = USES.filter(([k]) => p.models?.[k]);
   label.append(el('b', '', 'Models'), el('small', '', own.length ? own.map(([k, name]) => `${name}: ${p.models[k]}`).join(', ') : 'The defaults, for every kind of work'));
-  box.open = W.models === p.id; box.ontoggle = () => { if (box.isConnected) W.models = box.open ? p.id : null; };
+  box.open = W.models === p.id; keepOpen(box, label, on => { W.models = on ? p.id : null; });
   for (const [kind, name] of USES) {
     const line = el('label'), pick = el('select');
     pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => { const o = new Option(m.name, m.name), p = M.probes.done[m.name]; o.disabled = fromHugging(m.name) && !p?.chat; return o; }));
@@ -215,11 +215,14 @@ function modelsPart(p) {
   return box;
 }
 
+// Remembers what is folded out at the click already, because the page can be drawn anew before the browser says so.
+function keepOpen(box, label, set) { label.addEventListener('click', () => set(!box.open)); box.ontoggle = () => { if (box.isConnected) set(box.open); }; }
+
 /* ---------- Commands that check the work in a project ---------- */
 function checksPart(p) {
   const box = el('details', 'may rules'), label = el('summary'), inner = el('div', 'inner'), list = p.checks || [], asked = list.filter(c => c.state === 'asked'), yes = list.filter(c => c.state === 'yes');
   label.append(el('b', '', 'Checks'), el('small', '', asked.length ? `Claude asks to run ${asked.map(c => c.command).join(', ')}` : yes.length ? `${yes.map(c => c.command).join(', ')} may run after a change` : 'Commands such as npm test that may run after a change'));
-  box.append(label, inner); box.open = asked.length > 0 || W.checks === p.id; box.ontoggle = () => { if (box.isConnected) W.checks = box.open ? p.id : null; };
+  box.append(label, inner); box.open = asked.length > 0 || W.checks === p.id; keepOpen(box, label, on => { W.checks = on ? p.id : null; });
   const set = async (command, state) => { W.checks = p.id; try { await remai.setCheck(p.id, command, state); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } };
   inner.append(el('small', '', 'When Claude asks for one, it runs after the model changed files, and the model repairs what it finds. It runs with your rights in this folder, together with the code the model just wrote.'));
   for (const c of [...asked, ...yes, ...list.filter(c => c.state === 'no')]) {
@@ -257,7 +260,7 @@ const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.lengt
 function rulesPart(p) {
   const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '', pastOpen = false;
   label.append(el('b', '', 'Project rules'), words); box.append(label, inner);
-  box.open = W.rules === p.id; box.ontoggle = () => { if (box.isConnected) W.rules = box.open ? p.id : null; };
+  box.open = W.rules === p.id; keepOpen(box, label, on => { W.rules = on ? p.id : null; });
   const say = e => { inner.querySelector('.bad')?.remove(); if (e) inner.append(el('p', 'bad', clearError(e))); };
   const change = async what => { try { await remai.writeRules(p.id, what); say(); await fill(true); return true; } catch (e) { say(e); return false; } };
   async function fill(force) {
@@ -333,7 +336,7 @@ function jobCard(c) {
   path.append(link('Work', () => go('work')));
   if (j.project) path.append('›', link(projectName(j.project), () => go(j.project)), '›', link(j.thread, () => go(j.project, j.thread)));
   const facts = el('p');
-  facts.append(el('b', '', j.doing && j.question && !j.question.answer ? 'Waiting for an answer' : STATEWORD[j.state]), [j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} ${j.tools ? 'steps' : 'parts'}`, j.attempt > 1 && `attempt ${j.attempt}`, j.round > 1 && `${active(j) ? 'round' : 'rounds:'} ${j.round}`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
+  facts.append(el('b', '', j.doing && j.question && !j.question.answer ? 'Waiting for an answer' : STATEWORD[j.state]), [j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} ${j.tools ? 'steps' : 'parts'}`, j.attempt > 1 && `attempt ${j.attempt}`, j.round > 1 && `${active(j) ? 'round' : 'rounds:'} ${j.round}`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done. It is taken up again when Claude is opened, if that is within a day.'));
   if (j.after) { const from = S.list.find(x => x.id === j.after.id), row = el('p', 'from', 'Goes on from '); row.append(from ? link(j.after.title, () => open(from.id)) : j.after.title); card.append(row); }

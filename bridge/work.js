@@ -11,6 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 const { Desk, unreal: missing, same } = require('../lib/desk');
+const { Scout } = require('../lib/scout');
+const { Search } = require('../lib/search');
 const { mapOf } = require('../lib/map');
 const { blocks } = require('../lib/diff');
 const { show } = require('../lib/edits');
@@ -46,6 +48,8 @@ async function prepare(jobs, wish) {
   if (!handy(jobs.root, model)) throw new Error(`${model} did not pass RemAI's test with tools, and this job needs them.`);
   if (!all.find(m => m.name === model).tools) throw new Error(`${model} cannot use tools, and this job needs them. These can: ${all.filter(m => m.tools).map(m => m.name).join(', ') || 'none that is installed'}.`);
   if (wish.plan_with && !all.find(m => m.name === wish.plan_with)?.tools) throw new Error(`${wish.plan_with} cannot make the plan, because it ${names.includes(wish.plan_with) ? 'cannot use tools' : 'is not installed'}.`);
+  // Nothing of the project goes along, not even its rules, because what this job is told can end up in a search.
+  if (wish.tools === 'web') return { edits: null, rounds: [wish], context: await jobs.memory(model, wish.memory), model, names, files: 0, given: null };
   const project = jobs.projects.add(jobs.from.folder); if (!project) throw new Error('This works on a project, and Claude is not working in one now.');
   const home = fs.realpathSync(project.folder);
   if (!jobs.shared.roots().some(r => home === r || home.startsWith(r + path.sep))) throw new Error(`The user has not shared ${project.folder} with RemAI yet. They can add it in RemAI with the plus next to Claude's projects.`);
@@ -130,6 +134,24 @@ class Work {
     const text = reply.content.trim(), wrong = missing(text, desk.view), blind = !this.had?.size;
     if (!text) throw new Error('The model looked, but gave no answer.');
     return { ...this.jobs.outcome(this.job, { text, swapped: this.swapped || '', saved: wish.save_as ? this.jobs.shared.write(wish.save_as, text) : null }), wrong, ended: blind ? 'It opened no file, not even after being told to, so this is a guess from the names in the project.' : reply.circles ? 'It went in circles, so it was made to answer with what it had.' : reply.tired ? 'It used all its steps, so the answer may be incomplete.' : '', asked: this.w.asked };
+  }
+
+  // Looks something up on the web. Every address in the answer has to be one it opened.
+  async research() {
+    const { wish, job } = this, search = new Search(this.jobs.root), before = wish.earlier ? wish.earlier + '\n\nNow this:\n' : '';
+    const desk = new Scout({ store: this.jobs.store, search, task: before + wish.task, took: text => this.took(text), news: () => { const l = this.news(); l.forEach(t => desk.learn(t)); return l; } }); this.w.round = 1; this.save();
+    try {
+      let reply = await this.ask(before + wish.task, desk);
+      const first = reply.content.trim(), { good, unread } = desk.sources(first);
+      if (first && !job.stopped && (!good.length || unread.length)) {
+        const again = await this.ask(`${before}${wish.task}\n\nYou answered this before:\n${bothEnds(first, 5000)}\n\nThat answer does not hold. ${unread.length ? `You never opened these addresses: ${unread.slice(0, 8).join(', ')}.` : desk.opened.size ? 'It names no source.' : 'You had not opened a single page, so it is a guess.'} ${desk.opened.size ? `You opened these: ${[...desk.opened.keys()].slice(0, 12).join(', ')}. ` : ''}Open what you need with open_page, and answer the question again with the address of a page you opened behind every fact.`, desk);
+        if (again.content.trim()) reply = again;
+      }
+      if (job.stopped) return this.jobs.outcome(job, {});
+      this.state.finished = 1; const text = reply.content.trim(), left = desk.sources(text);
+      if (!text) throw new Error('The model looked, but gave no answer.');
+      return { ...this.jobs.outcome(job, { text, swapped: this.swapped || '', saved: wish.save_as ? this.jobs.shared.write(wish.save_as, text) : null }), unread: left.unread, pages: desk.opened.size, ended: !desk.opened.size ? `It opened no page, so nothing here was checked on the web.${search.outUntil() ? ' ' + search.outText() : ''}` : !left.good.length ? 'It names no page it opened as a source, so take it as unproven.' : reply.circles ? 'It went in circles, so it was made to answer with what it had.' : reply.tired ? 'It used all its steps, so the answer may be incomplete.' : '' };
+    } finally { search.web.close(); }
   }
 
   async plan() {

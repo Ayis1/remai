@@ -489,7 +489,7 @@ function controls() {
   $('project').hidden = !tools || !X.data?.folders.length;
   $('project').setAttribute('aria-pressed', S.project);
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
-  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. Its searches go to Exa, or to Tavily when Exa fails.') : '',
+  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. It searches the web from this PC, and asks Exa when that is not enough.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
