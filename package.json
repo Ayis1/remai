@@ -9,7 +9,7 @@
     "start": "electron .",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
-    "test": "node tests/ui.js && node tests/tools.js",
+    "test": "node tests/ui.js && node tests/tools.js && node tests/library.js && node tests/bridge.js",
     "test:real": "node tests/real.js"
   },
   "dependencies": {
