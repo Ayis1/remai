@@ -1,0 +1,47 @@
+// How replies are run, against a stand-in for Ollama, without a window.
+// Usage: node tests/engine.js
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+
+const sent = [], HOW = { bool: { values: [false, true], default: true }, levels: { values: [false, 'low', 'medium', 'xhigh'], default: 'medium' }, always: { values: ['low', 'medium', 'high'], default: 'high' }, old: undefined };
+let gone = 0, tool = false;
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c;
+  const b = JSON.parse(body || '{}');
+  if (req.url === '/api/show') return res.end(JSON.stringify({ capabilities: b.model === 'plain' ? ['completion'] : ['completion', 'thinking', 'tools'], thinking: HOW[b.model] }));
+  sent.push(b); let closed = false; res.on('close', () => { closed = true; if (!res.writableFinished) gone++; });
+  const out = (o, t) => res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: t, logprob: 0 }], done: false }) + '\n');
+  for (let i = 0; b.think && i < 20000 && !closed; i++) { out({ thinking: `t${i} ` }, `t${i} `); if (i % 50 === 0) await new Promise(r => setTimeout(r, 1)); }
+  if (tool && !b.think) { tool = false; res.write(JSON.stringify({ message: { content: '', tool_calls: [{ function: { name: 'look', arguments: {} } }] }, done: false }) + '\n'); }
+  else out({ content: 'the answer' }, 'the answer');
+  res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 5, eval_duration: 1e6 }) + '\n');
+});
+server.listen(0, '127.0.0.1', async () => {
+  process.env.REMAI_OLLAMA = `http://127.0.0.1:${server.address().port}`;
+  const { Ollama } = require('../lib/ollama'), { Chats } = require('../lib/chats'), { Store } = require('../lib/store');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-')), store = new Store(root), ollama = new Ollama();
+  let finished; const offered = new Map([['look', { kind: 'skill', tool: { name: 'look' } }]]);
+  const chats = new Chats(store, ollama, { prepare: async () => ({ system: 'rules', offered, specs: [{ function: { name: 'look' } }] }), judge: () => ({ ok: true }), perform: async () => 'seen' }, e => { if (e.type === 'done') finished(e.reply); });
+  const say = o => new Promise(ok => { finished = ok; chats.send({ text: 'Do it', model: 'bool', think: true, ...o }); });
+
+  const how = async m => Promise.all([false, true, 'low', 'high'].map(t => ollama.thinking(m, t)));
+  assert.deepEqual(await how('bool'), [false, true, true, true]); assert.deepEqual(await how('levels'), [false, 'medium', 'low', 'xhigh']);
+  assert.deepEqual(await how('always'), ['low', 'high', 'low', 'high']); assert.deepEqual(await how('old'), [false, true, true, true]); assert.deepEqual(await how('plain'), [undefined, undefined, undefined, undefined]);
+  console.log('ok - asks each model to think in the way it knows');
+
+  let r = await say({ limit: 300 });
+  assert.equal(r.content, 'the answer'); assert.ok(r.enough && !r.error && !r.stopped); assert.equal(sent.length, 2); assert.equal(gone, 1, 'the endless request was closed');
+  assert.equal(sent[1].think, false); assert.match(sent[1].messages.at(-1).content, /t298 .*<\/thoughts>\nGive the complete final answer/s); assert.equal(sent[1].messages.at(-2).content, 'Do it');
+  assert.equal(r.stats.thinking, 300); assert.equal(r.stats.tokens, 305); assert.equal(r.stats.promptTokens, 10);
+  sent.length = 0; r = await say({}); assert.ok(r.enough); assert.ok(r.stats.thinking > 11000 && r.stats.thinking < 12289, 'a quarter of the memory is left');
+  sent.length = 0; r = await say({ text: 'x'.repeat(36000) }); assert.ok(r.stats.thinking < 400 || r.stats.thinking === 1024, `little room: ${r.stats.thinking}`);
+  console.log('ok - thinking stops in time, and the answer builds on it');
+  sent.length = 0; tool = true; r = await say({ limit: 100 });
+  assert.equal(r.content, 'the answer'); assert.deepEqual(r.parts.map(p => p.kind), ['thinking', 'tool', 'thinking', 'text']); assert.equal(sent[2].messages.at(-1).content, 'seen');
+  assert.equal(sent[2].messages.filter(m => /long enough/.test(m.content)).length, 1);
+  console.log('ok - it can still use tools after that\nall passed');
+  fs.rmSync(root, { recursive: true, force: true }); process.exit(0);
+});

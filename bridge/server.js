@@ -7,6 +7,8 @@ const { Jobs } = require('./jobs');
 
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
 const SHOW = 12000; // characters that go back to Claude in one answer
+const THINK = { enum: [false, true, 'low', 'high'], description: 'Let it reason first. Slower, better for review and logic. low and high ask for less or more of it, where the model knows levels' };
+const LIMIT = { type: 'integer', minimum: 100, description: 'Most tokens it may spend on reasoning. Then it answers from what it has. Without this it stops in time to leave room for the answer' };
 const n = v => Math.round(v).toLocaleString('en-US');
 const server = new McpServer({ name: 'remai', version: '1.0.0' });
 const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties, required, additionalProperties: false });
@@ -24,7 +26,7 @@ tool('local_job', {
     each: { type: 'boolean', description: 'Do the task for every file separately. Happens by itself when the files do not fit together' },
     kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'The kind of work. The user chose a model for each: code for writing or changing code, audit for reviewing and finding mistakes, general for everything else' },
     thread: { type: 'string', description: 'The larger piece of work this belongs to, in a few plain words, such as Combat audit. The user follows your work by it in RemAI, so give related jobs exactly the same name' },
-    think: { type: 'boolean', description: 'Let it reason first. Slower, better for review and logic' },
+    think: THINK, think_limit: LIMIT,
     model: { type: 'string', description: 'Only when the user names a model for this job. Otherwise leave it out, so the model they chose for this kind of work is used' },
     title: { type: 'string', description: 'What this job does, in a few plain words. The user sees it in RemAI' },
     save_as: { type: 'string', description: 'Save the whole answer under this name in the shared notes folder and get back only its path and beginning' }
@@ -42,7 +44,7 @@ tool('local_edit', {
     new_files: { type: 'array', items: { type: 'string' }, description: 'Paths of files it may create' },
     each: { type: 'boolean', description: 'Do the task for every file separately' },
     check: { type: 'string', enum: ['build', 'test'], description: 'For an Unreal project: build it after the change, or build and run its tests. The model gets the errors and may repair its work twice. Not while the game or editor is open, or while someone else is changing the same project' },
-    think: { type: 'boolean', description: 'Let it reason first' },
+    think: THINK, think_limit: LIMIT,
     thread: { type: 'string', description: 'As in local_job' },
     title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
     model: { type: 'string', description: 'Only when the user names a model for this job' }
@@ -55,7 +57,7 @@ async function run(a, ctx) {
   const r = await jobs.run(a, (i, total, name) => { if (token != null) ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken: token, progress: i, total, message: name } }).catch(() => {}); });
   const show = r.saved ? 600 : SHOW;
   return [a.change ? `Changed by ${r.model} on the user's PC. Not checked.` : `Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
-    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && a.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !a.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.problem && `It broke off: ${r.problem}`,
+    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && a.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !a.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 }
 

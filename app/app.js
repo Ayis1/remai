@@ -114,7 +114,7 @@ function updateReply(node, m, writing) {
   wait.children[1].textContent = last?.kind === 'text' ? '' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
   wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
-  note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
+  note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : m.enough && m.content ? 'It reached its limit for thinking, and answered from its thoughts so far.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
   note.hidden = !note.textContent;
   const speed = st?.perSecond ?? (m.seconds ? m.tokens / m.seconds : null);
   actions.lastChild.textContent = [m.model, speed && `${fmt.speed(speed)} tokens/s`, st && `${fmt.n(st.tokens)} tokens`, st && fmt.s(st.totalMs)].filter(Boolean).join(' · ');

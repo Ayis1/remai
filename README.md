@@ -15,6 +15,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Jobs** (`local_job`): read, summarise, review or draft from files Claude only names, so their text costs Claude nothing.
 - **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back, and you can undo them.
 - **Build, test and repair**, for Unreal projects: the model gets the errors and may repair its work twice.
+- **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
 - **A model per kind of work** (everyday, coding, auditing), per project or as a default.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
 - **Shared chats and notes** in both directions.
@@ -35,7 +36,6 @@ For you, as a chat app:
 - One file that does not work out discards the changes to all files of that job.
 - Checking and repairing works only in Unreal projects.
 - A model keeps 16,384 tokens in mind. In a longer chat the oldest messages are dropped. Longer files are read in parts that do not see each other.
-- With thinking on, a model can use up its memory before it answers. RemAI then asks again without thinking.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
 

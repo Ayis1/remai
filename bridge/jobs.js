@@ -104,7 +104,7 @@ class Jobs {
     return job;
   }
 
-  async work(job, { task, think = false, save_as, check }, progress) {
+  async work(job, { task, think = false, think_limit, save_as, check }, progress) {
     const { c, names, rounds } = job, state = c.job, out = [];
     let problem = '', swapped = '', changes = [];
     if (job.edits && [...job.edits.files.values()].some(f => f.before == null)) task += `\n\nNew files you may make: ${[...job.edits.files.values()].filter(f => f.before == null).map(f => f.path).join(', ')}`;
@@ -114,7 +114,7 @@ class Jobs {
       for (const [i, part] of rounds.entries()) {
         if (job.stopped) break;
         progress(i, rounds.length, part.map(f => path.basename(f.path)).join(', '));
-        const ask = (m, text = task, thinking = think) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think: thinking, web: false, files: part, alone: true }); });
+        const ask = (m, text = task, thinking = think) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think: thinking, limit: think_limit, web: false, files: part, alone: true }); });
         let reply = await ask(state.model);
         const small = this.defaultModel('general', names) || names[0];
         if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
@@ -122,6 +122,7 @@ class Jobs {
           Object.assign(job, { stalled: false, since: Date.now(), count: -1 });
           if (small && small !== state.model && names.includes(small)) { swapped = `${state.model} got stuck, probably because the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await ask(small); }
         }
+        if (reply.enough) state.enough = true;
         if (job.stalled || (reply.stopped && !job.stopped)) { await this.ollama.unload([state.model]); problem = 'The model got stuck, probably because the PC\'s memory is full. Do this part yourself or try later.'; break; }
         state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
         if (reply.stopped) { job.stopped = true; break; }
@@ -158,7 +159,7 @@ class Jobs {
           if (r.ok || n === 2 || job.stopped) break;
           job.since = Date.now(); job.count = -1;
           const files = [...job.edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now }));
-          const reply = await new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, model: state.model, think, web: false, files, alone: true, text: `${task}\n\nThe files already have your changes, but this came back:\n${r.text.slice(0, 5000)}\n\nRepair it. Write only the blocks that are still needed.` }); });
+          const reply = await new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, model: state.model, think, limit: think_limit, web: false, files, alone: true, text: `${task}\n\nThe files already have your changes, but this came back:\n${r.text.slice(0, 5000)}\n\nRepair it. Write only the blocks that are still needed.` }); });
           state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
           if (reply.stopped || reply.error || job.edits.take(reply.content).length) break;
           state.changes = changes = job.edits.write(keep);
@@ -176,7 +177,7 @@ class Jobs {
     }
     if (problem && (job.edits || !out.length)) throw new Error(problem);
     const text = !job.edits ? out.join('\n\n') : changes.length ? show(changes) : job.stopped ? '' : `No file was changed. ${out.join('\n\n')}`, saved = save_as && text ? this.shared.write(save_as, text) : null;
-    return { id: c.id, text, model: state.model, check: state.check, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text, model: state.model, check: state.check, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, enough: state.enough, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
   }
 
   // Only chats the user shared, and Claude's own jobs.
