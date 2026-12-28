@@ -14,6 +14,7 @@ const TOPICS = { type: 'array', items: { type: 'string' }, description: 'Names o
 const WAIT = { type: 'boolean', description: 'false: get back the number of the job at once and go on with something else. Look after it later with follow_job. Without this you get the result, or the number when it takes longer than 20 minutes' };
 const LIMIT = { type: 'integer', minimum: 100, description: 'Most tokens it may spend on reasoning. Then it answers from what it has. Without this it stops in time to leave room for the answer' };
 const SHOWS = { type: 'string', enum: ['result', 'summary', 'changes'], description: 'How much comes back. result: only how it ended. summary: also which files and how many lines, or the beginning of an answer. changes: every line. Without it a change that passed its check comes back as a summary, and everything else in full. follow_job gives the rest later' };
+const MEMORY = { type: 'integer', minimum: 4096, maximum: 262144, description: 'How many tokens the model keeps in mind. Leave it out: files that do not fit get more by themselves, up to 32768. More makes a big model slower' };
 const COST = { type: 'boolean', description: 'true: do not start, only say how much it would read, about how long it takes, and what is waiting before it' };
 const GOES = { type: 'string', description: 'The number of an earlier job this goes on from. The model gets what was asked and what came of it, and the same files unless you pass others, so say only what is new' };
 const n = v => Math.round(v).toLocaleString('en-US');
@@ -50,6 +51,7 @@ tool('local_job', {
   inputSchema: object({
     task: { type: 'string', description: 'Complete instructions, including the wanted format and length' },
     files: { type: 'array', items: { type: 'string' }, description: 'Paths or patterns such as Source/**/*.cpp inside the shared folders' },
+    look_at: { type: 'array', items: { type: 'string' }, description: 'Files every part of the job needs beside its own, such as a header or a style guide. The model reads them once' },
     git: { type: 'string', description: 'A git change to read: staged, uncommitted, a commit, a branch, or two with .. between them. RemAI collects the changed lines and the code around them' },
     each: { type: 'boolean', description: 'Do the task for every file separately, with an answer for each' },
     join: { type: 'boolean', description: 'Files that do not fit together are read in parts, and one last step makes one answer out of them. false: give the answer of each part. With each, true joins those as well' },
@@ -58,7 +60,7 @@ tool('local_job', {
     continues: GOES, show: SHOWS, only_cost: COST,
     kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'The kind of work. The user chose a model for each: code for writing or changing code, audit for reviewing and finding mistakes, general for everything else' },
     thread: { type: 'string', description: 'The larger piece of work this belongs to, in a few plain words, such as Combat audit. The user follows your work by it in RemAI, so give related jobs exactly the same name' },
-    think: THINK, think_limit: LIMIT,
+    think: THINK, think_limit: LIMIT, memory: MEMORY,
     model: { type: 'string', description: 'Only when the user names a model for this job. Otherwise leave it out, so the model they chose for this kind of work is used' },
     title: { type: 'string', description: 'What this job does, in a few plain words. The user sees it in RemAI' },
     topics: TOPICS, wait: WAIT,
@@ -80,7 +82,7 @@ tool('local_edit', {
     check: { type: 'string', description: 'A command that checks the work, such as npm test. The model gets what it says and may repair its work twice. It runs only when the user allowed exactly that command in RemAI, and one that is new is put to them. In an Unreal project: build, or test to build and run its tests, not while the game or editor is open. Not while someone else is changing the same project' },
     fails_first: { type: 'boolean', description: 'With check, for new behaviour that a test already describes: do nothing unless the check fails before the work. Then a pass proves something' },
     change_tests: { type: 'boolean', description: 'With check: also lets it change tests and build settings among the files. Without it those are refused next to code, so a model cannot pass a test by changing it' },
-    think: THINK, think_limit: LIMIT,
+    think: THINK, think_limit: LIMIT, memory: MEMORY,
     thread: { type: 'string', description: 'As in local_job' },
     title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
     topics: TOPICS, wait: WAIT,
@@ -89,7 +91,7 @@ tool('local_edit', {
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
 
-const SHARED = { continues: GOES, show: SHOWS, only_cost: COST, thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, model: { type: 'string', description: 'Only when the user names a model for this job' } };
+const SHARED = { continues: GOES, show: SHOWS, only_cost: COST, thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, memory: MEMORY, model: { type: 'string', description: 'Only when the user names a model for this job' } };
 const STARTS = { type: 'array', items: { type: 'string' }, description: 'Files to start with, when you know them' };
 const MAY = { type: 'array', items: { type: 'string' }, description: 'The only files it may change, such as src/shop/ or *.css. Without it any ordinary file of the project' };
 tool('local_search', {

@@ -340,6 +340,7 @@ function jobCard(c) {
   if (j.git) card.append(el('p', '', `It read ${j.git}.`));
   if (j.verdict) card.append(el('p', '', `Claude ${WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
   { const n = tokensSaved(j); if (n != null && !active(j)) card.append(el('p', '', n >= 0 ? `About ${fmt.n(n)} tokens saved for Claude.` : `It cost Claude about ${fmt.n(-n)} tokens more than doing it itself.`)); }
+  if (j.memory) card.append(el('p', '', `It kept up to ${fmt.n(j.memory.context)} tokens in mind.${j.memory.onCard != null ? j.memory.onCard > 99 ? ' The whole model was on the graphics card.' : ` ${j.memory.onCard}% of the model was on the graphics card, the rest in normal memory, which is slower.` : ''}`));
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.steps) card.append(stepList(j.steps));
   if ((j.doing || j.phase) && !(j.question && !j.question.answer)) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing || j.phase)); card.append(w); }

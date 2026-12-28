@@ -438,7 +438,7 @@ function drawModels() {
     const row = el('div', 'pickrow'), b = el('button', 'pick');
     const label = el('span');
     label.append(el('b', '', m.name), document.createElement('br'),
-      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ' · loaded' : ''}`));
+      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
     b.append(label);
     if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
     if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }

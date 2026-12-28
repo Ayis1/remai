@@ -7,6 +7,7 @@ const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Line } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
+const { Idle } = require('./lib/idle');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
@@ -97,6 +98,8 @@ app.whenReady().then(() => {
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
+  // A game or Unreal gets the card back from a model that nobody is using.
+  new Idle({ ollama, working: async () => chats.running.size > 0 || await line.busy(), mine: () => [...ollama.used], freed: names => emit({ type: 'freed', names }) }).watch();
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   handle('status', () => ollama.ensureRunning());
@@ -155,7 +158,7 @@ app.whenReady().then(() => {
   handle('openNotes', () => shell.openPath(shared.notes));
   handle('prepare', model => chats.prepare(model));
   handle('trace', id => chats.trace(id));
-  handle('details', model => ollama.details(model));
+  handle('details', async model => ({ ...await ollama.details(model), context: chats.memory(model) }));
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));

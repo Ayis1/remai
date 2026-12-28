@@ -38,6 +38,16 @@ server.listen(0, '127.0.0.1', async () => {
   assert.deepEqual(tuning({}, 'qwen3.8:27b', { kind: 'code', think: false }).options, { temperature: 0.7, top_p: 0.8 }); assert.deepEqual(tuning({}, 'qwen3.8:27b', { kind: 'code', think: true }).options, {}); assert.deepEqual(tuning({}, 'gemma4', { kind: 'general' }).options, {}); assert.throws(() => clean({ temperature: 5 }), /0 to 2/); assert.deepEqual(clean({ temperature: '', think: 'x', extra: ' ' }), {});
   store.settings({ tuning: { bool: clean({ temperature: 0.2, extra: 'Be brief.' }) } }); await say({ limit: 300 }); assert.equal(sent[0].options.temperature, 0.2); assert.equal(sent[0].options.num_ctx, 16384); assert.equal(sent[0].messages[0].content, 'rules\n\nBe brief.'); assert.equal(sent[1].options.temperature, 0.2);
   store.settings({ tuning: {} }); sent.length = 0; gone = 0;
+  // A model can keep more in mind, jobs leave out the odds, and their model goes sooner.
+  assert.throws(() => clean({ temperature: 9 })); assert.deepEqual(clean({ context: '32768' }), { context: 32768 }); assert.deepEqual(clean({ context: 5 }), {});
+  store.settings({ tuning: { bool: clean({ context: 32768 }) } }); await say({}); assert.equal(sent.at(-1).options.num_ctx, 32768); assert.ok(sent.at(-1).logprobs && !sent.at(-1).keep_alive);
+  Object.assign(chats, { odds: false, stays: '60s', context: 8192 }); await say({}); assert.deepEqual([sent.at(-1).options.num_ctx, sent.at(-1).logprobs, sent.at(-1).top_logprobs, sent.at(-1).keep_alive], [8192, undefined, undefined, '60s']); Object.assign(chats, { odds: true, stays: undefined, context: null });
+  store.settings({ tuning: {} }); sent.length = 0; gone = 0;
+  { // The card is given back when a game needs it, and only then.
+    const { Idle } = require('../lib/idle'); let card = { load: 90, used: 0.95 }, busy = false; const gone = [], i = new Idle({ ollama: { loaded: async () => ['mine', 'other'], unload: async l => gone.push(...l) }, working: async () => busy, mine: () => ['mine'], read: async () => card });
+    await i.look(); assert.equal(gone.length, 0); busy = true; await i.look(); busy = false; await i.look(); assert.equal(gone.length, 0, 'work in between starts the count again'); await i.look(); assert.deepEqual(gone, ['mine']);
+    for (card of [null, { load: 5, used: 1 }, { load: 99, used: 0.3 }]) { await i.look(); await i.look(); await i.look(); } assert.equal(gone.length, 1);
+  }
   console.log('ok - each model has its own settings, and code its own default');
 
   let r = await say({ limit: 300 });

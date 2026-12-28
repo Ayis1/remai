@@ -257,6 +257,12 @@ function tokenSpan(t, i) {
   return s;
 }
 
+// Jobs leave the odds out unless the user wants to see them.
+function oddsSwitch() {
+  const b = el('button', 'chip'), show = on => { b.textContent = on ? 'Recorded from the next job on. Stop that' : 'Record it from the next job on'; b.setAttribute('aria-pressed', !!on); b.onclick = async () => { await remai.settings({ jobOdds: !on }); show(!on); }; };
+  remai.settings({}).then(s => show(s.jobOdds)); return b;
+}
+
 function drawTokens(reset) {
   const body = $('panel-body');
   let flow = body.querySelector('.flow');
@@ -269,7 +275,8 @@ function drawTokens(reset) {
     flow = el('div', 'flow');
     const detail = el('div', 'odds');
     detail.append(el('p', 'quiet', 'Point at a token to see what else the model considered.'));
-    body.replaceChildren(el('p', 'quiet', 'Every token in the order it was written. The stronger the colour, the less sure the model was.'), flow, detail);
+    const bare = P.trace.request && !P.trace.request.logprobs;
+    body.replaceChildren(el('p', 'quiet', bare ? 'Every piece in the order it was written. How sure the model was is not recorded for work from Claude, because that takes time and space.' : 'Every token in the order it was written. The stronger the colour, the less sure the model was.'), ...(bare ? [oddsSwitch()] : []), flow, ...(bare ? [] : [detail]));
   }
   const atEnd = flow.scrollHeight - flow.scrollTop - flow.clientHeight < 40;
   const frag = document.createDocumentFragment();

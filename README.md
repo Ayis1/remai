@@ -45,7 +45,10 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **A model per kind of work** (everyday, coding, auditing), per project or as a default.
 - **A model that is stuck is noticed**, in jobs after 90 seconds without a word and in chats after two minutes. A job goes on with the smaller model; a chat says so and frees the memory.
 - **Skills stay where they belong**: a skill can belong to one project, and then only chats with Project on see it. Connectors and skills shows and changes where each one is used.
-- **Settings per model**: temperature, how much it thinks, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
+- **Memory that fits the job**: a model keeps 16,384 tokens in mind. When the files of a job do not fit in that, but would in 32,768, the job gets that much by itself. Claude can ask for another size (`memory`). The job's page shows how much it had, and which part of the model was on the graphics card.
+- **Files are read once**: what every part of a job needs (`look_at`) stands first, so Ollama can reuse it for the next part.
+- **The graphics card is given back**: a job's model stays loaded for a minute, for the next job. It goes at once when nothing waits and a game or Unreal needs the card. The app does the same with the models it loaded.
+- **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
 - **Shared chats and notes** in both directions.
@@ -75,7 +78,9 @@ For you, as a chat app:
 - A review with proof drops false alarms, but it cannot find what the first look missed.
 - Savings are an estimate, with 3.5 characters to a token. Jobs from before this was counted are left out of it.
 - Which corrections are alike is judged by the words Claude used for them.
-- A model keeps 16,384 tokens in mind. What is summed up in longer work loses details. In `local_job`, longer files are read in parts that do not see each other.
+- What is summed up in longer work loses details. In `local_job`, files that do not fit are read in parts that do not see each other.
+- Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
+- Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
 
@@ -90,6 +95,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.
+- `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
 - `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
@@ -102,9 +108,9 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
 
-A model stays in graphics memory for 5 minutes after the last message, and is unloaded when RemAI closes.
+A model stays in graphics memory for 5 minutes after the last message of a chat, and a minute after a job, and is unloaded when RemAI closes.
 Earlier thinking is not sent back to the model, only the answers.
-The context is 16,384 tokens (`CONTEXT` in `lib/ollama.js`). Before it is full, `lib/memory.js` shortens old results and then lets the model sum up the earlier part.
+The context is 16,384 tokens (`CONTEXT` in `lib/ollama.js`) unless a model or a job has its own. Before it is full, `lib/memory.js` shortens old results and then lets the model sum up the earlier part.
 
 ## What keeps tools safe
 

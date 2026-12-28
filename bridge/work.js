@@ -51,7 +51,7 @@ async function prepare(jobs, wish) {
     if (steps.length > 40) throw new Error('A plan has at most 40 steps.');
     if (wish.attempts > 1 && steps.some(s => !s.check)) throw new Error('Several attempts need a check that says which one is right.');
   }
-  return { edits: null, rounds: steps, model, names, files: 0, given, project, home, rules };
+  return { edits: null, rounds: steps, context: await jobs.memory(model, wish.memory), model, names, files: 0, given, project, home, rules };
 }
 const stepsOf = w => (w.plan?.length ? w.plan.map(s => ({ ...s, check: (s.check ?? w.check)?.trim() || undefined })) : [{ title: w.title, goal: w.task, check: w.check?.trim() || undefined, fails_first: w.fails_first, may_change: w.may_change }]);
 
@@ -70,6 +70,7 @@ class Work {
     const once = async () => {
       const reply = await new Promise(ok => { jobs.done = ok; jobs.chats.send({ id: job.c.id, text, model: state.model, think: this.wish.think || false, limit: this.wish.think_limit, alone: true }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
+      if (!state.memory) state.memory = await jobs.held(state.model);
       if (reply.enough) state.enough = true;
       if (reply.stopped && !job.stalled) job.stopped = true;
       return reply;
