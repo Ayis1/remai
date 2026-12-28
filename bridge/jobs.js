@@ -76,13 +76,15 @@ class Jobs {
     return c.id;
   }
   start(id) {
-    const { REMAI_CONTEXT, ...env } = process.env, { context } = this.record(id);
+    const { REMAI_CONTEXT, ...env } = process.env, { context, askedAt } = this.record(id);
+    this.line.reserve({ at: askedAt, id });
     spawn(process.execPath, [path.join(__dirname, 'worker.js'), id], { detached: true, windowsHide: true, stdio: 'ignore', env: { ...env, ...(context ? { REMAI_CONTEXT: context } : {}), REMAI_DATA: this.root } }).unref();
   }
   alive(id) { return held('job ' + id); }
   // Ends a job that no program is running any more.
   close(rec, state, note) {
     Object.assign(rec, state === 'stopped' ? { over: Date.now(), result: { id: rec.id, text: '', stopped: true, model: rec.wish.model, rounds: 0, finished: 0, read: 0, wrote: 0, ms: 0, place: '' } } : { over: Date.now(), error: note });
+    this.line.drop({ at: rec.askedAt, id: rec.id });
     this.keep(rec); fs.rmSync(this.stopFile(rec.id), { force: true });
     const c = this.store.load(rec.id); if (!c) return;
     delete c.beat; Object.assign(c.job, { state, endedAt: Date.now(), ...(note ? { note } : {}) }); this.store.save(c); this.store.items.delete(c.id);
@@ -159,7 +161,7 @@ class Jobs {
     if (job.turn) { const end = job.turn; job.turn = null; return end; } // it was taken before the files were read
     const state = job.c.job, first = state.state === 'waiting' && !state.read;
     state.state = 'waiting'; this.store.save(job.c);
-    const end = await this.line.take({ ...o, at: job.rec.askedAt });
+    const end = await this.line.take({ ...o, at: job.rec.askedAt, id: job.rec.id });
     state.state = 'running'; if (first) state.startedAt = Date.now(); job.since = Date.now(); this.store.save(job.c);
     return end;
   }
