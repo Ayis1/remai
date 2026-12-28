@@ -145,18 +145,18 @@ function searchPart(d) {
   const card = el('div', 'services');
   for (const [i, s] of d.search.services.entries()) {
     const row = el('div', 'service'), info = el('div'), name = el('b', '', s.name), open = X.editing === s.id;
-    row.dataset.state = s.until ? 'rest' : s.key || !s.needsKey ? 'ready' : 'off';
-    name.append(el('span', 'role', i ? 'Backup' : 'First choice'));
-    info.append(name, el('small', '', s.until ? `Paused until ${clock(s.until)}, ${s.why}` : s.key ? 'Ready' : s.needsKey ? 'Not set up' : 'Ready, with a small limit'));
+    row.dataset.state = !d.search.backup && i ? 'off' : s.until ? 'rest' : s.key || !s.needsKey ? 'ready' : 'off';
+    name.append(el('span', 'role', i ? 'Backup' : 'First')); const own = s.id === 'own', off = !own && !d.search.backup;
+    info.append(name, el('small', '', off ? 'Switched off' : s.until ? `Paused until ${clock(s.until)}, ${s.why}` : own ? 'Ready. It needs no key or account' : s.key ? 'Ready' : s.needsKey ? 'Not set up' : 'Ready, with a small limit'));
     row.append(el('i', 'light'), info);
     if (s.until && !open) row.append(act('Try now', () => remai.searchAgain(s.id)));
     const edit = el('button', s.key || open ? 'btn plain' : 'btn primary', open ? 'Cancel' : s.key ? 'Change key' : 'Add key');
     edit.onclick = async () => { X.editing = open ? '' : s.id; X.key = ''; await drawExtras(); box.querySelector('.keyline input')?.focus(); };
-    row.append(edit);
+    if (own) { const b = el('button', 'btn plain', d.search.backup ? 'Switch the backup off' : 'Switch the backup on'); b.onclick = async () => { await remai.searchBackup(!d.search.backup); drawExtras(); }; row.append(b); } else row.append(edit);
     if (open) row.append(keyForm(s));
     card.append(row);
   }
-  return [el('h3', '', 'Web search'), el('p', 'quiet', 'If the first choice fails, the backup takes over. If both are out, the model answers from what it knows.'), card];
+  return [el('h3', '', 'Web search'), el('p', 'quiet', 'RemAI searches and reads pages in a hidden browser of its own, without your logins. When that finds nothing useful, the backup is asked. If all are out, the model answers from what it knows.'), card];
 }
 function keyForm(s) {
   const form = el('form', 'keyform'), line = el('div', 'keyline'), key = el('input'), save = el('button', 'btn primary', 'Save'), under = el('div', 'under');

@@ -1,4 +1,6 @@
 // Window, IPC and app lifetime. Chat logic lives in lib/.
+// The hidden browser that reads pages is this same program, started without a window.
+if (process.argv.some(a => a.startsWith('--reader='))) { require('./reader'); return; }
 const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -78,7 +80,7 @@ app.on('before-quit', e => {
   cleaned = true;
   chats.stopAll();
   machine.stop();
-  Promise.race([Promise.all([ollama.unloadUsed(), connectors.close()]), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
+  Promise.race([Promise.all([ollama.unloadUsed(), connectors.close(), search.web.close()]), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
 });
 
 app.whenReady().then(() => {
@@ -214,6 +216,7 @@ app.whenReady().then(() => {
   handle('makeConnector', (d, key) => connectors.addMade(d, key));
   handle('removeSkill', name => { const f = skills.remove(name); return f && shell.trashItem(f); });
   handle('searchKey', (id, key) => { search.key(id, String(key).trim()); });
+  handle('searchBackup', on => { search.backup(!!on); });
   handle('searchAgain', id => search.wake(id));
   handle('openSkills', () => shell.openPath(skills.dir));
   handle('catalog', (q, from, free) => (from === 'hugging' ? hugging.search(String(q || ''), !!free) : catalog.search(String(q || ''))));
