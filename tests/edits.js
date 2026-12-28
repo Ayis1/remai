@@ -34,6 +34,12 @@ change(latin('one  \ntwo\n'), 'one  \ntwo', 'one\ntwo', latin('one\ntwo\n'));
 console.log('ok - every line keeps its own end');
 
 const old = latin('\xe6\n'); fs.writeFileSync(file, old);
+// A part of a line is enough when it stands in one place. Other spaces are not taken, but shown.
+{
+  const text = 'a(1);\r\n  for (x) sum += one(x);\r\n    two(x);\r\ntwo(y);', two = file + '.part', go = (old, now) => { fs.writeFileSync(two, text); const t = new Edits([{ path: two, bytes: Buffer.from(text) }]), wrong = t.take('', [{ file: two, old, now }]); if (!wrong.length) t.write(two + '.undo'); return wrong[0]?.why || fs.readFileSync(two, 'utf8'); };
+  assert.equal(go('sum += one(x);', 'sum += one(x) * 2;'), text.replace('one(x)', 'one(x) * 2')); assert.equal(go('a(', 'b('), text.replace('a(', 'b(')); assert.equal(go('one(x);\n    two(x)', 'one(x);\n    three(x)'), text.replace('two(x)', 'three(x)')); assert.equal(go(' += one(x)', ''), text.replace(' += one(x)', '')); assert.equal(go('(y);', '(z);'), text.replace('(y)', '(z)'));
+  assert.match(go('two(', 'x('), /2 times/); assert.match(go('      two(x);\n', 'x'), /not in .*The spaces are different.*exactly:\n {4}two\(x\);$/s); assert.match(go('zero()', 'x'), /not in [^]*zero\(\)$/); assert.equal(go('two(x);\n', 'four(x);\n'), text.replace('two(x)', 'four(x)'));
+}
 const e = new Edits([{ path: file, bytes: old }]); assert.deepEqual(e.take('', [{ file, old: '\u00e6', now: '\u4f60' }]), []);
 assert.throws(() => e.write(keep), /has no \u4f60/); assert.ok(fs.readFileSync(file).equals(old));
 fs.writeFileSync(file, latin('\xe5\n')); const late = new Edits([{ path: file, bytes: old }]); late.take('', [{ file, old: '\u00e6', now: 'x' }]);

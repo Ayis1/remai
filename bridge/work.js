@@ -112,12 +112,18 @@ class Work {
   async search() {
     const { wish } = this, desk = this.desk({ rounds: 30 }); this.w.round = 1; this.save();
     const starts = wish.files?.length ? `\n\nStart with these: ${wish.files.join(', ')}` : '';
-    const reply = await this.ask(`${wish.earlier ? wish.earlier + '\n\nNow this:\n' : ''}${wish.task}${starts}`, desk);
+    let reply = await this.ask(`${wish.earlier ? wish.earlier + '\n\nNow this:\n' : ''}${wish.task}${starts}`, desk);
+    // An answer that nothing was read for, or that names places that are not there, is sent back once.
+    const first = reply.content.trim(), off = first && !this.job.stopped ? missing(first, desk.view) : [];
+    if (first && !this.job.stopped && (!this.had?.size || off.length)) {
+      const again = await this.ask(`${wish.earlier ? wish.earlier + '\n\nNow this:\n' : ''}${wish.task}${starts}\n\nYou answered this before:\n${bothEnds(first, 4000)}\n\nThat answer does not hold. ${this.had?.size ? `These places do not exist: ${off.join('; ')}.` : 'You had not opened a single file, so it is a guess.'} Call read_file on the files that matter now, and then answer the question from what you read.`, desk);
+      if (again.content.trim()) reply = again;
+    }
     if (this.job.stopped) return this.jobs.outcome(this.job, {});
     this.state.finished = 1;
-    const text = reply.content.trim(), wrong = missing(text, desk.view);
+    const text = reply.content.trim(), wrong = missing(text, desk.view), blind = !this.had?.size;
     if (!text) throw new Error('The model looked, but gave no answer.');
-    return { ...this.jobs.outcome(this.job, { text, swapped: this.swapped || '', saved: wish.save_as ? this.jobs.shared.write(wish.save_as, text) : null }), wrong, ended: reply.circles ? 'It went in circles, so it was made to answer with what it had.' : reply.tired ? 'It used all its steps, so the answer may be incomplete.' : '', asked: this.w.asked };
+    return { ...this.jobs.outcome(this.job, { text, swapped: this.swapped || '', saved: wish.save_as ? this.jobs.shared.write(wish.save_as, text) : null }), wrong, ended: blind ? 'It opened no file, not even after being told to, so this is a guess from the names in the project.' : reply.circles ? 'It went in circles, so it was made to answer with what it had.' : reply.tired ? 'It used all its steps, so the answer may be incomplete.' : '', asked: this.w.asked };
   }
 
   async plan() {

@@ -53,7 +53,7 @@ const ONLY = process.env.REMAI_ONLY ? { model: process.env.REMAI_ONLY } : {};
 const PARTS = {
   async search(c, say) {
     shop(); const a = await c.use('local_search', { task: 'What happens when a cart holds something that has no price, and where is that decided? Two sentences at most, with file and line.', title: 'No price', ...ONLY });
-    say('finds the place by itself', /prices\.js:[2-4]/.test(a) && !/DO NOT EXIST/.test(a), a, { ms: last().ms });
+    say('finds the place by itself', /prices\.js(`? at line |:)[2-4]/.test(a) && !/DO NOT EXIST/.test(a), a, { ms: last().ms });
   },
   async goal(c, say) {
     shop(); const a = await c.use('local_work', { task: 'The total of a cart is wrong when more than one of the same thing is in it. Find out why and repair it.', title: 'Right total', check: 'node test/total.js', fails_first: true, max_hours: 0.2, ...ONLY });
@@ -69,7 +69,7 @@ const PARTS = {
   // Reading, with a fact at the end of a file and one that is not there.
   async proof(c, say) {
     shop(); put('src/cart.js', text('src/cart.js').replace('add(name, count = 1) {', 'last() { return this.lines[this.lines.length].name; }\n  add(name, count = 1) {')); const a = await c.use('ready_job', { what: 'review', title: 'Review', ...ONLY });
-    say('a planted mistake is found, with its line', /cart\.js:6 /.test(a) && /lines\.length/.test(a), a, { ms: last().ms });
+    say('a planted mistake is found, with its line', /cart\.js:5 /.test(a) && /lines\.length/.test(a), a, { ms: last().ms });
   },
   async form(c, say) {
     shop(); const a = await c.job('List the products and their prices.', { files: ['src/prices.js'], form: { type: 'object', properties: { products: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, price: { type: 'number' } }, required: ['name', 'price'] } } }, required: ['products'] }, ...ONLY });

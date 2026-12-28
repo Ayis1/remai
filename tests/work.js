@@ -41,16 +41,19 @@ server.listen(0, '127.0.0.1', async () => {
   const call = async (tool, args) => { const r = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
   const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', show: 'changes', ...more }); };
   const until = async (test, what, ms = 15000) => { for (const from = Date.now(); !await test(); await nap(50)) if (Date.now() - from > ms) throw new Error('It never came to this: ' + what); };
-  const back = () => { git('checkout', '-q', '--', '.'); git('clean', '-fdq'); }, numberIn = t => /job (\w{8})/i.exec(t)[1], results = () => bodies.at(-1).messages.filter(m => m.role === 'tool').map(m => m.content);
+  const back = () => { git('checkout', '-q', '--', '.'); git('clean', '-fdq'); }, numberIn = t => /job (\w{8})/i.exec(t)[1], results = (at = -1) => bodies.at(at).messages.filter(m => m.role === 'tool').map(m => m.content);
   const copies = () => { try { return fs.readdirSync(path.join(data, 'copies')); } catch { return []; } };
 
   assert.ok(client.getInstructions().length < 2000 && /local_work/.test(client.getInstructions()));
   assert.match(await call('local_search', { task: 'x', title: 'x', model: 'mute:1b' }), /^ERROR mute:1b cannot use tools.*tool:1b/);
-  script = [use('grep', { query: 'exports' }), use('read_file', { file: 'src/sum.js' }), use('read_file', { path: '../data/settings.json' }), say('The sum is in src/sum.js:1, and more is in src/sum.js:99 and src/gone.js:4.')];
+  script = [use('grep', { query: 'exports' }), use('read_file', { file: 'src/sum.js' }), use('read_file', { path: '../data/settings.json' }), say('The sum is in src/sum.js:1, and more is in src/sum.js:98.'), say('The sum is in src/sum.js:1, and more is in src/sum.js:99 and src/gone.js:4.')];
   let r = await call('local_search', { task: 'Where is the sum?', title: 'Where', files: ['src'] });
   assert.match(r, /^Written by tool:1b.*src\/sum\.js:1.*DO NOT EXIST.*src\/sum\.js:99 \(the file has 2 lines\), src\/gone\.js:4/s);
-  assert.match(results()[0], /2 lines in 2 files.*src\/less\.js:1: exports/s); assert.match(results()[1], /^1\| exports\.sum/); assert.match(results()[2], /did not work.*outside/); assert.deepEqual(bodies[0].tools.map(t => t.function.name), ['find_files', 'search_files', 'read_file', 'ask_question']);
+  assert.match(results(3)[0], /2 lines in 2 files.*src\/less\.js:1: exports/s); assert.match(results(3)[1], /^1\| exports\.sum/); assert.match(results(3)[2], /did not work.*outside/); assert.deepEqual(bodies[0].tools.map(t => t.function.name), ['find_files', 'search_files', 'read_file', 'ask_question']);
   assert.match(bodies[0].messages[0].content, /cannot change anything.*A map of the project.*src\/sum\.js/s); assert.match(bodies[0].messages[1].content, /Start with these: src/);
+  assert.match(bodies.at(-1).messages.at(-1).content, /Where is the sum\?.*That answer does not hold\. These places do not exist: src\/sum\.js:98/s, 'sent back once');
+  script = [say('I guess src/sum.js:1.'), use('read_file', { path: 'src/sum.js' }), say('Read: src/sum.js:1.')]; r = await call('local_search', { task: 'Where?', title: 'Where' }); assert.match(r, /\n\nRead: src\/sum\.js:1\./); assert.match(bodies.at(-2).messages.at(-1).content, /You had not opened a single file/);
+  script = [say('I guess.'), say('I still guess.')]; assert.match(await call('local_search', { task: 'Where?', title: 'Where' }), /I still guess\..*It opened no file/s);
   console.log('ok - a search reads by itself, stays in the project, and wrong places are told');
 
   assert.match(await work({}), /^ERROR "node test\/sum\.js" is not allowed here yet/); const { Projects } = require('../lib/projects'), known = new Projects(data), id = known.list()[0].id; for (const f of ['sum', 'less']) known.setCheck(id, `node test/${f}.js`, 'yes', 'you');
@@ -67,7 +70,7 @@ server.listen(0, '127.0.0.1', async () => {
   r = await work({ check: undefined, may_change: ['src/'], commit: true }, edit('other.txt', 'one', 'x'), edit('src/new.js', '', 'exports.n = 1;'), say('Half.\nNOT DONE: the rest'), say('Now it is all there.')); assert.match(r, /^It says it is done\. There was no check.*new\.js \(new\).*Commit \w{7}, not pushed.*2 rounds/s); assert.match(git('show', '--name-only', '--format=%s').trim(), /^Sum\n\nsrc\/new\.js$/);
   const good = edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = (a, b) => a + b;'), plan = [{ title: 'Add', goal: 'sum adds', check: 'node test/sum.js', fails_first: true }, { title: 'Take away', goal: 'less takes away', check: 'node test/less.js' }, { title: 'Third', goal: 'something else', check: 'node test/less.js' }];
   put('other.txt', 'mine\n');
-  r = await work({ check: undefined, task: 'A calculator', plan, max_rounds: 1 }, good, say('Added.'), edit('src/less.js', '() => 0', 'x'), edit('src/less.js', 'exports.less = () => 0;', 'exports.less = (a, b) => a - b;'), say('Took away.'), edit('src/less.js', 'exports.less = (a, b) => a - b;', 'exports.less = 5;'), say('Broke it.'));
+  r = await work({ check: undefined, task: 'A calculator', plan, max_rounds: 1 }, good, say('Added.'), edit('src/less.js', '() => 7', 'x'), edit('src/less.js', 'exports.less = () => 0;', 'exports.less = (a, b) => a - b;'), say('Took away.'), edit('src/less.js', 'exports.less = (a, b) => a - b;', 'exports.less = 5;'), say('Broke it.'));
   assert.match(r, /^NOT FINISHED\. Step 3 of 3, "Third", did not work: It worked 1 round,.*1\. Add: done, commit \w{7}\n2\. Take away: done, commit \w{7}\n3\. Third: did not work.*NOT IN THE PROJECT: src\/less\.js.*2 of 3 steps/s);
   assert.deepEqual(git('log', '--format=%s').trim().split('\n'), ['Take away', 'Add', 'Sum', 'first']); assert.equal(text('src/less.js'), 'exports.less = (a, b) => a - b;\n'); assert.equal(git('status', '--porcelain').trim(), 'M other.txt'); assert.match(bodies[2].messages[1].content, /step 2 of 3.*Already done: Add.*A calculator.*less takes away/s);
   assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /less\.js/); assert.equal(text('src/less.js'), 'exports.less = 5;\n'); git('reset', '-q', '--hard', 'HEAD~3');

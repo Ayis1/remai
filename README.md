@@ -15,7 +15,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 
 - **Jobs** (`local_job`): read, summarise, review or draft from files Claude only names, so their text costs Claude nothing.
 - **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back, and you can undo them. What fits is kept, and Claude is told which files were left as they were.
-- **Search** (`local_search`): Claude asks where something is or how it works. The model searches and reads by itself, changes nothing, and answers with files and lines. Places that do not exist are pointed out.
+- **Search** (`local_search`): Claude asks where something is or how it works. The model searches and reads by itself, changes nothing, and answers with files and lines. An answer without an opened file, or with places that do not exist, is sent back once, and what is still wrong is pointed out.
 - **Goals** (`local_work`): the model searches, reads, changes files, runs the check and goes on in fresh rounds, with notes of what it tried, until the check passes. It stops when nothing gets better, or at a limit on rounds or hours. It can get several fresh attempts.
 - **Plans, also overnight** (`local_work` with `plan`): one step at a time, each checked, put into the project and committed before the next. It stops at the first step that does not work.
 - **A separate copy**: goals and plans are worked on in a temporary copy of the same git repository. The result goes into the same branch when it is finished and fits, also next to changes somebody else made meanwhile. Otherwise it waits and nothing is overwritten.
