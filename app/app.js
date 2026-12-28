@@ -329,7 +329,7 @@ function drawList() {
     if (items.length) out.push(el('h3', 'gap', 'Your chats'));
   }
   for (const c of items) {
-    const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : ''));
+    const row = inStep(el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : '')));
     const b = el('button', '', c.title);
     if (c.shared && !c.job) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
     b.title = S.asking.has(c.id) ? `${c.title} (waiting for your answer)` : c.title;

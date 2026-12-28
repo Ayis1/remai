@@ -94,7 +94,7 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .item.on { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .item .more { display: none; width: 30px; height: 30px; margin-right: 5px; border-radius: 50%; }
 .item:hover .more, .item:focus-within .more { display: grid; }
-.item.busy::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 15px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
+.item.busy::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 15px; border-radius: 50%; background: var(--accent); animation: glow 4s ease-in-out var(--beat, 0s) infinite; }
 .item input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); outline: 0; }
 .row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 99px; text-align: left; white-space: nowrap; transition: background .2s; }
 .row:hover { background: var(--see); }
@@ -228,7 +228,7 @@ main .bar { padding: 0 14px; gap: 12px; }
 .reply.live .step, .reply.live .thought { animation: rise .35s ease-out; }
 .user { animation: rise .3s ease-out; }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }
-@keyframes pulse { 50% { opacity: .25; transform: scale(.8); } }
+@keyframes glow { 50% { opacity: .5; } }
 .thought { margin-bottom: 16px; color: var(--soft); font-size: 14.5px; }
 .thought .line { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 0; color: var(--soft); text-align: left; }
 .thought .line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -284,7 +284,7 @@ code { font: 13px/1.65 'Cascadia Code', Consolas, monospace; }
 .step b { flex: none; font-weight: 500; }
 .step .what { flex: 1; min-width: 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step .end { flex: none; color: var(--soft); font-size: 13px; }
-.step .running .i { color: var(--accent); animation: pulse 1.4s infinite; }
+.step .running .i { color: var(--accent); animation: glow 4s ease-in-out infinite; }
 .step :is(.failed, .refused) .end { color: var(--bad); }
 .step h4 { margin: 12px 4px 4px; font-size: 13px; font-weight: 500; color: var(--soft); }
 .step pre, .ask pre { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--sunken); font: 12.5px/1.6 'Cascadia Code', Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -319,7 +319,7 @@ main { isolation: isolate; }
 #down { position: absolute; left: 50%; bottom: 178px; margin-left: -18px; }
 #ready { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--soft); }
 #ready.on, #ready.loading { background: var(--accent); border-color: var(--accent); }
-#ready.loading { animation: pulse 1s infinite; }
+#ready.loading { animation: glow 4s ease-in-out infinite; }
 
 /* Panel */
 #panel {

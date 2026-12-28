@@ -2,6 +2,8 @@
 // changes form, a light that runs over the words, and new text that fades in.
 const alive = () => { const i = el('i', 'alive'); i.setAttribute('aria-hidden', 'true'); return i; };
 const FADE = 450;
+// Rows are drawn again while work goes on. This keeps their glow where it was, and all of them together.
+const inStep = node => { node.style.setProperty('--beat', `-${Math.round(performance.now() % 4000)}ms`); return node; };
 
 // Called after a part is drawn again. Text that arrived in the last moment is
 // wrapped and continues its fade where it was, so redrawing does not restart it.

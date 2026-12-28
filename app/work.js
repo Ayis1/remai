@@ -26,7 +26,7 @@ function projectRows() {
   const out = [], now = S.chat && S.list.find(c => c.id === S.id)?.job;
   for (const p of W.projects) {
     const jobs = S.list.filter(c => c.job?.project === p.id), threads = threadsOf(jobs), shut = S.shut.has(p.id);
-    const row = el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : ''));
+    const row = inStep(el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : '')));
     const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder;
     const flip = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
     b.onclick = () => { if (threads.length) flip(); go(p.id); }; // the whole pill folds, and its page opens
@@ -43,7 +43,7 @@ function projectRows() {
     const add = (name, on, fn, title = name) => { const sub = el('div', 'item sub' + (on ? ' on' : '')), t = el('button', '', name); t.title = title; t.onclick = fn; sub.append(t); box.append(sub); return sub; };
     for (const t of threads.slice(0, THREADS)) {
       const sub = add(t.name, S.place === p.id && S.thread === t.name || now?.project === p.id && now.thread === t.name, () => go(p.id, t.name));
-      if (t.jobs.some(c => active(c.job))) sub.classList.add('busy');
+      if (t.jobs.some(c => active(c.job))) inStep(sub).classList.add('busy');
     }
     if (threads.length > THREADS) add(`All ${threads.length} threads`, false, () => go(p.id));
     out.push(box);
