@@ -476,9 +476,11 @@ const here = text => { const s = el('span', '', text); s.setAttribute('aria-curr
 const FEW = 8, SHORT = 26;
 // act(path, block, to): keeps or takes back a file or one block in it.
 function commitView(files, key, act) {
-  const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), left = el('div', 'side'), view = el('div', 'view');
+  const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), left = el('div', 'side'), stay = el('div', 'stay'), view = el('div', 'view');
   const base = files.length > 1 ? shared(files.map(f => f.path.replaceAll('\\', '/').split('/').slice(0, -1))) : 0;
   const open = W.opened ||= new Set(), more = (text, name, then) => { const b = el('button', 'more', text); b.onclick = () => { open.add(name); then(); }; return b; };
+  // Folds it again. The place where it stood stays in sight.
+  const less = (text, name, then) => { const b = el('button', 'more', text); b.onclick = () => { open.delete(name); then(); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' }); }; return b; };
   const show = f => {
     W.picked.set(key, f.path);
     for (const b of side.children) b.setAttribute('aria-selected', b.file === f);
@@ -487,11 +489,13 @@ function commitView(files, key, act) {
     const code = el('div', 'lines'), all = key + '\n' + f.path, one = f.list[0];
     const press = (pic, words, block, to) => { const b = pageButton(words, pic, async () => { b.disabled = true; try { await act(f.path, block, to); } catch (err) { view.querySelector('.bad')?.remove(); head.after(el('p', 'bad', clearError(err))); b.disabled = false; } }, 'small'); b.setAttribute('aria-label', `${words}, ${block == null ? 'the whole file' : `line ${one.blocks[block].line}`}`); return b; };
     const marks = (x, block) => (x.undone ? [el('em', '', 'Undone'), press('retry', 'Put it back', block, 'back')] : x.kept ? [el('em', 'fine', 'Kept'), press('undo', 'Undo', block, 'undone')] : [press('check', 'Keep', block, 'kept'), press('undo', 'Undo', block, 'undone')]);
+    const folds = f.list.reduce((n, x) => n + codeLines(x.blocks).children.length, 0) > SHORT * 1.4, fold = folds && open.has(all) ? () => less('Show less', all, () => show(f)) : null;
+    if (fold) head.append(fold()); // the header stays in sight while the code goes by
     if (act) { const box = el('span', 'marks'); box.append(...marks(one, null)); head.append(box); }
     code.append(...f.list.flatMap(x => [x.title && el('p', 'by', x.title), codeLines(x.blocks, act && x.blocks.length > 1 ? marks : null)].filter(Boolean)));
     const lines = [...code.querySelectorAll('pre > *')], cut = !open.has(all) && lines.length > SHORT * 1.4 ? lines.slice(SHORT) : []; for (const l of cut) l.hidden = true;
     if (cut.length) for (const p of code.querySelectorAll('pre')) if (![...p.children].some(l => !l.hidden)) { p.hidden = true; if (p.previousElementSibling?.className === 'by') p.previousElementSibling.hidden = true; }
-    view.replaceChildren(head, code, ...cut.length ? [more(`Show all ${fmt.n(lines.length)} lines`, all, () => show(f))] : []);
+    view.replaceChildren(head, code, ...cut.length ? [more(`Show all ${fmt.n(lines.length)} lines`, all, () => show(f))] : fold ? [fold()] : []);
   };
   for (const f of files) {
     const b = el('button'), parts = f.path.replaceAll('\\', '/').split('/'), words = el('span'), [plus, minus] = plusMinus(f.list);
@@ -502,12 +506,15 @@ function commitView(files, key, act) {
   side.setAttribute('role', 'tablist'); side.setAttribute('aria-label', 'Changed files');
   side.onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...side.children].filter(b => !b.hidden), to = step && all[all.indexOf(document.activeElement) + step]; if (to) { e.preventDefault(); to.focus(); to.click(); } };
   const first = files.find(f => f.path === W.picked.get(key)) || files[0];
-  if (files.length > FEW + 1 && !open.has(key) && files.indexOf(first) < FEW) {
-    const rest = [...side.children].slice(FEW); for (const b of rest) b.hidden = true;
-    const b = more(`Show all ${files.length} files`, key, () => { b.remove(); for (const x of rest) x.hidden = false; rest[0].focus(); }); left.append(b);
-  }
-  left.prepend(side); box.append(...(files.length > 1 ? [left] : []), view);
-  show(first);
+  stay.append(side); left.append(stay);
+  const list = focus => {
+    const all = open.has(key), rest = [...side.children].slice(FEW); stay.querySelector('.more')?.remove(); for (const b of rest) b.hidden = !all && b.getAttribute('aria-selected') !== 'true';
+    if (files.length > FEW + 1) stay.append(all ? less('Show fewer files', key, () => list()) : more(`Show all ${files.length} files`, key, () => list(true))); if (focus) rest[0].focus();
+  };
+  // A list higher than the window goes along until its end is in sight.
+  new ResizeObserver(() => { stay.style.top = Math.min(0, (stay.closest('#page, #scroll')?.clientHeight || Infinity) - stay.offsetHeight) + 'px'; }).observe(stay);
+  box.append(...(files.length > 1 ? [left] : []), view);
+  show(first); list();
   return box;
 }
 // How many folders at the start all files have in common.
