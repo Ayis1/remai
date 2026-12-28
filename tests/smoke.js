@@ -15,9 +15,11 @@ const MODEL = process.env.NOOK_TEST_MODEL || 'qwen3.5:9b';
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nook-test-'));
   const env = { ...process.env, NOOK_DATA: data };
   const packed = process.argv[2];
+  // Windows pauses drawing in covered windows, which would stall the waits below.
+  const args = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'];
   const launch = () => _electron.launch(packed
-    ? { executablePath: path.resolve(packed), env }
-    : { executablePath: require('electron'), args: [root], env });
+    ? { executablePath: path.resolve(packed), args, env }
+    : { executablePath: require('electron'), args: [root, ...args], env });
   let app = await launch();
   let page = await app.firstWindow();
   const problems = [];
@@ -25,7 +27,7 @@ const MODEL = process.env.NOOK_TEST_MODEL || 'qwen3.5:9b';
   watch(page);
   const shot = async (name, scheme = 'dark') => { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
   const ask = async text => { await page.fill('#input', text); await page.keyboard.press('Enter'); };
-  const finished = () => page.waitForFunction(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, { timeout: 240000 });
+  const finished = () => page.waitForFunction(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, { timeout: 240000, polling: 50 });
   const step = n => console.log('ok -', n);
 
   await page.waitForFunction(m => [...document.querySelectorAll('#model-name')].some(n => n.textContent && n.textContent !== 'Choose a model'), MODEL, { timeout: 30000 });
@@ -38,7 +40,7 @@ const MODEL = process.env.NOOK_TEST_MODEL || 'qwen3.5:9b';
   step('model picker');
 
   await ask('Write a short Python function that computes damage after armor, with armor / (armor + 100) reduction. Below the code, outside it, add a Markdown table with 3 example values. Keep it brief.');
-  await page.waitForFunction(() => document.querySelector('.reply.live .md')?.textContent.length > 40, null, { timeout: 240000 });
+  await page.waitForFunction(() => document.querySelector('.reply .md')?.textContent.length > 40, null, { timeout: 240000, polling: 50 });
   await shot('3-streaming');
   await finished();
   assert.ok(await page.locator('.code').count() >= 1, 'code block');
@@ -54,7 +56,7 @@ const MODEL = process.env.NOOK_TEST_MODEL || 'qwen3.5:9b';
   // Leave a running reply, start another chat, come back.
   await page.keyboard.press('Control+n');
   await ask('Write a 400 word story about a lighthouse.');
-  await page.waitForFunction(() => document.querySelector('.reply.live .md')?.textContent.length > 60, null, { timeout: 240000 });
+  await page.waitForFunction(() => document.querySelector('.reply.live .md')?.textContent.length > 60, null, { timeout: 240000, polling: 50 });
   await page.locator('.item > button:first-child').nth(1).click();
   await page.waitForFunction(() => document.querySelectorAll('.reply').length === 2);
   const before = await page.locator('.reply .md').last().textContent();
