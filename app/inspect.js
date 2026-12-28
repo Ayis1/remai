@@ -1,7 +1,8 @@
 // The panel on the right: what the model and the PC are doing.
 // Reads S, el, icon and $ from app.js and never changes a chat.
 const P = {
-  open: true, tab: 'stats',
+  views: {},           // where the stats are open, and on which page: a chat, a job or a thread each has its own
+  get open() { return !!this.views[viewKey()]?.open; }, get tab() { return this.views[viewKey()]?.tab || 'stats'; },
   replyId: null,       // the reply being looked at
   trace: null,
   machine: null, details: null, totals: {},
@@ -35,6 +36,12 @@ async function inspect(message) {
 const modelShown = () => P.trace?.model || S.chat?.messages.find(m => m.id && m.id === P.replyId)?.model || S.chat && S.list.find(c => c.id === S.id)?.job?.model || null;
 // Stats belong to a chat, a job or a thread. Other pages have none.
 const panelOf = () => (S.chat ? 'chat' : S.place && S.thread ? 'thread' : '');
+const viewKey = () => (S.chat ? S.id : S.place && S.thread ? `${S.place}/${S.thread}` : '');
+function keepView(change) {
+  const key = viewKey(); if (!key) return;
+  const { [key]: was, ...rest } = P.views; P.views = Object.fromEntries([...Object.entries(rest).slice(-300), [key, { ...was, ...change }]]);
+  remai.settings({ views: P.views });
+}
 function fitPanel() {
   const on = P.open && !!panelOf();
   document.body.classList.toggle('no-panel', !on);
@@ -48,7 +55,7 @@ function markInspected() {
 }
 
 function showPanel(on) {
-  P.open = on;
+  keepView({ open: on });
   fitPanel();
   markInspected();
   if (on) { loadDetails(); drawPanel(true); }
@@ -325,9 +332,8 @@ function drawPanel(reset) {
 $('tabs').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
-  P.tab = b.dataset.tab;
+  keepView({ tab: b.dataset.tab });
   $('panel-body').replaceChildren();
-  remai.settings({ tab: P.tab });
   drawPanel(true);
 };
 

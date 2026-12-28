@@ -111,7 +111,7 @@ function updateReply(node, m, writing) {
   const last = list.at(-1);
   // Thinking and running tools show their own light, and a question waits for the reader.
   wait.hidden = !writing || last?.kind === 'thinking' || last?.kind === 'tool' && /asking|running/.test(last.status);
-  wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
+  wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : `${S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`}${!list.length && Date.now() - m.at > 40000 ? '. This takes long, so the graphics memory may be full' : ''}`;
   wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : m.enough && m.content ? 'It reached its limit for thinking, and answered from its thoughts so far.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
@@ -506,7 +506,7 @@ $('project').onclick = () => { S.project = !S.project; remai.settings({ project:
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
-const togglePanel = () => { if (!panelOf()) return; showPanel(!P.open); remai.settings({ panel: P.open }); };
+const togglePanel = () => { if (!panelOf()) return; showPanel(!P.open); };
 $('peek').onclick = togglePanel;
 $('models').onkeydown = e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -527,7 +527,7 @@ $('thread').onclick = async e => {
   const node = b.closest('.reply');
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
-  if (b.dataset.act === 'look') { showPanel(true); remai.settings({ panel: true }); inspect(node.message); }
+  if (b.dataset.act === 'look') { showPanel(true); inspect(node.message); }
   if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
   if (b.dataset.answer) { b.closest('.ask').inert = true; remai.decide(b.dataset.step, b.dataset.answer); }
 };

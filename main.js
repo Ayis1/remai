@@ -13,7 +13,7 @@ const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
 const tuning = require('./lib/tuning');
 const { Rules } = require('./lib/rules');
-const { Skills } = require('./lib/skills');
+const { Skills, homeOf } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
 const edits = require('./lib/edits');
@@ -28,6 +28,7 @@ if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
+const STALL = +process.env.REMAI_STALL || 120000; // a chat with no new word for this long is stuck
 let win, store, ollama, chats, machine, connectors, skills, shared, search, projects;
 
 const overlay = () => ({
@@ -90,7 +91,7 @@ app.whenReady().then(() => {
   if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
   const line = new Line(app.getPath('userData'));
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit, { take: o => line.together(o), busy: () => line.busy() });
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit, { take: o => line.together(o), busy: () => line.busy() }, STALL);
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
@@ -152,7 +153,7 @@ app.whenReady().then(() => {
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
+  handle('extras', () => ({ connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
   handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
@@ -170,6 +171,7 @@ app.whenReady().then(() => {
   handle('connect', name => connectors.connect(name, true));
   handle('forget', key => store.settings({ allowed: (store.settings().allowed || []).filter(k => k !== key) }));
   handle('toggleSkill', (name, on) => { const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });
+  handle('skillHome', (name, id) => { store.settings({ skillFor: { ...store.settings().skillFor, [name]: String(id || '') } }); });
   handle('addSkill', async () => {
     const folder = process.env.REMAI_TEST_SKILL || (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] })).filePaths[0];
     return folder ? skills.add(folder) : null;

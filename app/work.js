@@ -1,6 +1,6 @@
 // What Claude sends here: every job with its project, its thread and how it
 // went. This is the first thing on screen; a chat of your own is one click away.
-const W = { projects: [], drawn: '', opened: new Set(), stopping: null, folded: new Set(), adding: null, problem: '' };
+const W = { projects: [], drawn: '', stopping: null, folded: new Set(), adding: null, problem: '', tab: 'work', picked: new Map() };
 const KIND = { general: 'Everyday', code: 'Coding', audit: 'Auditing' };
 const STATEWORD = { waiting: 'Waiting for its turn', running: 'Working', done: 'Done', failed: 'Did not work', stopped: 'Stopped by you', lost: 'Broke off' };
 const active = j => j.state === 'running' || j.state === 'waiting';
@@ -14,7 +14,7 @@ async function loadProjects() { W.projects = await remai.projects(); drawList();
 async function go(place, thread) {
   S.drafts.set(S.id, $('input').value);
   Object.assign(S, { id: null, chat: null, place, thread: thread || null });
-  live = null; W.drawn = W.note = ''; W.adding = null; W.problem = '';
+  live = null; if (W.tabOf !== place) { W.tab = 'work'; W.tabOf = place; } W.drawn = W.note = ''; W.adding = null; W.problem = '';
   showChat(); drawList(); drawPage();
   $('page').scrollTop = 0;
   loadProjects();
@@ -101,7 +101,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const old = page.scrollTop, out = [];
@@ -111,18 +111,14 @@ function drawPage() {
     path.append(link('Work', () => go('work')), '›', link(project.name, () => go(project.id)));
     head.append(path, el('h2', '', thread));
   } else if (project) {
-    const name = el('h2', '', project.name);
-    head.append(name, el('p', 'quiet', project.folder), modelsPart(project));
+    head.append(el('h2', '', project.name), el('p', 'quiet', project.folder));
     if (!project.linked) tools.append(pageButton('Let Claude send work from here', 'plug', async e => {
       const b = e.currentTarget; working(b, 'Setting it up in Claude'); W.problem = '';
       try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
       loadProjects();
     }, 'btn primary'));
-    tools.append(removeButtonOf(project));
-    head.append(tools);
-    if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
-    const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'In jobs from Claude and in your chats, without asking first. You see every change and can undo it.'));
-    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may, checksPart(project), rulesPart(project));
+    if (tools.firstChild) head.append(tools);
+    if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
     if (!S.loaded) head.append(loadingCards('Reading your work', 3));
@@ -131,10 +127,13 @@ function drawPage() {
   if (W.problem) head.append(el('p', 'bad', W.problem));
   out.push(head);
   if (jobs.length) out.push(totalsLine(jobs));
+  if (project && !thread) out.push(pageTabs(project), ...askedChecks(project));
 
   const running = jobs.filter(c => active(c.job)).sort((a, b) => (b.job.state === 'running') - (a.job.state === 'running') || a.job.startedAt - b.job.startedAt), past = jobs.filter(c => !active(c.job));
-  if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
-  if (project && !thread) {
+  if (project && !thread && W.tab === 'settings') out.push(settingsPart(project));
+  else if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
+  if (project && !thread && W.tab === 'settings') { /* only the settings */ }
+  else if (project && !thread) {
     for (const t of threadsOf(jobs)) {
       const s = el('details', 'workthread'), label = el('summary'), done = t.jobs.filter(c => !active(c.job));
       s.dataset.name = t.name; s.open = !W.folded.has(project.id + t.name);
@@ -157,17 +156,51 @@ function drawPage() {
   }
   // The top and the code stay in place while jobs move on, so an open list of models or a place in the code is not lost.
   head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, !jobs.length]);
+  page.classList.toggle('wide', !!thread);
   const box = page.firstElementChild, nodes = out.filter(Boolean).map(n => (n.keep && [...box.children].find(x => x.keep === n.keep)) || n);
   for (const x of [...box.children]) if (!nodes.includes(x)) x.remove();
   nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
   page.scrollTop = old;
 }
 
+/* ---------- The two sides of a project: its work and its settings ---------- */
+const needsLook = p => (p.checks || []).some(c => c.state === 'asked');
+function pageTabs(p) {
+  const bar = el('div', 'segment'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Project');
+  for (const [id, name] of [['work', 'Work'], ['settings', 'Settings']]) {
+    const b = el('button', '', name); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', W.tab === id); b.onclick = () => { W.tab = id; drawPage(); };
+    if (id === 'settings' && needsLook(p)) b.append(el('i', 'dot'));
+    bar.append(b);
+  }
+  bar.keep = JSON.stringify(['tabs', p.id, W.tab, needsLook(p)]);
+  return bar;
+}
+// A command Claude asks for holds its work up, so it stands on the page itself.
+function askedChecks(p) {
+  return W.tab === 'settings' ? [] : (p.checks || []).filter(c => c.state === 'asked').map(c => {
+    const box = el('div', 'may asked'), words = el('div'), set = state => async () => { await remai.setCheck(p.id, c.command, state); loadProjects(); };
+    words.append(el('b', '', 'Claude asks to run a check here'), el('code', '', c.command), el('small', '', 'It runs after a model changed files, with your rights in this folder.'));
+    const yes = el('button', 'btn primary', 'Allow'), no = el('button', 'chip', 'No'); yes.onclick = set('yes'); no.onclick = set('no');
+    box.append(words, no, yes); box.keep = JSON.stringify(['asked', p.id, c]);
+    return box;
+  });
+}
+function settingsPart(p) {
+  const box = el('section', 'settings'), row = (name, about, end) => { const r = el('div', 'may'), words = el('div'); words.append(el('b', '', name), el('small', '', about)); r.append(words, end); return r; };
+  box.append(modelsPart(p),
+    row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
+    checksPart(p), rulesPart(p),
+    row('This project in RemAI', p.linked ? 'Claude can send work from this folder.' : 'Claude cannot send work from here yet.', removeButtonOf(p)));
+  box.keep = JSON.stringify(['settings', p, S.models.map(m => m.name)]);
+  return box;
+}
+
 // Which model does Claude's work in this project. Left alone, the defaults hold.
 const USES = [['general', 'Everyday'], ['code', 'Coding'], ['audit', 'Auditing']];
 function modelsPart(p) {
-  const box = el('div', 'may models'), words = el('div'), picks = el('div', 'picks');
-  words.append(el('b', '', 'Models for Claude\'s work here'), el('small', '', 'Claude says what kind of work a job is, and the model chosen for it does the job.'));
+  const box = el('details', 'may rules models'), label = el('summary'), picks = el('div', 'picks'), own = USES.filter(([k]) => p.models?.[k]);
+  label.append(el('b', '', 'Models'), el('small', '', own.length ? own.map(([k, name]) => `${name}: ${p.models[k]}`).join(', ') : 'The defaults, for every kind of work'));
+  box.open = W.models === p.id; box.ontoggle = () => { if (box.isConnected) W.models = box.open ? p.id : null; };
   for (const [kind, name] of USES) {
     const line = el('label'), pick = el('select');
     pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => new Option(m.name, m.name)));
@@ -175,7 +208,7 @@ function modelsPart(p) {
     pick.onchange = async () => { await remai.projectModel(p.id, kind, pick.value); loadProjects(); };
     line.append(name, pick); picks.append(line);
   }
-  box.append(words, picks);
+  const inner = el('div', 'inner'); inner.append(el('small', '', 'Claude says what kind of work a job is, and the model chosen for it does the job.'), picks); box.append(label, inner);
   return box;
 }
 
@@ -295,7 +328,7 @@ function jobCard(c) {
     if (W.stopping === c.id) working(b, 'Stopping');
     row.append(b); card.append(row);
   }
-  if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }));
+  if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }, c.id));
   return card;
 }
 /* ---------- Code, as lines taken out and put in ---------- */
@@ -342,6 +375,33 @@ function codeWritten(text) {
   said();
   return out;
 }
+// Changed files the way a commit shows them: the files at the side, and the one that is picked in full.
+// files: [{ path, made, about, list: [{ title, blocks }] }]. key: where the picked file is remembered.
+function commitView(files, key) {
+  const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), view = el('div', 'view');
+  const base = files.length > 1 ? shared(files.map(f => f.path.replaceAll('\\', '/').split('/').slice(0, -1))) : 0;
+  const show = f => {
+    W.picked.set(key, f.path);
+    for (const b of side.children) b.setAttribute('aria-selected', b.file === f);
+    const head = el('header'), [plus, minus] = plusMinus(f.list); head.title = f.path;
+    head.append(el('b', '', f.path.split(/[\\/]/).pop()), el('small', '', [f.made && 'new file', f.about].filter(Boolean).join(' · ')), el('span', 'plus', plus), el('span', 'minus', minus));
+    view.replaceChildren(head, ...f.list.flatMap(x => [x.title && el('p', 'by', x.title), codeLines(x.blocks)].filter(Boolean)));
+  };
+  for (const f of files) {
+    const b = el('button'), parts = f.path.replaceAll('\\', '/').split('/'), words = el('span'), [plus, minus] = plusMinus(f.list);
+    words.append(el('b', '', parts.at(-1)), el('small', '', parts.slice(base, -1).join('/') || (f.made ? 'new file' : '')));
+    b.append(words, el('span', 'plus', plus), el('span', 'minus', minus)); b.file = f; b.title = f.path; b.setAttribute('role', 'tab'); b.onclick = () => show(f);
+    side.append(b);
+  }
+  side.setAttribute('role', 'tablist'); side.setAttribute('aria-label', 'Changed files');
+  side.onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...side.children], to = step && all[all.indexOf(document.activeElement) + step]; if (to) { e.preventDefault(); to.focus(); to.click(); } };
+  box.append(...(files.length > 1 ? [side] : []), view);
+  show(files.find(f => f.path === W.picked.get(key)) || files[0]);
+  return box;
+}
+// How many folders at the start all files have in common.
+const shared = lists => { let n = 0; while (lists.every(l => l.length > n && l[n] === lists[0][n])) n++; return n; };
+
 // Every file the jobs of a thread changed, with what each job did to it.
 function threadCode(jobs) {
   const files = new Map();
@@ -349,17 +409,12 @@ function threadCode(jobs) {
   if (!files.size) return null;
   const box = el('section', 'changes');
   box.keep = JSON.stringify([S.place, S.thread, [...files]]);
-  box.append(el('h3', '', `Code changed in this thread ${plusMinus([...files.values()].flat()).join(' ')}`));
-  for (const [path, list] of files) {
-    const d = fileNode(path, [list[0].made && 'new file', plural(list.length, 'job')].filter(Boolean).join(' · '), list), key = S.place + S.thread + path;
-    for (const f of list) d.append(el('p', 'by', f.title), codeLines(f.blocks));
-    d.open = W.opened.has(key); d.ontoggle = () => { if (d.isConnected) W.opened[d.open ? 'add' : 'delete'](key); };
-    box.append(d);
-  }
+  box.append(el('h3', '', `${plural(files.size, 'file')} changed in this thread ${plusMinus([...files.values()].flat()).join(' ')}`),
+    commitView([...files].map(([path, list]) => ({ path, made: list[0].made, about: plural(list.length, 'job'), list })), S.place + S.thread));
   return box;
 }
 // What the job did to the files, line by line, and the way back.
-function changesPart(j, undo) {
+function changesPart(j, undo, key) {
   const box = el('section', 'changes'), top = el('div', 'answers');
   if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
   top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed ${plusMinus(j.changes).join(' ')}`));
@@ -367,11 +422,7 @@ function changesPart(j, undo) {
     working(e.currentTarget, 'Undoing');
     try { await undo(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
   }));
-  box.append(top);
-  for (const f of j.changes) {
-    const d = fileNode(f.path, f.made ? 'new file' : '', [f]); d.open = j.changes.length < 4;
-    d.append(codeLines(f.blocks)); box.append(d);
-  }
+  box.append(top, commitView(j.changes.map(f => ({ path: f.path, made: f.made, list: [{ blocks: f.blocks }] })), key));
   return box;
 }
 function refreshJobCard() {

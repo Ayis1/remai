@@ -108,6 +108,12 @@ function skillsPart(d) {
     const row = el('div', 'entry'), info = el('div');
     const about = el('small', 'two', s.description); about.title = s.description;
     info.append(el('b', '', s.name), about);
+    if (d.projects.length) {
+      const where = el('select', 'where'); where.setAttribute('aria-label', `Where ${s.name} is used`);
+      where.append(new Option('In every chat', ''), ...d.projects.map(p => new Option(`Only for ${p.name}, with Project on`, p.id))); where.value = s.home;
+      where.onchange = async () => { await remai.skillHome(s.name, where.value); drawExtras(); };
+      info.append(where);
+    }
     row.append(info, removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name)), toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
     out.push(row);
   }

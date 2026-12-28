@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('.fold'); assert.equal(await page.locator('.sub').count(), 0); await page.click('.fold');
     await page.click('.job'); await until(() => document.querySelector('.reply'));
     assert.match(await page.textContent('.user'), /Claudea\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
-    await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
+    assert.ok(await page.locator('#panel').isHidden()); await h.stats(); await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
     assert.ok(await page.locator('#dock').isHidden() && !await page.locator('#thread [data-act=edit], #thread [data-act=retry]').count(), 'work from Claude is only watched');
     assert.match(await page.textContent('#panel-body'), /^tool:1bWrote this reply/); assert.equal(await page.evaluate(() => remai.send({ id: S.id, text: 'x', model: 'tool:1b' })), null);
     await h.shot('14-job');
@@ -83,7 +83,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
     assert.equal(await page.locator('#page >> text=New chat').count(), 0); assert.match(await page.textContent('#list'), /^Claude's projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
-    await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
+    await page.click('text=Settings >> nth=0'); await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     const rows = page.locator('#list .project');
     await page.click('#home'); await page.click('#add-project'); await page.click('[aria-label="Add website"]'); await until(() => document.querySelector('#page h2')?.textContent === 'website');
     await rows.nth(0).click(); await until(() => document.querySelector('#page h2').textContent === 'game');
@@ -100,7 +100,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(!/apple/.test(JSON.stringify(sent.at(-1).messages)), 'parts do not see each other');
     await until(() => document.querySelectorAll('.sub').length === 2); await page.click('#list .sub >> text=Second thing');
     await until(() => document.querySelector('#page h2').textContent === 'Second thing' && document.querySelectorAll('.job').length === 1);
-    assert.match(await page.textContent('#panel-body'), /This threadJobs1.*Models in this thread.*tool:1b1/); assert.ok(await page.locator('#tabs').isHidden()); await h.shot('25-thread');
+    assert.ok(await page.locator('#panel').isHidden(), 'open on a job is not open in a thread'); await h.stats(); assert.match(await page.textContent('#panel-body'), /This threadJobs1.*Models in this thread.*tool:1b1/); assert.ok(await page.locator('#tabs').isHidden()); await h.shot('25-thread');
     r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
     step('one job for many or long files');
     for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { kind: 'general', title: 't', task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }
@@ -143,7 +143,7 @@ server.listen(0, '127.0.0.1', () => {
     step('the local model reads the project and notes from Claude');
     await page.evaluate(() => remai.settings({ jobModel: 'tool:1b', codeModel: 'tool:1b' }));
     await page.keyboard.press('Control+m'); assert.ok(!/Everyday|Coding|Auditing/.test(await page.textContent('#models'))); await page.keyboard.press('Escape');
-    await page.click('#list .project'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.picks')?.textContent || ''));
+    await page.click('#list .project'); await h.shot('32-project-work'); await page.click('.segment >> text=Settings'); await h.shot('32-project-settings'); await page.click('summary >> text=Models'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.picks')?.textContent || ''));
     await page.locator('.picks select').nth(1).selectOption('code:2b'); await page.locator('.picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.projects())[0].models?.audit === 'code:2b');
     assert.equal((await page.evaluate(() => remai.settings())).codeModel, 'tool:1b', 'the defaults stay as they were'); await h.shot('32-project');
     assert.match(await use('local_job', { task: 'x', kind: 'code', title: 'c' }), /Written by code:2b/); assert.match(await use('local_job', { kind: 'general', title: 't', task: 'x' }), /Written by tool:1b/);
@@ -162,15 +162,15 @@ server.listen(0, '127.0.0.1', () => {
     r = await edit({ files: ['src/c.cpp'], new_files: ['src/new.h'], title: 'Rename one' });
     assert.match(r, /^Changed by code:2b.*c\.cpp\n@@ line 1\n-int one;\n\+int uno;\n\+int extra;.*new\.h \(new\)/s);
     assert.equal(text('src/c.cpp'), 'int uno;\r\nint extra;\r\nint two;\r\nint two;\r\n'); assert.equal(text('src/new.h'), '#pragma once\n');
-    await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed \+3 −2.*c\.cpp\+2−2/.test(document.querySelector('.changes')?.textContent || ''));
+    await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed \+3 −2.*c\.cpp\+2−2.*new\.hnew file\+1−0.*c\.cpp\+2−2.*int uno;/.test(document.querySelector('.changes')?.textContent || ''));
     assert.equal(await page.locator('#thread .reply h1, #thread .reply h2, #thread .reply blockquote').count(), 0); assert.ok(await page.locator('.changes').isVisible());
     await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
     assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
     assert.match(await page.textContent('#thread .reply .file'), /c\.cpp\+2−1int one;int uno;int extra;/);
     step('changes files for Claude, shows the change and undoes it');
     put('src/d.cpp', 'int d;\n'); replies.push(block('src/d.cpp', 'int d;', 'int dd;')); await edit({ files: ['src/d.cpp'], title: 'Longer name' });
-    await page.click('.path >> text=Changes'); await until(() => /Code changed in this thread \+1 −1d\.cpp1 job/.test(document.querySelector('#page .changes')?.textContent || ''));
-    await page.click('#page .file summary'); assert.match(await page.textContent('#page .file[open]'), /Longer nameLine 1int d;int dd;/); await h.shot('33-thread-code');
+    await page.click('.path >> text=Changes'); await until(() => /1 file changed in this thread \+1 −1d\.cpp1 job/.test(document.querySelector('#page .changes')?.textContent || ''));
+    assert.match(await page.textContent('#page .commit'), /Longer nameLine 1int d;int dd;/); await h.shot('33-thread-code');
     step('a thread shows all code its jobs changed');
     replies.push(block('src/c.cpp', 'end', 'fin')); r = await edit({ files: ['src/c.cpp:3-4'], look_at: ['src/a.cpp', 'src/c.cpp:1-1'] });
     assert.match(r, /@@ line 4\n-end\n\+fin/); assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nfin\r\n');
@@ -185,7 +185,7 @@ server.listen(0, '127.0.0.1', () => {
     await bad({ files: ['.claude/settings.json'] }, /^ERROR.*may not be changed/); await bad({ files: ['src/c.cpp'], new_files: ['../out.txt'] }, /^ERROR.*may not be changed/);
     await bad({ files: ['src/c.cpp'], new_files: ['.env.local'] }, /^ERROR.*secrets/); await bad({ files: [path.join(h.data, 'shared', 'plan.md')] }, /^ERROR.*may not be changed/);
     replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
-    await page.click('#list .project'); await page.click('.may .switch'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
+    await page.click('#list .project'); await page.click('.segment >> text=Settings'); await page.click('.may .switch'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
     step('a change that does not fit, or is out of bounds, writes nothing');
 
     // Closed halfway: the file stays as it was, and nobody says so
@@ -206,14 +206,14 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Old thing') && ![...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work'));
     step('quiet threads gather under Earlier work, and come back when Claude goes on');
 
-    await page.click('#home'); await page.locator('#list .project button').first().click(); await until(() => /None yet/.test([...document.querySelectorAll('.rules summary')].map(n => n.textContent).join()));
+    await page.click('#home'); await page.locator('#list .project button').first().click(); await page.click('.segment >> text=Settings'); await until(() => /None yet/.test([...document.querySelectorAll('.rules summary')].map(n => n.textContent).join()));
     await page.click('summary >> text=Project rules'); await page.fill('[placeholder="Add a rule"]', 'Fruit first.'); await page.keyboard.press('Enter'); await until(() => [...document.querySelectorAll('.rule textarea')].some(t => t.value === 'Fruit first.'));
     assert.match(await use('project_rules', { change: [{ id: 'R1', text: 'Fruit last.' }], add_limits: ['src/c.cpp'], why: 'the plan says so' }), /R1  Fruit last/);
     await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit last.,src/c.cpp' && /Claude, .*the plan says so.*Fruit first.*Fruit last/s.test(document.querySelector('.rules details').textContent));
     await page.click('.rules details summary'); await h.shot('rules'); await h.shot('rules-light', 'light'); await page.click('.rules details >> text=Undo >> nth=0'); await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit first.' && /Undone/.test(document.querySelector('.rules details').textContent));
     const rec = path.join(h.data, 'projects.json'), plist = JSON.parse(fs.readFileSync(rec)); plist[0].edit = true; fs.writeFileSync(rec, JSON.stringify(plist));
     assert.match(await use('local_edit', { task: 'x', title: 'x', files: ['src/a.cpp'], check: 'npm test' }), /^ERROR "npm test" is not allowed here yet/);
-    await page.click('#home'); await page.locator('#list .project button').first().click(); await page.click('.rules >> text=Allow'); await until(async () => (await remai.projects())[0].checks[0].state === 'yes'); await until(() => /npm test may run after a change/.test(document.querySelector('#page').textContent)); await h.shot('checks');
+    await page.click('#home'); await page.locator('#list .project button').first().click(); await page.waitForSelector('.asked'); await h.shot('asked'); await page.click('.asked >> text=Allow'); await until(async () => (await remai.projects())[0].checks[0].state === 'yes' && !document.querySelector('.asked')); await page.click('.segment >> text=Settings'); await until(() => /npm test may run after a change/.test(document.querySelector('#page').textContent)); await h.shot('checks');
     step('Claude asks for a check, and it runs only when the user allows it');
     step('the rules of a project are on its page, with every change Claude made');
     await claude.close(); await h.app.close();

@@ -70,6 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     const moving = s => page.evaluate(s => document.getAnimations().some(a => a.effect.target.matches(s) && a.playState === 'running'), s);
     assert.ok(await moving('.thought .alive') && await moving('.thought .line > span'), 'thinking moves');
     assert.ok(await page.locator('.thought .md .new').count(), 'new text fades in');
+    assert.ok(await page.locator('#panel').isHidden(), 'the stats wait until they are asked for'); await h.stats();
     await h.shot('15-thinking');
     assert.match(await text('#panel-body'), /Speed right now/);
     await wait(400);
@@ -131,7 +132,7 @@ server.listen(0, '127.0.0.1', () => {
     step('rapid switching');
 
     await page.click('#new');
-    await ask('slow please');
+    await ask('slow please'); assert.ok(await page.locator('#panel').isHidden(), 'open in one chat is not open in the next'); await h.stats();
     await until(() => document.querySelectorAll('.reply.live').length && document.querySelector('.thought .md')?.textContent.length > 20);
     await page.locator('.item.busy').hover(); assert.deepEqual(await page.locator('.item.busy').evaluate(n => { const R = n.getBoundingClientRect(), v = n.querySelector('.more svg').getBoundingClientRect(); return [v.width, R.right - v.right, getComputedStyle(n, '::after').display]; }), [18, 11, 'none'], 'the three dots sit inside the row, in place of the working dot');
     await page.keyboard.press('Control+2');
@@ -194,7 +195,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.waitForSelector('.reply');
     assert.ok(await page.locator('.thought .md').first().isVisible(), 'remembers opened thinking');
     await page.keyboard.press('Control+i');
-    await until(() => /Written202/.test(document.querySelector('#panel-body').textContent));
+    await until(() => /Written202/.test(document.querySelector('#panel-body').textContent)); await page.locator('.item > button:first-child').nth(0).click(); await until(() => !document.querySelector('#panel').hidden); await page.locator('.item > button:first-child').nth(1).click(); await until(() => /Written202/.test(document.querySelector('#panel-body').textContent));
     assert.ok(!/All time/.test(await text('#panel-body')));
     step('everything survives a restart');
 

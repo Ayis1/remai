@@ -7,13 +7,14 @@ const path = require('path');
 const assert = require('assert');
 
 const sent = [], HOW = { bool: { values: [false, true], default: true }, levels: { values: [false, 'low', 'medium', 'xhigh'], default: 'medium' }, always: { values: ['low', 'medium', 'high'], default: 'high' }, old: undefined };
-let gone = 0, tool = false;
+let gone = 0, tool = false, hang = false;
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const b = JSON.parse(body || '{}');
   if (req.url === '/api/show') return res.end(JSON.stringify({ capabilities: b.model === 'plain' ? ['completion'] : ['completion', 'thinking', 'tools'], thinking: HOW[b.model] }));
   sent.push(b); let closed = false; res.on('close', () => { closed = true; if (!res.writableFinished) gone++; });
   const out = (o, t) => res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: t, logprob: 0 }], done: false }) + '\n');
+  if (hang) return;
   for (let i = 0; b.think && i < 20000 && !closed; i++) { out({ thinking: `t${i} ` }, `t${i} `); if (i % 50 === 0) await new Promise(r => setTimeout(r, 1)); }
   if (tool && !b.think) { tool = false; res.write(JSON.stringify({ message: { content: '', tool_calls: [{ function: { name: 'look', arguments: {} } }] }, done: false }) + '\n'); }
   else out({ content: 'the answer' }, 'the answer');
@@ -50,6 +51,10 @@ server.listen(0, '127.0.0.1', async () => {
   assert.equal(r.content, 'the answer'); assert.deepEqual(r.parts.map(p => p.kind), ['thinking', 'tool', 'thinking', 'text']); assert.equal(sent[2].messages.at(-1).content, 'seen');
   assert.equal(sent[2].messages.filter(m => /long enough/.test(m.content)).length, 1);
   console.log('ok - it can still use tools after that');
+
+  sent.length = 0; hang = true; chats.stall = 300; r = await say({ think: false }); hang = false; assert.match(r.error, /^bool got stuck: it said nothing/);
+  r = await say({ think: false }); assert.equal(r.content, 'the answer'); chats.stall = 0; assert.ok(sent.some(b => b.keep_alive === 0), 'it is let go');
+  console.log('ok - a chat notices a model that is stuck');
 
   const { Line } = require('../lib/line'), a = new Line(root), b = new Line(root), order = [], nap = ms => new Promise(r => setTimeout(r, ms));
   const end = await a.take({ at: 5 }); assert.ok(await b.busy());

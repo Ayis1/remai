@@ -81,7 +81,7 @@ server.listen(0, '127.0.0.1', () => {
     let steps = await ends();
     assert.match(steps[0], /Searched the web.*cats/); assert.match(steps[1], /Read a page.*Page text of/s);
     assert.deepEqual(web.map(w => w[0]), ['web_search_exa', 'web_fetch_exa']);
-    assert.match(await page.textContent('#panel-body'), /Using tools.*Rounds3/s);
+    await h.stats(); assert.match(await page.textContent('#panel-body'), /Using tools.*Rounds3/s);
     await page.click('[data-tab=network]');
     await page.locator('.req', { hasText: 'web_search_exa' }).locator('summary').click();
     const net = await page.textContent('#panel-body');
@@ -160,6 +160,8 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(steps[0], /ARRR.*ref\/words\.md/s); assert.match(steps[1], /ahoy/); assert.match(steps[2], /outside the skill/);
     assert.match(chats.at(-1).messages[0].content, /pirate-notes: Writes notes/);
     step('uses a skill, and cannot read outside it');
+    const { homeOf } = require('../lib/skills'), mmo = [{ id: 'm', name: 'MMO' }, { id: 'g', name: 'game' }], about = { name: 'unreal-mmo', description: 'How to work on the game in the MMO project.' };
+    assert.equal(homeOf(about, mmo), 'm'); assert.equal(homeOf(about, mmo, { 'unreal-mmo': '' }), ''); assert.equal(homeOf(about, []), ''); assert.equal(homeOf({ name: 'frontend-design', description: 'Design for a game.' }, mmo), ''); assert.equal(homeOf({ name: 'x', description: '' }, mmo, { x: 'gone' }), '');
 
     await page.click('#open-extras'); const service = n => page.locator('.service', { hasText: n }), addKey = async (n, k) => { await service(n).getByText('Add key').click(); await page.fill('[data-keep=key]', k); await h.shot('17-key'); await page.locator('.keyline .btn').click(); };
     await addKey('Exa', 'exa-123');

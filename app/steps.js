@@ -65,7 +65,7 @@ function drawStep(n, p) {
   d.append(label, el('h4', '', 'Asked for'), el('pre', '', JSON.stringify(p.args, null, 2)));
   if (p.result) d.append(el('h4', '', 'Came back'), el('pre', '', p.result));
   n.replaceChildren(d);
-  if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); })));
+  if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id));
 }
 
 // Nothing here is shortened: what is shown is exactly what would be sent.
