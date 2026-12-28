@@ -24,7 +24,7 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
 const open = async () => {
   const client = new Client({ name: 'claude-code', version: '1' }), pipe = new StdioClientTransport({ command: process.execPath, args: [process.env.REMAI_BRIDGE || path.join(__dirname, '..', 'bridge', 'server.js')], env });
   await client.connect(pipe);
-  const use = async (name, args) => { const polite = /^local_/.test(name) && args.wait !== false && await theirs.take(); try { const r = await client.callTool({ name, arguments: args }, { timeout: 15 * 60000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; } finally { if (polite) await polite(); } };
+  const use = async (name, args) => { const polite = /^(local_|ready_)/.test(name) && args.wait !== false && await theirs.take(); try { const r = await client.callTool({ name, arguments: args }, { timeout: 15 * 60000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; } finally { if (polite) await polite(); } };
   return { client, pipe, use, job: (task, more = {}) => use('local_job', { task, kind: 'general', title: task.slice(0, 40), ...more }), edit: (task, more = {}) => use('local_edit', { task, title: task.slice(0, 40), ...more }), start: async (task, more) => /job (\w{8})/.exec(await use('local_job', { task, kind: 'general', title: task.slice(0, 40), wait: false, ...more }))[1] };
 };
 const records = () => fs.readdirSync(path.join(data, 'jobs')).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(data, 'jobs', f)))).sort((a, b) => b.askedAt - a.askedAt);
