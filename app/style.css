@@ -34,6 +34,9 @@ strong, b { font-weight: 600; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; border: 4px solid transparent; background-clip: content-box; }
 .grow { flex: 1; }
+/* The interface is not text to select. What someone wrote, and what is worth copying, is. */
+body, button, summary { user-select: none; }
+input, textarea, pre, .md, .user > div, .note, .flow, .ask dd, .request, p.bad, small.bad, .why, #page .quiet { user-select: text; }
 .drag { -webkit-app-region: drag; }
 .drag button { -webkit-app-region: no-drag; }
 .bar { height: 56px; display: flex; align-items: center; flex: none; }

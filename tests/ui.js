@@ -81,6 +81,9 @@ server.listen(0, '127.0.0.1', () => {
     for (const want of [/101tokens per second/, /6,060tokens per minute/, /Loading the model500 ms/, /Read by the model40/, /Written202/, /Thinking101/, /Answer100/, /Hidden control tokens1/, /242 of 16,384/, /1\.00 billion/, /262,144 tokens/, /temperature1/])
       assert.match(stats, want);
     assert.ok(await page.locator('.spark path.line').count(), 'speed curve');
+    const picked = await page.evaluate(() => { getSelection().selectAllChildren(document.body); const t = getSelection().toString(); getSelection().removeAllRanges(); return t; });
+    const said = await page.evaluate(() => [...document.querySelectorAll('.reply .md.text')].at(-1).textContent.trim().slice(0, 20));
+    assert.ok(said && picked.includes(said), 'answers can be selected'); assert.ok(!/New chat|Work from Claude|Behind the scenes|Graphics card|tokens per second/.test(picked), 'the interface cannot: ' + picked.slice(0, 300));
     step('thinking and stats');
 
     await until(() => /Processor/.test(document.querySelector('#panel-body').textContent));
