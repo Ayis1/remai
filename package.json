@@ -9,6 +9,7 @@
     "start": "electron .",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
+    "update": "node tools/update.mjs",
     "test": "node tests/all.js",
     "test:real": "node tests/real.js"
   },

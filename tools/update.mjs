@@ -1,0 +1,56 @@
+// Brings RemAI up to date in one step: npm run update
+// It waits until no job or chat uses the model, fetches the newest version from
+// GitHub, builds it next to the old one, closes RemAI, swaps the two and opens
+// it again when it was open. When anything goes wrong, the old one stays.
+//   --here  builds what is in this folder, without fetching
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url), { Line } = require('../lib/line');
+const root = path.join(import.meta.dirname, '..'), name = 'RemAI-win32-x64', dist = path.join(root, 'dist');
+const home = path.join(fs.existsSync(path.join(dist, 'next', name)) ? path.join(dist, 'next') : dist, name); // where the shortcuts point
+const fresh = path.join(dist, 'new', name), old = path.join(dist, 'old', name);
+const data = process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI');
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const run = (file, ...args) => execFileSync(process.execPath, [file, ...args], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+const { PSModulePath, ...env } = process.env;
+// The windows of this copy of RemAI, not of a test copy somewhere else.
+const running = () => new Promise(ok => execFile('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='RemAI.exe'\" | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.ExecutablePath)\" }"], { env, windowsHide: true }, (e, out) => {
+  if (e) return ok(null);
+  const all = out.trim().split(/\r?\n/).map(l => l.split('|')).filter(p => p[2]?.toLowerCase() === path.join(home, 'RemAI.exe').toLowerCase());
+  ok(all.filter(p => !all.some(q => q[0] === p[1])).map(p => p[0]));
+}));
+// Virus scanners hold on to new files for a moment.
+const move = async (from, to) => { for (let i = 1; ; i++) try { fs.mkdirSync(path.dirname(to), { recursive: true }); return fs.renameSync(from, to); } catch (e) { if (i === 20) throw e; await nap(500); } };
+
+async function update() {
+  if (!process.argv.includes('--here')) {
+    if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('There are changes here that are not committed. Commit them first, or build them with: npm run update -- --here');
+    const lock = () => fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'), before = lock();
+    console.log('Fetching the newest version.'); git('pull', '--ff-only');
+    if (lock() !== before) { console.log('Installing what it needs.'); execFileSync('npm ci', { cwd: root, shell: true, stdio: ['ignore', 'ignore', 'inherit'] }); }
+  }
+  console.log('Building.');
+  fs.rmSync(path.dirname(fresh), { recursive: true, force: true }); run('tools/build.mjs', path.join('dist', 'new'));
+  if (!fs.existsSync(path.join(fresh, 'RemAI.exe'))) throw new Error('The build made no RemAI.exe.');
+
+  const open = await running(); if (!open) throw new Error('Windows did not say whether RemAI is open.');
+  if (open.length) {
+    console.log('Closing RemAI.'); for (const pid of open) try { execFileSync('taskkill', ['/pid', pid], { stdio: 'ignore' }); } catch { /* checked below */ }
+    for (let i = 0; ; i++) { const left = await running(); if (left && !left.length) break; if (i === 15) throw new Error('RemAI did not close. Close it and run this again.'); await nap(500); }
+  }
+  const start = () => { if (open.length) spawn(path.join(home, 'RemAI.exe'), [], { detached: true, stdio: 'ignore' }).unref(); };
+  try {
+    fs.rmSync(path.dirname(old), { recursive: true, force: true });
+    if (fs.existsSync(home)) await move(home, old);
+    try { await move(fresh, home); } catch (e) { if (fs.existsSync(old)) await move(old, home); throw e; }
+  } finally { start(); }
+  console.log(`RemAI is up to date (${git('log', '-1', '--format=%h %s')}).${open.length ? ' It is open again.' : ''} The version before is in dist/old.`);
+}
+
+console.log('Waiting until no job or chat uses the model.');
+const end = await new Line(data).take({ at: 0 }); // before waiting jobs, which stay in line meanwhile
+try { await update(); } catch (e) { console.error(`Nothing was swapped. ${e.message}`); process.exitCode = 1; } finally { await end(); }
