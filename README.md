@@ -30,6 +30,8 @@ For you, as a chat app:
 
 - Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
 - Find, download and remove models from ollama.com.
+- Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
+- A long result, such as a log, keeps its beginning and end, and the model can search the rest.
 - Web search and reading pages, folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
 - An Unreal connector that builds, tests, playtests and reads the log.
 

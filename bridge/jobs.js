@@ -189,7 +189,7 @@ class Jobs {
     model = model || this.defaultModel(kind, names) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
     // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95
-    const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))].map(f => {
+    const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? many(this.shared.find(f, 401), f) : [f])))].map(f => {
       const [, name, lines] = /^(.*?)(?::(\d+-\d+(?:,\d+-\d+)*))?$/.exec(f), { bytes, ...whole } = this.shared.open(name);
       return { ...whole, bytes, parts: lines ? slices(whole, lines) : [whole] };
     });
@@ -338,6 +338,8 @@ class Jobs {
   // Only chats the user shared, and Claude's own jobs.
   sharedChats() { const s = new Store(this.root); return [...s.items.values()].filter(c => c.shared).sort((a, b) => b.updatedAt - a.updatedAt); }
 }
+
+const many = (list, f) => { if (list.length > 400) throw new Error(`More than 400 files fit ${f}. Pass a narrower pattern.`); return list; };
 
 // Which rules a job was given, for the screen and for Claude.
 const told = g => (g && (g.count || g.topics.length || g.problems.length) ? { rules: { count: g.count, topics: g.topics, problems: g.problems } } : {});

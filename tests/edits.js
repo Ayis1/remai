@@ -45,6 +45,6 @@ fs.mkdirSync(path.dirname(keep), { recursive: true }); fs.writeFileSync(file, 'n
 undo(keep); assert.equal(fs.readFileSync(file, 'utf8'), 'old \u00f8\n');
 for (let i = 0; i < 256; i++) { const b = Buffer.from([0x41, i, 0xff]); assert.ok(encode(decode(b).text, decode(b)).equals(b), 'byte ' + i); }
 const shared = new Shared(dir); shared.setFolders([dir]); fs.writeFileSync(file, latin('sm\xf8r\n')); fs.writeFileSync(path.join(dir, 'b.bin'), Buffer.from([1, 0, 2, 0, 0]));
-assert.equal(shared.read('a.txt').text, 'sm\u00f8r\n'); assert.match(shared.grep('SM\u00d8R', '*.txt')[0], /a\.txt:1/); assert.throws(() => shared.read('b.bin'), /not a text file/);
+assert.equal(shared.read('a.txt').text, 'sm\u00f8r\n'); assert.match(shared.grep('SM\u00d8R', { pattern: '*.txt' }).text, /a\.txt:1/); assert.throws(() => shared.read('b.bin'), /not a text file/);
 console.log('ok - older undo files work, every byte survives, and reading and searching see the right characters\nall passed');
 fs.rmSync(dir, { recursive: true, force: true });
