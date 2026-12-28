@@ -55,8 +55,8 @@ class Jobs {
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
     // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95
     const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))].map(f => {
-      const [, name, lines] = /^(.*?)(?::(\d+-\d+(?:,\d+-\d+)*))?$/.exec(f), whole = this.shared.read(name);
-      return { ...whole, parts: lines ? slices(whole, lines) : [whole] };
+      const [, name, lines] = /^(.*?)(?::(\d+-\d+(?:,\d+-\d+)*))?$/.exec(f), { bytes, ...whole } = this.shared.open(name);
+      return { ...whole, bytes, parts: lines ? slices(whole, lines) : [whole] };
     });
     const read = open(files), beside = open(look_at).flatMap(f => f.parts).map(f => ({ ...f, label: `${f.label || f.path} (only to read, may not be changed)` }));
     if (files.length && !read.length) throw new Error('No shared file fits that.');
@@ -80,7 +80,7 @@ class Jobs {
         return full;
       });
       if (!read.length && !fresh.length) throw new Error('Pass the files to change.');
-      edits = new Edits(read.map(f => ({ path: allowed(f.path), text: f.text })), fresh);
+      edits = new Edits(read.map(f => ({ path: allowed(f.path), bytes: f.bytes })), fresh);
     }
     const game = check ? unreal.find((this.projects.at(this.from.folder) || {}).folder || this.from.folder) : null;
     if (check && !game) throw new Error('This project is not an Unreal project, so it cannot be built here. Leave check out.');

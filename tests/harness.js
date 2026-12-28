@@ -20,7 +20,7 @@ function harness(extraEnv = {}) {
       ? { executablePath: path.resolve(packed), args, env }
       : { executablePath: require('electron'), args: [root, ...args], env });
     const page = h.page = await h.app.firstWindow();
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(10000); await page.waitForLoadState('load');
     page.on('pageerror', e => h.problems.push(e.message));
     page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
     h.until = (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });

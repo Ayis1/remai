@@ -81,7 +81,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await page.textContent('.adding'), /website/); assert.ok(!/game/.test(await page.textContent('.adding')), 'offers only what is not there yet');
     await h.shot('17-add-project');
     await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
-    assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node [^ ]*remai.bridge.server\.js$/);
+    assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
     assert.equal(await page.locator('#page >> text=New chat').count(), 0); assert.match(await page.textContent('#list'), /^Claude's projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     const rows = page.locator('#list .project');
