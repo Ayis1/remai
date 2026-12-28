@@ -1,0 +1,103 @@
+// Jobs that work by themselves: search, goals, plans, attempts, questions and
+// corrections, with a stand-in model that follows a script. No window and no
+// real model. Usage: node tests/work.js
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { execFileSync } = require('child_process');
+const { Client } = require('@modelcontextprotocol/client');
+const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
+
+const nap = ms => new Promise(r => setTimeout(r, ms));
+// Each entry is one turn of the model: { say } or { use: [tool, arguments] }, and `slow` for one that takes its time.
+let script = []; const bodies = [];
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c;
+  const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }, { name: 'mute:1b', size: 1e9, digest: 'b', details: {} }] });
+  if (req.url === '/api/ps') return json({ models: [] });
+  if (req.url === '/api/show') return json({ capabilities: JSON.parse(body).model === 'tool:1b' ? ['completion', 'tools'] : ['completion'], model_info: {} });
+  if (req.url !== '/api/chat') return json({ version: 'test', done: true });
+  bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left to say' }; let gone = false; res.on('close', () => { gone = true; });
+  const out = o => gone || res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: 'x', logprob: 0 }], done: false }) + '\n');
+  for (let i = 0; i < (now.slow || 0) && !gone; i++) { out({ content: `w${i} ` }); await nap(100); }
+  if (now.use) out({ tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] || {} } }] }); else out({ content: now.say });
+  res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e7 }) + '\n');
+});
+const say = (t, more) => ({ say: t, ...more }), use = (...u) => ({ use: u }), edit = (p, old, now) => use('edit_file', { path: p, old, new: now });
+
+server.listen(0, '127.0.0.1', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), data = path.join(dir, 'data'), at = f => path.join(home, f);
+  const put = (f, t) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), t); }, text = f => fs.readFileSync(at(f), 'utf8');
+  const git = (...a) => execFileSync('git', a, { cwd: home, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  put('src/sum.js', 'exports.sum = () => 0;\n'); put('src/less.js', 'exports.less = () => 0;\n'); put('other.txt', 'one\ntwo\nthree\n');
+  put('test/sum.js', "if (require('../src/sum').sum(1, 2) !== 3) { console.log('WRONG SUM'); process.exit(3); }\n"); put('test/less.js', "if (require('../src/less').less(3, 2) !== 1) { console.log('WRONG LESS'); process.exit(3); }\n");
+  fs.mkdirSync(data); fs.writeFileSync(path.join(data, 'shared.json'), JSON.stringify({ folders: [home] })); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ model: 'tool:1b' }));
+  git('init', '-q', '-b', 'main'); git('config', 'user.name', 'T'); git('config', 'user.email', 't@example.com'); git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-q', '-m', 'first');
+  const env = { ...process.env, REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, CLAUDE_PROJECT_DIR: home, CLAUDE_CODE_SESSION_ID: '', REMAI_ANSWER: '5000' };
+  const client = new Client({ name: 'claude-code', version: '1' }); await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env }));
+  const call = async (tool, args) => { const r = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
+  const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', ...more }); };
+  const until = async (test, what, ms = 15000) => { for (const from = Date.now(); !await test(); await nap(50)) if (Date.now() - from > ms) throw new Error('It never came to this: ' + what); };
+  const back = () => { git('checkout', '-q', '--', '.'); git('clean', '-fdq'); }, numberIn = t => /job (\w{8})/i.exec(t)[1], results = () => bodies.at(-1).messages.filter(m => m.role === 'tool').map(m => m.content);
+  const copies = () => { try { return fs.readdirSync(path.join(data, 'copies')); } catch { return []; } };
+
+  assert.ok(client.getInstructions().length < 2000 && /local_work/.test(client.getInstructions()));
+  assert.match(await call('local_search', { task: 'x', title: 'x', model: 'mute:1b' }), /^ERROR mute:1b cannot use tools.*tool:1b/);
+  script = [use('grep', { query: 'exports' }), use('read_file', { file: 'src/sum.js' }), use('read_file', { path: '../data/settings.json' }), say('The sum is in src/sum.js:1, and more is in src/sum.js:99 and src/gone.js:4.')];
+  let r = await call('local_search', { task: 'Where is the sum?', title: 'Where', files: ['src'] });
+  assert.match(r, /^Written by tool:1b.*src\/sum\.js:1.*DO NOT EXIST.*src\/sum\.js:99 \(the file has 2 lines\), src\/gone\.js:4/s);
+  assert.match(results()[0], /2 lines in 2 files.*src\/less\.js:1: exports/s); assert.match(results()[1], /^1\| exports\.sum/); assert.match(results()[2], /did not work.*outside/); assert.deepEqual(bodies[0].tools.map(t => t.function.name), ['find_files', 'search_files', 'read_file', 'ask_question']);
+  assert.match(bodies[0].messages[0].content, /cannot change anything.*A map of the project.*src\/sum\.js/s); assert.match(bodies[0].messages[1].content, /Start with these: src/);
+  console.log('ok - a search reads by itself, stays in the project, and wrong places are told');
+
+  assert.match(await work({}), /^ERROR "node test\/sum\.js" is not allowed here yet/); const { Projects } = require('../lib/projects'), known = new Projects(data), id = known.list()[0].id; for (const f of ['sum', 'less']) known.setCheck(id, `node test/${f}.js`, 'yes', 'you');
+  put('other.txt', 'one\ntwo\nmine\n');
+  r = await work({ fails_first: true }, edit('test/sum.js', "if", "x"), edit('../out.txt', '', 'x'), edit('src/sum.js', '1| exports.sum = () => 0;', 'exports.sum = () => 1;'), say('I changed it. The numbers come as a and b.'), use('run_check'), edit('src/sum.js', 'exports.sum = () => 1;', 'exports.sum = (a, b) => a + b;'), say('It adds now.'));
+  assert.match(r, /^Done\. node test\/sum\.js passed\. It failed before the work\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\) => a \+ b;.*What it says:\nIt adds now\..*2 rounds/s);
+  assert.match(bodies[1].messages.at(-1).content, /decides whether the check passes/); assert.match(bodies[2].messages.at(-1).content, /only ordinary files|outside/i); assert.match(bodies[4].messages[1].content, /This is round 2.*src\/sum\.js.*numbers come as a and b.*still fails.*WRONG SUM/s); assert.equal(bodies[4].messages.length, 2, 'a fresh memory'); assert.match(results()[0], /WRONG SUM/);
+  assert.equal(text('src/sum.js'), 'exports.sum = (a, b) => a + b;\n'); assert.equal(text('other.txt'), 'one\ntwo\nmine\n'); assert.equal(git('log', '--oneline').trim().split('\n').length, 1, 'one goal is not committed'); assert.deepEqual(copies(), []); assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+  assert.match(await work({ fails_first: true }), /^NOT FINISHED\. The check passes already/);
+  const { undo } = require('../lib/edits'), jobId = /Chat id (\S+)/.exec(r)[1]; undo(path.join(data, 'undo', jobId + '.json')); assert.equal(text('src/sum.js'), 'exports.sum = () => 0;\n'); back();
+  console.log('ok - a goal is worked on in a copy, round after round, until the check passes');
+
+  known.allowEdits(id, false); assert.match(await work({}), /^ERROR The user switched off/); known.allowEdits(id, true);
+  r = await work({ check: undefined, may_change: ['src/'], commit: true }, edit('other.txt', 'one', 'x'), edit('src/new.js', '', 'exports.n = 1;'), say('Half.\nNOT DONE: the rest'), say('Now it is all there.')); assert.match(r, /^It says it is done\. There was no check.*new\.js \(new\).*Commit \w{7}, not pushed.*2 rounds/s); assert.match(git('show', '--name-only', '--format=%s').trim(), /^Sum\n\nsrc\/new\.js$/);
+  const good = edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = (a, b) => a + b;'), plan = [{ title: 'Add', goal: 'sum adds', check: 'node test/sum.js', fails_first: true }, { title: 'Take away', goal: 'less takes away', check: 'node test/less.js' }, { title: 'Third', goal: 'something else', check: 'node test/less.js' }];
+  put('other.txt', 'mine\n');
+  r = await work({ check: undefined, task: 'A calculator', plan, max_rounds: 1 }, good, say('Added.'), edit('src/less.js', '() => 0', 'x'), edit('src/less.js', 'exports.less = () => 0;', 'exports.less = (a, b) => a - b;'), say('Took away.'), edit('src/less.js', 'exports.less = (a, b) => a - b;', 'exports.less = 5;'), say('Broke it.'));
+  assert.match(r, /^NOT FINISHED\. Step 3 of 3, "Third", did not work: It worked 1 rounds.*1\. Add: done, commit \w{7}\n2\. Take away: done, commit \w{7}\n3\. Third: did not work.*NOT IN THE PROJECT: src\/less\.js.*2 of 3 steps/s);
+  assert.deepEqual(git('log', '--format=%s').trim().split('\n'), ['Take away', 'Add', 'Sum', 'first']); assert.equal(text('src/less.js'), 'exports.less = (a, b) => a - b;\n'); assert.equal(git('status', '--porcelain').trim(), 'M other.txt'); assert.match(bodies[2].messages[1].content, /step 2 of 3.*Already done: Add.*A calculator.*less takes away/s);
+  assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /less\.js/); assert.equal(text('src/less.js'), 'exports.less = 5;\n'); git('reset', '-q', '--hard', 'HEAD~3');
+  console.log('ok - a plan goes step by step, commits only its own files, and stops where it fails');
+
+  let waiting = work({}, use('read_file', { path: 'src/sum.js' }), say('', { slow: 15 }), good, say('Done.')); await until(() => bodies.length === 2, 'it works'); put('src/sum.js', 'exports.sum = () => 5;\n'); r = await waiting;
+  assert.match(r, /NOT FINISHED\. The work is finished, but it was not put into the project\. src\/sum\.js was changed by someone else.*NOT IN THE PROJECT.*No file of the project was changed/s); assert.equal(text('src/sum.js'), 'exports.sum = () => 5;\n');
+  assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /^ERROR It still does not fit/); back(); assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /sum\.js/); assert.match(text('src/sum.js'), /a \+ b/); back();
+  console.log('ok - work that does not fit waits, and nothing is overwritten');
+
+  r = await work({ attempts: 2 }, edit('src/sum.js', '() => 0', '() => 7'), edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 7;'), say('Seven.'), say('Still.'), say('Still.'), say('Still.'), good, say('Right now.'));
+  assert.match(r, /^Done\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\).*One attempt did not work\. What they changed: .*try1\.txt/s); assert.match(bodies.at(-1).messages[1].content, /Earlier attempts.*Attempt 1: Round 4: Still/s); assert.match(fs.readFileSync(/changed: (\S.*try1\.txt)/.exec(r)[1], 'utf8'), /=> 7/); back();
+  r = await work({ copy: false, attempts: 2 }, edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 7;'), say('Seven.'), say('Still.'), say('Still.'), say('Still.'), good, say('Right now.')); assert.match(r, /^Done\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\)/s); undo(path.join(data, 'undo', /Chat id (\S+)/.exec(r)[1] + '.json')); assert.equal(text('src/sum.js'), 'exports.sum = () => 0;\n');
+  console.log('ok - when nothing gets better it starts again from the files as they were');
+
+  r = await work({}, use('ask_question', { question: 'With or without tax?', options: ['With', 'Without'] }), good, say('Without tax.')); assert.match(r, /waits for an answer\. It asks:\nWith or without tax\?\n- With\n- Without/); const n = numberIn(r);
+  assert.match(await call('follow_job', { job: n }), /With or without tax/); r = await call('follow_job', { job: n, say: 'Without', action: 'wait' }); assert.match(r, /^Done\..*You answered: Without/s); assert.match(results()[0], /The answer: Without/); assert.ok(!bodies.at(-1).tools.some(t => t.function.name === 'ask_question'), 'only one question'); back();
+  r = await work({ wait: false }, use('ask_question', { question: 'Tax?' }), good, say('I chose none.')); r = numberIn(r); await until(async () => /^Done.*Nobody answered in time/s.test(await call('follow_job', { job: r })), 'it goes on alone'); assert.match(results()[0], /Nobody answered/); back();
+  console.log('ok - a job asks one question, and goes on without an answer when nobody is there');
+
+  r = numberIn(await work({ wait: false }, say('', { slow: 20 }), use('read_file', { path: 'src/sum.js' }), good, say('Done.'))); await until(() => bodies.length === 1, 'it works'); script[0] = use('read_file', { path: 'src/sum.js' }); assert.match(await call('follow_job', { job: r, say: 'Use plain functions.' }), /reads this before/); assert.match(await call('follow_job', { job: r, action: 'wait' }), /^Done/); assert.ok(bodies.some(b => b.messages.some(m => /Use plain functions/.test(m.content)))); back();
+  script = [say('', { slow: 40 }), say('short')]; bodies.length = 0; r = numberIn(await call('local_job', { task: 'Describe it', kind: 'general', title: 'Describe', wait: false })); await until(() => bodies.length === 1, 'it writes'); await call('follow_job', { job: r, say: 'In one word.' }); assert.match(await call('follow_job', { job: r, action: 'wait' }), /short.*got your corrections/s); assert.match(bodies[1].messages.at(-1).content, /Describe it.*In one word/s);
+  assert.match(await call('follow_job', { job: r, say: 'More' }), /^ERROR That job is over/);
+  console.log('ok - a running job hears a correction');
+
+  r = numberIn(await work({ wait: false }, edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 7;'), say('Seven.'), say('', { slow: 60 }), edit('src/sum.js', 'exports.sum = () => 7;', 'exports.sum = (a, b) => a + b;'), say('Right.'))); await until(() => bodies.length === 3, 'the second round');
+  const pid = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'worker.js.*${r}.*--own' }).ProcessId`]).toString().trim(); execFileSync('taskkill', ['/pid', pid, '/F']);
+  r = await call('follow_job', { job: r, action: 'wait' }); assert.match(r, /^Done\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\)/s); assert.match(bodies[3].messages[1].content, /with changes in src\/sum\.js.*Round 1: Seven/s); assert.deepEqual(copies(), []); back();
+  r = numberIn(await work({ wait: false }, good, say('', { slow: 60 }))); await until(() => bodies.length === 2, 'it works'); assert.match(await call('follow_job', { job: r, action: 'stop' }), /stopped/); assert.match(await call('follow_job', { job: r }), /^The user stopped the job/); assert.equal(text('src/sum.js'), 'exports.sum = () => 0;\n'); assert.deepEqual(copies(), []);
+  console.log('ok - it goes on where it was after being cut off, and leaves nothing behind when stopped\nall passed');
+  await client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
+});
+process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

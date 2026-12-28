@@ -72,11 +72,11 @@ function removeButtonOf(p, cls) {
 /* ---------- Pages ---------- */
 function jobRow(c, withProject) {
   const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
-  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
     if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
-    end.append(el('span', 'state', j.state === 'waiting' ? STATEWORD.waiting : j.parts > 1 ? `Part ${Math.min(j.finished + 1, j.parts)} of ${j.parts}` : 'Working'), el('time', '', j.state === 'running' ? fmt.s(Math.max(1000, Math.floor((Date.now() - j.startedAt) / 1000) * 1000)).replace('.0', '') : ''));
+    end.append(el('span', 'state', j.state === 'waiting' ? STATEWORD.waiting : j.doing && j.question && !j.question.answer ? 'Has a question' : j.parts > 1 ? `${j.tools ? 'Step' : 'Part'} ${Math.min(j.finished + 1, j.parts)} of ${j.parts}` : 'Working'), el('time', '', j.state === 'running' ? fmt.s(Math.max(1000, Math.floor((Date.now() - j.startedAt) / 1000) * 1000)).replace('.0', '') : ''));
   } else end.append(el('span', 'state', j.state === 'done' ? `${fmt.n(j.read)} tokens read` : STATEWORD[j.state]), el('time', '', when(c.updatedAt)));
   const mark = el('i', 'mark'); mark.title = STATEWORD[j.state];
   if (j.state === 'done') mark.append(icon('check')); else if (!active(j)) mark.append(icon('close'));
@@ -315,21 +315,58 @@ function jobCard(c) {
   path.append(link('Work', () => go('work')));
   if (j.project) path.append('›', link(projectName(j.project), () => go(j.project)), '›', link(j.thread, () => go(j.project, j.thread)));
   const facts = el('p');
-  facts.append(el('b', '', STATEWORD[j.state]), [KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} parts`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
+  facts.append(el('b', '', j.doing && j.question && !j.question.answer ? 'Waiting for an answer' : STATEWORD[j.state]), [j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} ${j.tools ? 'steps' : 'parts'}`, j.attempt > 1 && `attempt ${j.attempt}`, j.round > 1 && `${active(j) ? 'round' : 'rounds:'} ${j.round}`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done. It is taken up again when Claude is opened, if that is within a day.'));
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
-  if (j.doing) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
+  if (j.steps) card.append(stepList(j.steps));
+  if (j.doing && !(j.question && !j.question.answer)) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
   if (j.doubts) card.append(el('p', 'why', 'Look at this yourself, it can make work seem done. ' + j.doubts.join(' ')));
   if (active(j)) {
-    if (j.change) card.append(el('p', '', 'Nothing is in the files yet. The code shows up below while it is written.'));
+    if (j.change) card.append(el('p', '', j.tools ? (j.copy ? 'It works in a separate copy. The project gets the result when it is finished and fits.' : 'It works in the folder of the project.') : 'Nothing is in the files yet. The code shows up below while it is written.'));
     const row = el('div', 'answers'), b = pageButton('Stop this job', 'close', () => { W.stopping = c.id; working(b, 'Stopping'); remai.stop(c.id); });
     if (W.stopping === c.id) working(b, 'Stopping');
     row.append(b); card.append(row);
   }
+  if (j.waits) {
+    const w = el('div', 'may asked'), words = el('div'), b = el('button', 'btn primary', 'Put it into the project');
+    words.append(el('b', '', 'Its last work is not in the project'), el('small', '', `${j.waits.why} It is about ${j.waits.files.join(', ')}.`));
+    b.onclick = async () => { working(b, 'Putting it in'); try { await remai.applyJob(c.id); await refreshList(); } catch (err) { words.append(el('p', 'bad', clearError(err))); b.replaceWith(el('span')); } };
+    w.append(words, b); card.append(w);
+  }
   if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }, c.id));
   return card;
+}
+// The steps of a plan, and how each went.
+function stepList(steps) {
+  const list = el('ol', 'steps'), word = { done: 'Done', failed: 'Did not work', running: 'Working on it', stopped: 'Stopped', todo: 'Not begun' };
+  for (const s of steps) {
+    const row = el('li', s.state), words = el('span'); row.title = word[s.state];
+    const mark = el('i', 'mark'); if (s.state === 'done') mark.append(icon('check')); else if (s.state === 'failed' || s.state === 'stopped') mark.append(icon('close'));
+    words.append(el('b', '', s.title), el('small', '', [s.commit && `commit ${s.commit}`, s.rounds > 1 && `${s.rounds} rounds`, s.attempts > 1 && `${s.attempts} attempts`, s.note].filter(Boolean).join(' · ')));
+    row.append(mark, words); list.append(row);
+  }
+  return list;
+}
+// At the bottom, where one types in a chat: what a running job asks, or a word to it.
+function drawTalk() {
+  const c = S.chat, j = c && fromClaude() && S.list.find(x => x.id === c.id)?.job, box = $('talk'), asks = j?.doing && j.question && !j.question.answer;
+  const key = j && active(j) ? c.id + (asks ? j.question.text : '') : '';
+  if (box.dataset.key === key) return; // what is being typed stays
+  box.dataset.key = key; box.hidden = !key; box.replaceChildren(...key ? [asks ? questionBox(c.id, j.question) : sayBox(c.id, 'Tell it something while it works')] : []);
+}
+// Text for a job that is running. It hears it before its next step.
+function sayBox(id, hint) {
+  const f = el('form', 'say'), input = el('input'), b = el('button', 'chip', 'Send'); input.placeholder = hint; input.setAttribute('aria-label', hint); input.value = W.said?.[id] || '';
+  input.oninput = () => { W.said = { ...W.said, [id]: input.value }; };
+  f.onsubmit = async e => { e.preventDefault(); const text = input.value.trim(); if (!text) return; input.value = ''; W.said = {}; await remai.sayToJob(id, text); input.placeholder = 'Sent. It reads this before its next step'; };
+  f.append(input, b); return f;
+}
+function questionBox(id, q) {
+  const box = el('div', 'may asked question'), row = el('div', 'answers'); box.append(el('b', '', q.text));
+  for (const o of q.options || []) { const b = el('button', 'chip', o); b.onclick = async () => { working(b, 'Sending'); await remai.sayToJob(id, o); }; row.append(b); }
+  row.append(sayBox(id, 'Your answer')); box.append(row, el('small', '', 'Claude can answer as well. Without an answer it goes on by itself after half an hour.')); return box;
 }
 /* ---------- Code, as lines taken out and put in ---------- */
 const lineCount = t => (t ? t.split('\n').length : 0);
@@ -427,6 +464,7 @@ function changesPart(j, undo, key) {
 }
 function refreshJobCard() {
   const old = $('thread').querySelector('.jobcard'), fresh = S.chat && old && jobCard(S.chat);
+  drawTalk();
   if (fresh && fresh.textContent !== old.textContent) old.replaceWith(fresh);
 }
 function newChat() { open(null); }

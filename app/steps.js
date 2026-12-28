@@ -46,6 +46,11 @@ const STEP = {
   search_files: ['search', 'Searching the project', 'Searched the project', 'Search the project'],
   read_file: ['folder', 'Reading a file', 'Read a file', 'Read a file'],
   edit_file: ['rename', 'Changing a file', 'Changed a file', 'Change this file'],
+  run_check: ['check', 'Running the check', 'Ran the check', 'Run the check'],
+  ask_question: ['book', 'Asking a question', 'Asked a question', 'Ask a question'],
+  look_back: ['search', 'Looking at a long result', 'Looked at a long result', 'Look at a long result'],
+  summary: ['book', 'Memory is nearly full, summing up the earlier part', 'Summed up the earlier part', ''],
+  note: ['rename', 'Hearing a note', 'Heard a note', ''],
   use_skill: ['book', 'Reading a skill', 'Read a skill', 'Read this skill']
 };
 function drawStep(n, p) {
@@ -54,7 +59,7 @@ function drawStep(n, p) {
   n.state = state;
   const own = p.type !== 'connector' && STEP[p.tool];
   const [pic, doing, did, wish] = own || ['plug', `Using ${p.server || 'a tool'}`, `Used ${p.server || 'a tool'}`, `Use ${p.server}`];
-  const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.text ?? p.args.pattern ?? p.args.name ?? '') : p.tool;
+  const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.text ?? p.args.pattern ?? p.args.name ?? p.args.question ?? '') : p.tool;
   if (p.status === 'asking') { n.replaceChildren(askCard(p, own ? `${wish}?` : `${wish}: ${p.tool}?`, pic)); return; }
   const d = el('details');
   const label = el('summary');

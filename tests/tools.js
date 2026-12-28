@@ -33,7 +33,7 @@ const server = http.createServer(async (req, res) => {
       const forever = /FOREVER/.test(b.messages[at].content);
       const call = b.tools && (forever ? wanted[0] : wanted[did]);
       const out = o => res.write(JSON.stringify(o) + '\n');
-      if (call) out({ message: { role: 'assistant', content: '', tool_calls: [{ function: { name: call[1], arguments: JSON.parse(call[2].replace('hxxps', 'https')) } }] }, logprobs: [{ token: '<tool_call>', logprob: 0 }, { token: 'x', logprob: 0 }], done: false });
+      if (call) out({ message: { role: 'assistant', content: '', tool_calls: [{ function: { name: call[1], arguments: JSON.parse(call[2].replace('hxxps', 'https').replace('COUNT', did)) } }] }, logprobs: [{ token: '<tool_call>', logprob: 0 }, { token: 'x', logprob: 0 }], done: false });
       else for (const w of ['All', ' done.']) out({ message: { role: 'assistant', content: w }, logprobs: [{ token: w, logprob: 0 }], done: false });
       out({ message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 2, eval_duration: 1e7 });
       return res.end();
@@ -111,8 +111,9 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(/blocked/.test(steps[0]) && /blocked/.test(steps[1]) && /no such tool/.test(steps[2]), steps.join('|')); assert.equal(web.length, 0);
     step('this PC and unknown tools are out of reach');
     await fresh(); await ask('FOREVER\nCALL web_search {"query":"again"}'); steps = await ends();
+    assert.equal(steps.length, 4, 'the same thing again and again'); await fresh(); await ask('FOREVER\nCALL web_search {"query":"again COUNT"}'); steps = await ends();
     assert.equal(steps.length, 25); assert.match(await page.locator('.md.text').last().textContent(), /All done/);
-    step('a model that keeps going is stopped after 25 rounds');
+    step('a model that keeps going in circles is stopped soon, and any other after 25 rounds');
 
     // Connectors
     await page.click('#open-extras');

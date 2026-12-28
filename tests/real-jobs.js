@@ -35,7 +35,37 @@ const until = async (test, ms = 180000) => { for (const from = Date.now(); Date.
 const writing = async (c, number) => until(async () => /The latest:/.test(await c.use('follow_job', { job: number })));
 
 const LONG = 'Write a story of about 500 words about a lighthouse keeper.';
+const git = (...a) => execFileSync('git', a, { cwd: project, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+// A small shop in a real repository, for searches, goals and plans.
+function shop() {
+  fs.rmSync(project, { recursive: true, force: true, maxRetries: 5 });
+  put('src/cart.js', "const { priceOf } = require('./prices');\n\nclass Cart {\n  constructor() { this.lines = []; }\n  add(name, count = 1) { this.lines.push({ name, count }); }\n  total() {\n    let sum = 0;\n    for (const l of this.lines) sum += priceOf(l.name);\n    return sum;\n  }\n}\nmodule.exports = { Cart };\n");
+  put('src/prices.js', "const PRICES = { apple: 3, pear: 4, melon: 12 };\nfunction priceOf(name) {\n  if (!(name in PRICES)) throw new Error('No price for ' + name);\n  return PRICES[name];\n}\nmodule.exports = { priceOf };\n");
+  put('src/receipt.js', "function receipt(cart) {\n  return cart.lines.map(l => `${l.count} x ${l.name}`).join('\\n');\n}\nmodule.exports = { receipt };\n");
+  put('test/total.js', "const assert = require('assert');\nconst { Cart } = require('../src/cart');\nconst c = new Cart(); c.add('apple', 2); c.add('melon');\nassert.equal(c.total(), 18);\n");
+  put('test/discount.js', "const assert = require('assert');\nconst { Cart } = require('../src/cart');\nconst c = new Cart(); c.add('melon', 10);\nassert.equal(c.total(), 120);\nc.discount(10);\nassert.equal(c.total(), 108, 'ten percent off');\nassert.throws(() => c.discount(101), /percent/);\n");
+  put('test/receipt.js', "const assert = require('assert');\nconst { Cart } = require('../src/cart');\nconst { receipt } = require('../src/receipt');\nconst c = new Cart(); c.add('apple', 2); c.add('melon');\nassert.equal(receipt(c), '2 x apple\\n1 x melon\\nTotal: 18');\n");
+  git('init', '-q', '-b', 'main'); git('config', 'user.name', 'T'); git('config', 'user.email', 't@example.com'); git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-q', '-m', 'first');
+  const known = new Projects(data); if (!known.list().length) known.add(project); for (const t of ['total', 'discount', 'receipt']) known.setCheck(known.list()[0].id, `node test/${t}.js`, 'yes', 'you');
+}
+const ran = t => { try { execFileSync(process.execPath, [path.join(project, 'test', t + '.js')], { stdio: 'pipe' }); return true; } catch { return false; } };
+const ONLY = process.env.REMAI_ONLY ? { model: process.env.REMAI_ONLY } : {};
 const PARTS = {
+  async search(c, say) {
+    shop(); const a = await c.use('local_search', { task: 'What happens when a cart holds something that has no price, and where is that decided? Two sentences at most, with file and line.', title: 'No price', ...ONLY });
+    say('finds the place by itself', /prices\.js:[2-4]/.test(a) && !/DO NOT EXIST/.test(a), a, { ms: last().ms });
+  },
+  async goal(c, say) {
+    shop(); const a = await c.use('local_work', { task: 'The total of a cart is wrong when more than one of the same thing is in it. Find out why and repair it.', title: 'Right total', check: 'node test/total.js', fails_first: true, max_hours: 0.2, ...ONLY });
+    say('finds and repairs a bug it was not shown', /^Done/.test(a) && ran('total') && git('status', '--porcelain').trim() === 'M src/cart.js', a, { ms: last().ms });
+  },
+  async plan(c, say) {
+    shop(); const a = await c.use('local_work', { task: 'A better shop', title: 'A better shop', max_hours: 0.3, plan: [
+      { title: 'Count in the total', goal: 'Cart.total counts how many of each thing there are.', check: 'node test/total.js', fails_first: true },
+      { title: 'Discount', goal: 'Cart gets a method discount(percent) that lowers the total by that percentage. More than 100 or less than 0 throws an error with the word percent in it.', check: 'node test/discount.js', fails_first: true },
+      { title: 'Total on the receipt', goal: 'The receipt ends with a line such as "Total: 18".', check: 'node test/receipt.js', fails_first: true }], ...ONLY });
+    say('three steps, each checked and committed', /^All 3 steps/.test(a) && ['total', 'discount', 'receipt'].every(ran) && git('log', '--oneline').trim().split('\n').length === 4, a, { ms: last().ms });
+  },
   // Reading, with a fact at the end of a file and one that is not there.
   async read(c, say) {
     put('notes/log.md', Array.from({ length: 220 }, (_, i) => `- ${i + 1} March: ${['stock counted', 'two orders sent', 'shelf repaired', 'nothing happened'][i % 4]}`).join('\n') + '\n- The spare key is with Maren.\n');

@@ -13,6 +13,7 @@ const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
 const tuning = require('./lib/tuning');
 const { Rules } = require('./lib/rules');
+const { apply } = require('./bridge/work');
 const { Skills, homeOf } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
@@ -129,6 +130,8 @@ app.whenReady().then(() => {
     edits.undo(path.join(store.root, 'undo', c.id + '.json'));
     c.job.undone = Date.now(); store.save(c);
   });
+  handle('sayToJob', (id, text) => { if (theirs(id)) store.say(id, text, 'you'); });
+  handle('applyJob', id => { if (!theirs(id)) apply({ root: store.root, store }, id); });
   handle('removeProject', id => projects.remove(id));
   handle('open', id => store.get(id));
   handle('rename', (id, title) => store.rename(id, String(title)));

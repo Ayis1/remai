@@ -123,6 +123,7 @@ function updateReply(node, m, writing) {
 function showChat() {
   const c = S.chat;
   document.body.classList.toggle('empty', !c && !S.place);
+  drawTalk();
   $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = c ? fromClaude() : !!S.place;
   $('title').textContent = c ? c.title : '';
   $('shared').textContent = c?.from === 'claude' ? 'Job from Claude' : 'Shared with Claude';

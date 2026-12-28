@@ -1,0 +1,61 @@
+// A plan from Claude while the app is open: its steps, a question answered in
+// the app, work that waits, and many changed files. Usage: node tests/plan.js [path to RemAI.exe]
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { execFileSync } = require('child_process');
+const { harness } = require('./harness');
+const { Client } = require('@modelcontextprotocol/client');
+const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
+
+const nap = ms => new Promise(r => setTimeout(r, ms)), bodies = []; let script = [];
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c;
+  const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }] });
+  if (req.url === '/api/ps') return json({ models: [] });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
+  if (req.url !== '/api/chat') return json({ version: 'test', done: true });
+  bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'Nothing left.' }; let gone = false; res.on('close', () => { gone = true; });
+  const out = o => gone || res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: 'x', logprob: 0 }], done: false }) + '\n');
+  for (let i = 0; i < (now.slow || 0) && !gone; i++) { out({ content: `w${i} ` }); await nap(100); }
+  if (now.use) out({ tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] || {} } }] }); else out({ content: now.say || '' });
+  res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 1000, eval_count: 30, eval_duration: 1e9 }) + '\n');
+});
+const edit = (p, old, now) => ({ use: ['edit_file', { path: p, old, new: now }] });
+
+server.listen(0, '127.0.0.1', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), url = `http://127.0.0.1:${server.address().port}`, env = { REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir };
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true }); fs.writeFileSync(path.join(home, f), t); }, git = (...a) => execFileSync('git', a, { cwd: home, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  put('src/shop/price.js', 'exports.price = n => n;\n'); put('src/shop/tax.js', 'exports.tax = () => 0;\n'); put('check.js', 'process.exit(require("./src/shop/price").price(100) === 125 ? 0 : 1);\n');
+  git('init', '-q', '-b', 'main'); git('config', 'user.name', 'T'); git('config', 'user.email', 't@example.com'); git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-q', '-m', 'first');
+  const h = harness(env);
+  h.run(async () => {
+    fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [home] })); const { Projects } = require('../lib/projects'), known = new Projects(h.data), p = known.add(home); known.setCheck(p.id, 'node check.js', 'yes', 'you');
+    const page = await h.start(), { until, step } = h;
+    const claude = new Client({ name: 'claude', version: '1' }); await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...process.env, ...env, REMAI_DATA: h.data, CLAUDE_PROJECT_DIR: home, CLAUDE_CODE_SESSION_ID: '' } }));
+    const use = async (name, args) => (await claude.callTool({ name, arguments: args }, { timeout: 60000 })).content[0].text;
+    const plan = [{ title: 'Write the tax down', goal: 'tax is 25', files: ['src/shop/tax.js'] }, { title: 'Use the tax in the price', goal: 'price adds it', check: 'node check.js' }, { title: 'Show it in the shop', goal: 'shop shows it' }];
+    script = [edit('src/shop/tax.js', 'exports.tax = () => 0;', 'exports.tax = () => 25;'), { say: 'The tax is 25.' }, { use: ['ask_question', { question: 'Should the price be rounded?', options: ['Round it', 'Keep the cents'] }] }, edit('src/shop/price.js', 'exports.price = n => n;', "const { tax } = require('./tax');\nexports.price = n => Math.round(n * (1 + tax() / 100));"), { say: 'Prices are rounded.', slow: 25 }, ...[1, 2, 3, 4, 5, 6].map(n => edit(`src/view/part${n}.js`, '', `exports.part${n} = () => ${n};`)), { say: 'Six parts.' }];
+    await use('local_work', { task: 'A shop with tax', title: 'Tax in the shop', thread: 'The shop', plan, wait: false });
+    await page.click('.job >> text=Tax in the shop'); await until(() => /Should the price be rounded/.test(document.querySelector('.question')?.textContent || '')); assert.match(await page.textContent('.steps'), /Write the tax downcommit \w{7}Use the tax/); assert.equal(await page.locator('.steps .done').count(), 1); assert.match(await page.textContent('.jobcard'), /Waiting for an answer.*1 of 3 steps/s);
+    await h.shot('40-question'); await page.click('.question >> text=Round it'); await until(() => !document.querySelector('.question')); await until(() => !document.querySelector('#talk').hidden && /It works in a separate copy/.test(document.querySelector('.jobcard').textContent));
+    step('a question of a job is answered in the app');
+    await page.fill('.say input', 'Short names, pl'); await nap(1500); assert.equal(await page.inputValue('.say input'), 'Short names, pl'); await page.locator('.say input').press('End'); await page.keyboard.type('ease'); await page.keyboard.press('Enter');
+    await until(() => /3 of 3 steps/.test(document.querySelector('.jobcard').textContent), null, 20000); assert.ok(bodies.some(b => /The answer: Round it/.test(JSON.stringify(b.messages)))); assert.ok(bodies.some(b => /Short names, please/.test(JSON.stringify(b.messages))), 'the note arrived');
+    await until(() => /^Done/.test(document.querySelector('.jobcard > p').textContent) && /8 files changed/.test(document.querySelector('.changes')?.textContent || '')); assert.equal(await page.locator('.steps .done').count(), 3); await h.shot('41-plan');
+    step('a plan shows its steps, and hears a note while it works');
+    await page.click('.path >> text=The shop'); await until(() => document.querySelectorAll('#page .commit .names button').length === 8); assert.match(await page.textContent('#page .commit .view'), /tax\.js.*exports\.tax = \(\) => 25/s);
+    await page.click('#page .commit .names >> text=part4.js'); assert.match(await page.textContent('#page .commit .view'), /part4\.js.*exports\.part4/s); assert.equal(await page.locator('#page .commit pre').count(), 1, 'one file at a time'); await h.shot('42-commit'); await h.shot('42-commit-light', 'light');
+    await page.keyboard.press('ArrowDown'); await until(() => /part5/.test(document.querySelector('#page .commit .view header').textContent)); await page.click('#home'); await page.click('.sub >> text=The shop'); assert.match(await page.textContent('#page .commit .view header'), /part5/, 'the picked file is remembered');
+    step('many changed files stand at the side, and one is shown');
+    script = [{ use: ['read_file', { path: 'src/shop/tax.js' }] }, { ...edit('src/shop/tax.js', 'exports.tax = () => 25;', 'exports.tax = () => 20;'), slow: 12 }, { say: 'Now 20.' }]; bodies.length = 0;
+    const late = use('local_work', { task: 'tax is 20', title: 'Lower the tax', thread: 'The shop' }); while (bodies.length < 2) await nap(50); put('src/shop/tax.js', 'exports.tax = () => 30;\n'); await late;
+    await page.click('.job >> text=Lower the tax'); await until(() => /not in the project.*tax\.js was changed by someone else/s.test(document.querySelector('.asked')?.textContent || '')); await h.shot('43-waits'); await page.click('text=Put it into the project'); await until(() => /still does not fit/.test(document.querySelector('.asked').textContent));
+    put('src/shop/tax.js', 'exports.tax = () => 25;\n'); await page.click('#home'); await page.click('.job >> text=Lower the tax'); await page.click('text=Put it into the project'); await until(() => !document.querySelector('.asked') && /1 file changed/.test(document.querySelector('.changes')?.textContent || '')); assert.match(fs.readFileSync(path.join(home, 'src/shop/tax.js'), 'utf8'), /=> 20/);
+    step('work that does not fit waits, and is put in when there is room');
+    await claude.close(); await h.app.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); assert.deepEqual(h.problems, []);
+  });
+});

@@ -16,15 +16,15 @@ const n = v => Math.round(v).toLocaleString('en-US');
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
 function instructions() {
   const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
-    'Good for: reading and summarising long files or logs, finding places, a first review, routine edits you can describe exactly (renames, comments, boilerplate, small functions, tests), drafts.\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
-    'Pass paths, never file contents. A job knows nothing of this conversation: name the files, what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Read what comes back and check what matters; these models miss things and sound sure.',
-    'For long jobs pass wait: false, go on working, and look again with follow_job. One job runs at a time, so more at once is not faster.'];
+    'Good for: reading and summarising long files or logs, a first review, drafts (local_job); finding where or how something works (local_search); routine edits you can describe exactly (local_edit); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
+    'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure.',
+    'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'];
   try {
     const p = jobs.projects.at(jobs.from.folder), kinds = [['general', 'everyday'], ['code', 'code'], ['audit', 'review']].map(([k, name]) => [name, jobs.defaultModel(k)]).filter(k => k[1]);
     if (kinds.length) out.push(`Models here: ${kinds.map(([k, m]) => `${k} ${m}`).join(', ')}. The kind of a job picks the model.`);
     if (p) {
       const rules = jobs.rules(), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
-      if (yes.length) out.push(`Checks the user allows after local_edit: ${yes.join(', ')}.`);
+      if (yes.length) out.push(`Checks the user allows: ${yes.join(', ')}.`);
       if (p.edit === false) out.push('The user switched off local_edit in this project.');
       if (rules && !rules.items.length) out.push('This project has no rules for the local models yet. Before the first job here, draft them with project_rules.');
       else if (rules?.stale().length) out.push('The project rules need a look: call project_rules.');
@@ -79,6 +79,36 @@ tool('local_edit', {
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
 
+const SHARED = { thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, model: { type: 'string', description: 'Only when the user names a model for this job' } };
+const STARTS = { type: 'array', items: { type: 'string' }, description: 'Files to start with, when you know them' };
+const MAY = { type: 'array', items: { type: 'string' }, description: 'The only files it may change, such as src/shop/ or *.css. Without it any ordinary file of the project' };
+tool('local_search', {
+  title: 'Let the local model find something',
+  description: 'Ask where something is or how it works in the current project. The model on the user\'s PC searches and reads by itself, changes nothing, and answers briefly with files and lines. Use it instead of reading many files yourself. RemAI checks that the places it names exist, not that they are right.',
+  inputSchema: object({ task: { type: 'string', description: 'The question, with what you know already and the form of the answer you want' }, files: STARTS, kind: { type: 'string', enum: ['general', 'code', 'audit'], description: 'Which of the user\'s models answers. Without it general' }, ...SHARED }, ['task', 'title']),
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+}, (a, ctx) => run({ kind: 'general', ...a, tools: 'search' }, ctx));
+
+tool('local_work', {
+  title: 'Hand over a goal or a plan',
+  description: 'The model on the user\'s PC works by itself: it searches, reads, changes files, runs the check, and goes on in fresh rounds until the check passes or nothing gets better. Give a goal that a test or build can judge, or a plan of such steps, which can run overnight. It works in a separate copy of the repository, and the result goes into the project, on the same branch, when it is finished and fits. Otherwise nothing is written there and you are told where to look. A plan stops at the first step that does not work. Best use: write the test yourself, then pass it as the check with fails_first. Without a check it stops when it believes it is done. For one edit you can describe exactly, local_edit is quicker.',
+  inputSchema: object({
+    task: { type: 'string', description: 'The goal: what has to be true in the end, what must stay, where to look. With a plan: what the whole plan is for' },
+    plan: { type: 'array', items: object2({ title: { type: 'string' }, goal: { type: 'string', description: 'Complete, as if it were the only step' }, check: { type: 'string' }, fails_first: { type: 'boolean' }, files: STARTS, may_change: MAY, change_tests: { type: 'boolean' } }, ['title', 'goal']), description: 'Steps done one after another. Each has to pass its check, is put into the project and committed, and then the next one starts' },
+    check: { type: 'string', description: 'The command that says whether the goal is reached, as in local_edit. In a plan it counts for every step without its own' },
+    fails_first: { type: 'boolean', description: 'As in local_edit. In a plan, set it on the step' },
+    change_tests: { type: 'boolean', description: 'Also lets it change tests and build settings, which is refused otherwise when there is a check' },
+    files: STARTS, may_change: MAY,
+    attempts: { type: 'integer', minimum: 1, maximum: 5, description: 'How many fresh starts it gets when one does not work. The first that passes the check is taken. Costs time only' },
+    max_rounds: { type: 'integer', minimum: 1, maximum: 200, description: 'Most rounds for one attempt, 20 without this' },
+    max_hours: { type: 'number', minimum: 0.1, maximum: 72, description: 'Most hours for the whole job, 10 without this' },
+    copy: { type: 'boolean', description: 'false: work in the project\'s own folder. true: insist on a copy. Without it a copy is used where one can be made, which is not so for Unreal builds' },
+    commit: { type: 'boolean', description: 'Whether finished work is committed, only its own files and never pushed. Without it: yes for a plan, no for one goal' },
+    ...SHARED
+  }, ['task', 'title']),
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+}, (a, ctx) => run({ ...a, kind: 'code', tools: 'work' }, ctx));
+
 tool('project_rules', {
   title: 'Read or write the project rules',
   description: 'The rules every local model follows in this project. Without anything it returns them, with what needs a look. When there are none yet, draft them from CLAUDE.md, the architecture documents and the best practices of the repository. You write them, the user sees every change and can undo it. Rules always hold, together at most 4,000 characters. A topic links to a heading in a document of the project, and its text is given to jobs on files that fit, so link instead of copying. A limit is a pattern of files the local models may not change, which RemAI enforces.',
@@ -104,16 +134,19 @@ tool('project_rules', {
 });
 
 tool('follow_job', {
-  title: 'Follow or stop a job',
-  description: 'Look after a job you gave to the local model, by the number you got. Jobs go on when a session closes, also those from earlier sessions. Without a number it lists the latest jobs.',
+  title: 'Follow, correct or stop a job',
+  description: 'Look after a job you gave to the local model, by the number you got. With say you answer its question, or correct it while it works. Jobs go on when a session closes, also those from earlier sessions. Without a number it lists the latest jobs.',
   inputSchema: object({
     job: { type: 'string', description: 'The number of the job' },
-    action: { type: 'string', enum: ['look', 'wait', 'stop'], description: 'look: how far it is, or its result when it is done. wait: until it is done, 20 minutes at most. stop: end it' }
+    action: { type: 'string', enum: ['look', 'wait', 'stop', 'apply'], description: 'apply: put finished work that waits into the project now. look: how far it is, or its result when it is done. wait: until it is done, 20 minutes at most. stop: end it' },
+    say: { type: 'string', description: 'An answer to its question, or a short correction. It reads it before its next step' }
   }),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, async (a, ctx) => {
   if (!a.job) return jobs.records().slice(0, 20).map(r => `${short(r.id)}  ${new Date(r.askedAt).toISOString().slice(0, 16)}  ${r.over ? (r.error ? 'did not work' : r.result.stopped ? 'stopped' : 'done') : jobs.look(r.id).state}  ${r.title}`).join('\n') || 'There are no jobs.';
   const { id } = jobs.named(a.job.trim().toLowerCase());
+  if (a.say?.trim()) { const asked = jobs.look(id).question; jobs.say(id, a.say); if (a.action !== 'wait') return asked ? 'It has your answer and goes on.' : 'It reads this before its next step.'; await new Promise(r => setTimeout(r, 1500)); }
+  if (a.action === 'apply') { const files = jobs.apply(id); return files.length ? `Put into the project:\n${files.join('\n')}` : 'The project already has all of it.'; }
   if (a.action === 'stop') { await jobs.stop(id); const r = jobs.record(id); return r && !r.over ? 'It was asked to stop.' : 'It is stopped or was already over.'; }
   if (a.action !== 'wait' && !jobs.record(id).over) { if (!await jobs.alive(id)) await jobs.revive(id); return about(id); }
   return follow(id, ctx);
@@ -122,7 +155,9 @@ tool('follow_job', {
 const short = id => id.slice(0, 8);
 const about = id => {
   const l = jobs.look(id);
-  return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? 'waiting for its turn on the graphics card' : 'working')}${l.parts > 1 ? `, part ${l.part} of ${l.parts}` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
+  const where = [l.parts > 1 && l.step && `"${l.step}"`, l.round > 1 && `round ${l.round}`, l.attempt > 1 && `attempt ${l.attempt}`].filter(Boolean).join(', ');
+  if (l.question) return `Job ${short(id)} waits for an answer. It asks:\n${l.question.text}${l.question.options?.length ? `\n${l.question.options.map(o => '- ' + o).join('\n')}` : ''}\nAnswer with follow_job and say, or ask the user. Without an answer it goes on by itself after half an hour.`;
+  return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? 'waiting for its turn on the graphics card' : 'working')}${l.parts > 1 ? `, ${l.tools ? 'step' : 'part'} ${l.part} of ${l.parts}` : ''}${where ? ` (${where})` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
 };
 // Other programs, such as a build loop, stop their work by closing the connection. Claude's jobs go on.
 const claude = () => /^(claude|local-agent)/i.test(server.server.getClientVersion()?.name || '');
@@ -143,15 +178,31 @@ async function follow(id, ctx, { stops = false, patience = PATIENCE } = {}) {
   // Closing the connection cancels calls as well, and that is not a wish to stop.
   if (stops) signal?.addEventListener('abort', () => setTimeout(() => { if (!closing) jobs.stop(id).catch(() => {}); }, 300), { once: true });
   const r = await jobs.wait(id, { progress, patience, signal });
-  return r ? told(r) : `${about(id)}\nIt goes on. Wait for it with follow_job, or do something else first.`;
+  if (r) return told(r);
+  if (jobs.look(id).question) return about(id);
+  return `${about(id)}\nIt goes on. Wait for it with follow_job, or do something else first.`;
 }
 
 function told(r) {
+  if (r.goal) return toldWork(r);
   const show = r.saved ? 600 : SHOW, by = `by ${r.model} on the user's PC`;
   return [r.change ? `Changed ${by}. Not checked.` : `Written ${by}. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
     [r.missed.length && `NOT CHANGED, because it did not fit:\n${r.missed.map(m => '- ' + (m.file && !m.why.includes(m.file) ? m.file + ': ' : '') + m.why).join('\n')}`,
-      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
+      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.wrong?.length && `THESE PLACES DO NOT EXIST, so look at the answer with care: ${r.wrong.join(', ')}`, r.ended, r.asked && asked(r.asked), r.heard?.length && 'It got your corrections.', r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
+}
+
+const asked = q => `It asked: ${q.text}\n${q.answer ? `${q.by === 'claude' ? 'You' : 'The user'} answered: ${q.answer}` : 'Nobody answered in time, so it chose by itself.'}`;
+// The result of a goal or a plan: first how it ended, then what changed.
+function toldWork(r) {
+  const many = r.steps.length > 1, good = r.steps.filter(s => s.state === 'done').length, one = r.steps[0];
+  const head = r.stopped ? 'The user stopped the job.' : r.problem ? `NOT FINISHED. ${r.problem}` : many ? `All ${r.steps.length} steps are done.` : r.check ? `Done. ${r.check.text.split('\n')[0]}` : 'It says it is done. There was no check, so nothing proves it.';
+  const steps = many && r.steps.map((s, i) => `${i + 1}. ${s.title}: ${{ done: 'done', failed: 'did not work', stopped: 'stopped', todo: 'not begun', running: 'not finished' }[s.state]}${s.commit ? `, commit ${s.commit}` : ''}${s.note && s.state === 'done' ? `. ${s.note}` : ''}`).join('\n');
+  const waits = r.waits && `ITS LAST WORK IS NOT IN THE PROJECT: ${r.waits.files.join(', ')}. What it wrote: ${r.waits.look}. To put it in as it is, call follow_job with job ${short(r.id)} and action apply.`;
+  return [head, steps, waits, r.text ? `Changed by ${r.model} on the user's PC:\n${r.text.slice(0, SHOW)}${r.text.length > SHOW ? '\n[...] The rest of the changes: look at the files.' : ''}` : 'No file of the project was changed.', r.said && `What it says:\n${r.said}`,
+    [r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.problem && r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}`, r.tried?.length > 0 && `${r.tried.length === 1 ? 'One attempt' : `${r.tried.length} attempts`} did not work.${r.tried.some(t => t.file) ? ` What they changed: ${r.tried.map(t => t.file).filter(Boolean).join(', ')}` : ''}`,
+      r.asked && asked(r.asked), r.notes?.length && `It worked in the project's own folder. ${r.notes.join(' ')}`, !many && one.commit && `Commit ${one.commit}, not pushed.`, !many && one.note && !r.problem && one.note, r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []),
+      `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s${many ? `, ${good} of ${r.steps.length} steps` : `, ${one.rounds || 1} ${(one.rounds || 1) === 1 ? 'round' : 'rounds'}`}. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
 }
 
 tool('shared_chats', {

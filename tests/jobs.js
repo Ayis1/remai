@@ -111,7 +111,7 @@ server.listen(0, '127.0.0.1', async () => {
   replies.push(block('sum.js', 'exports.sum = (a, b) => a + b;', 'exports.sum = (a, b) => a + b;\nexports.less = () => {};')); r = await work(); assert.match(r, /It passed before the change as well, so it does not show/); assert.match(r, /LOOK AT THIS YOURSELF.*sum\.js: a function with nothing in it/s);
   replies.push(block('sum.js', 'a + b', 'a - b').replace('a + b\n', 'exports.sum = (a, b) => a + b;\n').replace('a - b\n', 'exports.sum = (a, b) => a - b;\n'), 'NO CHANGE'); r = await work(); assert.match(r, /failed \(3\)\. It passed before the change\./); assert.match(fs.readFileSync(/Everything it said: (.*\.txt)/.exec(r)[1], 'utf8'), /^first line\n(noise\n){3000}WRONG SUM/);
   assert.deepEqual(bodies.at(-1).options, { temperature: 0.7, num_ctx: 16384 });
-  const later = await open(); assert.match(later.client.getInstructions(), /Checks the user allows after local_edit: node sum\.test\.js/); assert.ok(later.client.getInstructions().length < 2000); await later.client.close();
+  const later = await open(); assert.match(later.client.getInstructions(), /Checks the user allows: node sum\.test\.js/); assert.ok(later.client.getInstructions().length < 2000); await later.client.close();
   console.log('ok - a command the user allowed checks the work, and what it proves is told\nall passed');
   await two.client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
 });

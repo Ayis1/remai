@@ -57,7 +57,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_work', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);

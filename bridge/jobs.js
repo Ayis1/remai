@@ -16,6 +16,7 @@ const unreal = require('../lib/unreal');
 const { Line, hold, held } = require('../lib/line');
 const checks = require('../lib/checks');
 const { writeJson, patient, bothEnds } = require('../lib/files');
+const { Work, prepare: prepareWork, apply } = require('./work');
 const { Edits, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const ROOM = 36000 * (+process.env.REMAI_CONTEXT || 16384) / 16384; // characters of input that leave space for an answer in the model's memory
@@ -32,13 +33,14 @@ class Jobs {
     this.ollama = new Ollama();
     this.projects = new Projects(root);
     this.line = new Line(root);
-    this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: this.system }) }, e => { if (e.type === 'done') this.done?.(e.reply); });
+    this.plain = { prepare: async () => ({ offered: new Map(), system: this.system }) }; // these jobs have no tools
+    this.chats = new Chats(this.store, this.ollama, this.plain, e => { if (e.type === 'done') this.done?.(e.reply); });
   }
 
   /* ---------- What is kept about a job ---------- */
   file(id) { return path.join(this.dir, id + '.json'); }
   record(id) { try { return JSON.parse(patient(() => fs.readFileSync(this.file(id), 'utf8'), 10)); } catch { return null; } }
-  keep(rec) { writeJson(this.file(rec.id), rec); }
+  keep(rec) { if (!rec.over) rec.activeAt = Date.now(); writeJson(this.file(rec.id), rec); }
   chatFile(id) { return path.join(this.store.dir, id + '.json'); }
   stopFile(id) { return path.join(this.store.dir, id + '.stop'); }
   records() { return fs.readdirSync(this.dir).filter(f => /^[0-9a-f-]{36}\.json$/.test(f)).map(f => this.record(f.slice(0, -5))).filter(Boolean).sort((a, b) => b.askedAt - a.askedAt); }
@@ -69,10 +71,10 @@ class Jobs {
   // The job is on the user's screen from the moment it is asked for. Returns its id.
   // keep: it goes on when the program that asked for it closes.
   async submit(wish, keep = true) {
-    const { edits, rounds, model, files, given } = await this.prepare(wish);
+    const { edits, rounds, model, files, given } = await (wish.tools ? prepareWork(this, wish) : this.prepare(wish));
     const c = this.store.create((wish.title || wish.task).split('\n')[0].slice(0, 60)), at = this.place(wish.thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits ? { change: true } : {}), files, parts: rounds.length, ...told(given), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
     this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, askedAt: Date.now(), tries: 0, parts: [] });
@@ -102,7 +104,7 @@ class Jobs {
     if (rec.tries >= TRIES) return this.close(rec, 'failed', `It was cut off ${TRIES} times, so it was not tried again.`);
     this.start(id);
   }
-  async reviveAll() { for (const r of this.records()) if (!r.over && r.keep && Date.now() - r.askedAt < DAY) await this.revive(r.id); }
+  async reviveAll() { for (const r of this.records()) if (!r.over && r.keep && Date.now() - Math.max(r.askedAt, r.activeAt || 0) < DAY) await this.revive(r.id); }
 
   // What a job is doing now. Everything about it is in files, so any session can ask.
   look(id) {
@@ -110,23 +112,33 @@ class Jobs {
     this.store.items.delete(id);
     if (!rec) throw new Error('The user removed this job.');
     const reply = c?.messages.findLast(m => m.role === 'assistant'), j = c?.job || {};
-    return { rec, state: j.state, doing: j.doing, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
+    return { rec, state: j.state, doing: j.doing, question: j.doing && j.question && !j.question.answer ? j.question : null, tools: j.tools, round: j.round, attempt: j.attempt, step: j.steps?.[j.finished || 0]?.title, notes: j.steps, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
   }
-  // Waits for the end. Returns its result, throws its error, or returns null when `patience` is over.
+  // Waits for the end. Returns its result, throws its error, or returns null when `patience` is over or it asks a question.
   async wait(id, { progress = () => {}, patience = Infinity, signal } = {}) {
     const from = Date.now(); let seen = 0, gone = 0, told = 0;
     for (;;) {
       let at = 0; try { at = fs.statSync(this.file(id)).mtimeMs; } catch { throw new Error('The user removed this job.'); }
-      if (at !== seen) { seen = at; const rec = this.record(id); if (rec?.over) { if (rec.error) throw new Error(rec.error); return rec.result; } }
+      if (at !== seen) { seen = at; const rec = this.record(id); if (rec?.over) { if (rec.error) throw new Error(rec.error); return rec.result; } if (rec?.work?.asked && this.look(id).question) return null; }
       if (signal?.aborted || Date.now() - from > patience) return null;
       if (Date.now() - told > 5000) {
-        told = Date.now(); progress(this.look(id));
+        const now = this.look(id); told = Date.now(); progress(now); if (now.question) return null;
         gone = await this.alive(id) ? 0 : gone + 1;
         if (gone > 1) { await this.revive(id); gone = 0; }
       }
       await new Promise(r => setTimeout(r, 200));
     }
   }
+  // Tells a job something while it works. An answer, when it asked a question.
+  say(id, text, by = 'claude') { const rec = this.record(id); if (!rec || rec.over) throw new Error('That job is over, so it cannot hear anything any more.'); this.store.say(id, text, by); }
+  // What was said to a job since it last listened.
+  heard(job, most = Infinity) {
+    let all; try { all = fs.readFileSync(path.join(this.dir, job.rec.id + '.said'), 'utf8').split('\n').filter(Boolean); } catch { return []; }
+    const from = job.rec.heard || 0, list = all.slice(from, from + most); if (!list.length) return [];
+    job.rec.heard = from + list.length; this.keep(job.rec);
+    return list.flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  }
+  apply(id) { try { return apply(this, id); } finally { this.store.items.delete(id); } }
   async stop(id) {
     const rec = this.record(id);
     if (!rec || rec.over) return;
@@ -143,9 +155,13 @@ class Jobs {
     // The reply it was in the middle of counts for nothing, so it leaves no trace.
     if (rec.tries > 1 && c.messages.at(-1)?.role === 'assistant' && !c.messages.at(-1).stats) c.messages.splice(-2);
     const job = { c, rec }; let end;
-    this.guard(job); this.chats.line = { take: o => this.turn(job, o) };
+    this.guard(job); this.chats.line = { take: o => this.turn(job, o), yields: () => this.line.chatWaits() };
     try {
-      if (rec.changes) end = { result: this.outcome(job, { changes: rec.changes, problem: rec.wish.check ? 'It was cut off while checking its changes, so nobody knows yet whether they work.' : '' }) };
+      if (rec.wish.tools) {
+        job.turn = await this.turn(job, { signal: job.halt.signal });
+        const work = new Work(this, job, await prepareWork(this, rec.wish));
+        end = { result: await (rec.wish.tools === 'search' ? work.search() : work.plan()) };
+      } else if (rec.changes) end = { result: this.outcome(job, { changes: rec.changes, problem: rec.wish.check ? 'It was cut off while checking its changes, so nobody knows yet whether they work.' : '' }) };
       else {
         // How the check goes without the change says what it proves afterwards. Unreal takes long, so there only when asked for.
         if (rec.wish.check && !rec.before) {
@@ -170,16 +186,16 @@ class Jobs {
   // The card is asked for before each answer and given back after it, in the order the jobs were asked for.
   async turn(job, o) {
     if (job.turn) { const end = job.turn; job.turn = null; return end; } // it was taken before the files were read
-    const state = job.c.job, first = state.state === 'waiting' && !state.read;
+    const state = job.c.job, first = state.state === 'waiting' && !state.read, asked = job.went && job.rec.wish.tools ? Date.now() : job.rec.askedAt; job.went = true; // long work lets the others go first between its rounds
     state.state = 'waiting'; this.store.save(job.c);
-    const end = await this.line.take({ ...o, at: job.rec.askedAt, id: job.rec.id });
+    const end = await this.line.take({ ...o, at: asked, id: job.rec.id });
     state.state = 'running'; if (first) state.startedAt = Date.now(); job.since = Date.now(); this.store.save(job.c);
     return end;
   }
   // What goes back to Claude.
   outcome({ c, edits, rounds = [], stopped = false }, { text = '', changes = [], problem = '', swapped = '', missed = [], saved = null }) {
     const s = c.job;
-    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, heard: s.heard, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
@@ -257,11 +273,15 @@ class Jobs {
       if (fs.existsSync(stopFile) || !fs.existsSync(file)) { job.stopped = true; job.halt.abort(); this.chats.stop(c.id); return; }
       const live = this.chats.running.get(c.id);
       if (c.job.doing) { c.beat = Date.now(); if (++tick % 5 === 0) this.store.save(c); return; } // a build has its own pace
-      if (!live || live.waiting || live.trace.tokens.length !== job.count) { job.count = live ? live.trace.tokens.length : -1; job.since = Date.now(); }
+      const said = live ? live.trace.tokens.length + (live.extra || 0) : -1;
+      if (!live || live.waiting || said !== job.count) { job.count = said; job.since = Date.now(); }
       else if (Date.now() - job.since > STALL) { job.stalled = true; this.chats.stop(c.id); }
-      c.beat = Date.now();
-      if (live) this.store.saveTrace(live.trace);
-      if (live || ++tick % 5 === 0) this.store.save(c);
+      c.beat = Date.now(); tick++;
+      // A job without tools hears a correction by starting its answer again.
+      if (live && !c.job.tools && fs.existsSync(path.join(this.dir, c.id + '.said'))) { const news = this.heard(job); if (news.length) { c.job.heard = [...c.job.heard || [], ...news.map(m => m.text)]; job.again = true; this.chats.stop(c.id); return; } }
+      const every = said > 12000 ? 20 : said > 4000 ? 6 : 1; // a long record takes long to write
+      if (live && tick % every === 0) this.store.saveTrace(live.trace);
+      if (live ? tick % every === 0 : tick % 5 === 0) this.store.save(c);
     }, 1000);
   }
 
@@ -272,9 +292,11 @@ class Jobs {
     this.system = [edits ? EDITING : RULES, given?.text].filter(Boolean).join('\n\n');
     Object.assign(state, told(given));
     const ask = async (text, files, thinking = think) => {
-      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: true }); });
+      const also = state.heard?.length ? `\n\nSaid later by the one who gave this task, and it goes before what is above:\n${state.heard.join('\n')}` : '';
+      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text: text + also, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: true }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
       if (reply.enough) state.enough = true;
+      if (job.again && reply.stopped && !job.halt.signal.aborted) { job.again = false; return ask(text, files, thinking); }
       if (reply.stopped && !job.stalled) job.stopped = true;
       return reply;
     };
