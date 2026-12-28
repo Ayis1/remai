@@ -13,6 +13,7 @@ const { Projects } = require('./lib/projects');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
+const edits = require('./lib/edits');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
 
@@ -101,6 +102,13 @@ app.whenReady().then(() => {
   });
   handle('linkProject', id => { const p = projects.list().find(p => p.id === id); return p && projects.link(p.folder); });
   handle('renameProject', (id, name) => projects.rename(id, name));
+  handle('allowEdits', (id, on) => projects.allowEdits(id, on));
+  handle('undoJob', id => {
+    const c = store.get(id);
+    if (!c?.job?.changes?.length || c.job.undone || theirs(id)) return;
+    edits.undo(path.join(store.root, 'undo', c.id + '.json'));
+    c.job.undone = Date.now(); store.save(c);
+  });
   handle('removeProject', id => projects.remove(id));
   handle('open', id => store.get(id));
   handle('rename', (id, title) => store.rename(id, String(title)));

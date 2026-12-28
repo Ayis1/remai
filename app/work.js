@@ -57,7 +57,7 @@ function threadsOf(items) {
 /* ---------- Pages ---------- */
 function jobRow(c, withProject) {
   const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
-  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), KIND[j.kind], j.model, j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')}` : 'Changes files') : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
     if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
@@ -112,6 +112,8 @@ function drawPage() {
     tools.append(gone);
     head.append(tools);
     if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
+    const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'When Claude asks for it. You see every change in the job and can undo it.'));
+    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may);
   } else {
     head.append(el('h2', '', 'Work from Claude'));
     if (!jobs.length) head.append(el('p', 'quiet', 'When Claude hands a job to this PC, it shows up here by itself: what it asked for, which model did it, how it went and what came back.'));
@@ -160,7 +162,7 @@ function addCard() {
     drawExtras();
     if (p) { await go(p.id); } else drawPage();
   };
-  card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add; its files are never changed.' : 'Every folder Claude has worked in is already here.'));
+  card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add. RemAI changes files there only when Claude asks it to, and you can switch that off.' : 'Every folder Claude has worked in is already here.'));
   for (const p of W.adding) {
     const line = el('div', 'entry'), info = el('div'), b = el('button', 'btn primary', 'Add');
     info.append(el('b', '', p.name), el('small', '', [p.folder, p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')));
@@ -185,7 +187,27 @@ function jobCard(c) {
   facts.append(el('b', '', STATEWORD[j.state]), [KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} parts`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note) card.append(el('p', 'why', j.note));
+  if (j.changes) card.append(changesPart(c.id, j));
   return card;
+}
+// What the job did to the files, line by line, and the way back.
+function changesPart(id, j) {
+  const box = el('section', 'changes'), top = el('div', 'answers'), count = f => f.blocks.reduce((n, b) => [n[0] + (b.now ? b.now.split('\n').length : 0), n[1] + (b.old ? b.old.split('\n').length : 0)], [0, 0]);
+  if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
+  top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed`));
+  if (!j.undone) top.append(pageButton('Undo these changes', 'retry', async e => {
+    e.currentTarget.disabled = true;
+    try { await remai.undoJob(id); await refreshList(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
+  }));
+  box.append(top);
+  for (const f of j.changes) {
+    const d = el('details', 'file'), label = el('summary'), [plus, minus] = count(f), name = el('b', '', f.path.split(/[\\/]/).pop()); label.title = f.path; d.open = j.changes.length < 4;
+    label.append(icon('down'), name, el('small', '', f.made ? 'new file' : ''), el('span', 'plus', `+${plus}`), el('span', 'minus', `−${minus}`));
+    const code = el('pre');
+    for (const b of f.blocks) { code.append(el('i', '', `Line ${b.line}`)); if (b.old) for (const l of b.old.split('\n')) code.append(el('del', '', l || ' ')); if (b.now) for (const l of b.now.split('\n')) code.append(el('ins', '', l || ' ')); }
+    d.append(label, code); box.append(d);
+  }
+  return box;
 }
 function refreshJobCard() {
   const old = $('thread').querySelector('.jobcard'), fresh = S.chat && old && jobCard(S.chat);

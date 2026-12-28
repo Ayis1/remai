@@ -109,7 +109,7 @@ function skillsPart(d) {
 }
 
 function foldersPart(d) {
-  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders. RemAI never changes them, and files that can hold passwords or keys are left out. The Project button in a chat lets your model use them.')];
+  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude can also change files, unless you switch that off on the page of the project. A chat of your own only reads. The Project button in a chat lets your model use them.')];
   for (const f of d.folders) {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', f.split(/[\\/]/).pop()), el('small', '', f));

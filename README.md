@@ -48,7 +48,8 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
     claude mcp add remai -- node C:\Users\johan\Documents\Projects\remai\bridge\server.js
 
 - `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. `kind` (general, code, audit) picks the model you set for that work in the model menu, and `thread` groups related jobs. Each job is a chat in RemAI that can be watched, stopped and continued. Jobs have no tools and no web.
+- `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes fit or none are written, CRLF is kept, and a file someone else changed meanwhile is left alone. The earlier text is kept in `undo`, so the job page can put it back. A project can switch it off.
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
 - `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which the Project button lets the local model read.
 
-`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets, nothing changed. `bridge/jobs.js` splits long files and runs one job at a time. `tests/bridge.js` covers it all. `tools/bench.js` compares models.
+`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets. `bridge/jobs.js` splits long files and runs one job at a time. `tests/bridge.js` covers it all. `tools/bench.js` compares models.

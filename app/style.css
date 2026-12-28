@@ -162,6 +162,17 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .jobcard { margin-bottom: 26px; padding-bottom: 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 .jobcard p { margin: 6px 0 0; } .jobcard p b { color: var(--text); }
 .jobcard:is(.failed, .lost) p b { color: var(--bad); }
+.may { display: flex; align-items: center; gap: 16px; max-width: 520px; margin-top: 18px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.may div { flex: 1; line-height: 1.45; } .may b { display: block; font-weight: 500; } .may small { color: var(--soft); font-size: 13px; }
+.changes { margin-top: 16px; } .changes .answers { justify-content: space-between; margin: 0 0 8px; } .changes .answers b { color: var(--text); }
+.file { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.file summary { display: flex; align-items: center; gap: 9px; padding: 9px 14px; color: var(--text); list-style: none; cursor: pointer; } .file summary small { flex: 1; color: var(--soft); }
+.file summary .i { width: 14px; height: 14px; rotate: -90deg; } .file[open] summary .i { rotate: 0deg; } .file b { font-weight: 500; }
+.file pre { max-height: 420px; margin: 0; padding: 0 0 8px; overflow: auto; border-top: 1px solid var(--line); color: var(--text); font: 12.5px/1.65 'Cascadia Code', Consolas, monospace; }
+.file pre > * { display: block; width: max-content; min-width: 100%; padding: 0 14px; text-decoration: none; } .file pre i { padding-block: 8px 3px; color: var(--soft); font-style: normal; }
+.file ins { background: color-mix(in srgb, light-dark(#1f7a4d, #5fd39b) 14%, transparent); } .file del { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.file ins::before { content: "+ "; } .file del::before { content: "- "; }
+.file .plus { color: light-dark(#1f7a4d, #5fd39b); } .minus { color: var(--bad); }
 .path { display: flex; flex-wrap: wrap; gap: 7px; } .path button { padding: 0; color: var(--accent); } .path button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .user.claude { justify-content: flex-start; } .user.claude > div { max-width: 100%; background: none; border: 1px solid var(--line); }
 .user .who { display: block; color: var(--accent); font-size: 13px; font-weight: 500; }

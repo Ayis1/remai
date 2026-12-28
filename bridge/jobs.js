@@ -6,7 +6,8 @@ const { Store } = require('../lib/store');
 const { Ollama } = require('../lib/ollama');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
-const { Projects } = require('../lib/projects');
+const { Projects, inside } = require('../lib/projects');
+const { Edits, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const ROOM = 36000; // characters of input that leave space for an answer in the model's memory
 const STALL = +process.env.REMAI_STALL || 90000; // no new token for this long means the PC is too full for the model
@@ -21,7 +22,8 @@ class Jobs {
     this.projects = new Projects(root);
     this.from = { folder: process.env.CLAUDE_PROJECT_DIR || process.cwd(), session: process.env.CLAUDE_CODE_SESSION_ID };
     this.done = new Map();
-    this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: RULES }) }, e => { if (e.type === 'done') this.done.get(e.id)?.(e.reply); });
+    this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: this.rules }) }, e => { if (e.type === 'done') this.done.get(e.id)?.(e.reply); });
+    this.rules = RULES;
     this.queue = Promise.resolve();
   }
   // The model the user chose for this kind of work in RemAI.
@@ -45,7 +47,7 @@ class Jobs {
     return turn;
   }
 
-  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread }) {
+  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, new_files = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind) || names[0];
@@ -59,11 +61,27 @@ class Jobs {
     const rounds = each || size > room ? read.flatMap(f => pieces(f, room)).map(f => [f]) : [read];
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
+    let edits = null;
+    if (change) {
+      const project = this.projects.add(this.from.folder);
+      if (!project) throw new Error('Files can only be changed in a project, and Claude is not working in one now.');
+      if (project.edit === false) throw new Error(`The user switched off file changes for ${project.name} in RemAI. Use local_job and make the changes yourself.`);
+      const allowed = f => { if (!inside(f, fs.realpathSync(project.folder)) || GUARDED.test(f)) throw new Error(`${f} may not be changed. Only ordinary files inside ${project.folder} can be.`); return f; };
+      const fresh = new_files.map(f => {
+        const full = path.resolve(project.folder, f);
+        let up = path.dirname(full); while (!fs.existsSync(up)) up = path.dirname(up);
+        this.shared.allowed(full); allowed(path.join(fs.realpathSync(up), path.relative(up, full)));
+        if (fs.existsSync(full)) throw new Error(`${f} already exists. Pass it in files.`);
+        return full;
+      });
+      if (!read.length && !fresh.length) throw new Error('Pass the files to change.');
+      edits = new Edits(read.map(f => ({ ...f, path: allowed(f.path) })), fresh);
+    }
     const c = this.store.create((title || task).split('\n')[0].slice(0, 60)), at = this.place(thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind, thread: at.thread, task, model, files: read.length, parts: rounds.length, finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind, thread: at.thread, task, model, ...(change ? { change: true } : {}), files: read.length, parts: rounds.length, finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     const file = path.join(this.store.dir, c.id + '.json'), stopFile = path.join(this.store.dir, c.id + '.stop');
-    const job = { c, names, rounds, file, stopFile, stopped: false, stalled: false, since: Date.now(), count: -1 };
+    const job = { c, edits, names, rounds, file, stopFile, stopped: false, stalled: false, since: Date.now(), count: -1 };
     this.store.save(c);
     let tick = 0;
     job.beat = setInterval(() => {
@@ -80,13 +98,15 @@ class Jobs {
 
   async work(job, { task, think = false, save_as }, progress) {
     const { c, names, rounds } = job, state = c.job, out = [];
-    let problem = '', swapped = '';
+    let problem = '', swapped = '', changes = [];
+    if (job.edits && [...job.edits.files.values()].some(f => f.before == null)) task += `\n\nNew files you may make: ${[...job.edits.files.values()].filter(f => f.before == null).map(f => f.path).join(', ')}`;
     try {
+      this.rules = job.edits ? EDITING : RULES;
       if (!job.stopped) Object.assign(state, { state: 'running', startedAt: Date.now() });
       for (const [i, part] of rounds.entries()) {
         if (job.stopped) break;
         progress(i, rounds.length, part.map(f => path.basename(f.path)).join(', '));
-        const ask = m => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text: task, model: m, think, web: false, files: part, alone: true }); });
+        const ask = (m, text = task) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think, web: false, files: part, alone: true }); });
         let reply = await ask(state.model);
         const small = this.defaultModel() || names[0];
         if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
@@ -98,9 +118,23 @@ class Jobs {
         state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
         if (reply.stopped) { job.stopped = true; break; }
         if (reply.error) { problem = reply.error; break; }
+        if (job.edits) {
+          let wrong = job.edits.take(reply.content);
+          if (wrong.length) { // one more try, with what did not fit
+            reply = await ask(state.model, `${task}\n\nYou answered this before:\n${reply.content.slice(0, 8000)}\n\nIt could not be used:\n${wrong.join('\n').slice(0, 3000)}\n\nWrite all blocks for this task again, correctly.`);
+            state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
+            if (reply.stopped && !job.stalled) { job.stopped = true; break; }
+            wrong = reply.error ? [reply.error] : reply.stopped ? ['The model got stuck.'] : job.edits.take(reply.content);
+          }
+          if (wrong.length) { problem = `The model's changes did not fit, so no file was changed. ${wrong[0].split('\n')[0]}`; break; }
+        }
         const name = part.length === 1 && rounds.length > 1 ? `## ${part[0].label || part[0].path}\n` : '';
         out.push(name + (reply.content.trim() || '(no answer)') + (reply.cut ? '\n[cut off at the length limit]' : ''));
         state.finished = out.length;
+      }
+      if (job.edits && !problem && !job.stopped) {
+        changes = job.edits.write(path.join(this.root, 'undo', c.id + '.json'));
+        state.changes = changes;
       }
     } catch (e) { problem = e.message; throw e; }
     finally {
@@ -112,8 +146,8 @@ class Jobs {
       if (fs.existsSync(job.file)) this.store.save(c);
       this.store.items.delete(c.id);
     }
-    if (problem && !out.length) throw new Error(problem);
-    const text = out.join('\n\n'), saved = save_as && text ? this.shared.write(save_as, text) : null;
+    if (problem && (job.edits || !out.length)) throw new Error(problem);
+    const text = !job.edits ? out.join('\n\n') : changes.length ? show(changes) : job.stopped ? '' : `No file was changed. ${out.join('\n\n')}`, saved = save_as && text ? this.shared.write(save_as, text) : null;
     return { id: c.id, text, model: state.model, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
   }
 

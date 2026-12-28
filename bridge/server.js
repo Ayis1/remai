@@ -30,14 +30,32 @@ tool('local_job', {
     save_as: { type: 'string', description: 'Save the whole answer under this name in the shared notes folder and get back only its path and beginning' }
   }, ['task', 'kind', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-}, async (a, ctx) => {
+}, (a, ctx) => run(a, ctx));
+
+tool('local_edit', {
+  title: 'Let the local model change files',
+  description: 'Like local_job, but the model on the user\'s PC changes the files itself, to save tokens on routine edits: renames, comments, boilerplate, simple repeated changes, small well-described functions, tests. Works only on files you name inside the current project. You get the exact changes back: read them, build or test as usual, and correct what is wrong. Nothing is written when the model\'s changes do not fit. The user sees every change in RemAI and can undo it. Do not edit the same files while it runs.',
+  inputSchema: object({
+    task: { type: 'string', description: 'Exactly what to change, and what must stay as it is' },
+    files: { type: 'array', items: { type: 'string' }, description: 'Files or patterns that may be changed' },
+    new_files: { type: 'array', items: { type: 'string' }, description: 'Paths of files it may create' },
+    each: { type: 'boolean', description: 'Do the task for every file separately' },
+    think: { type: 'boolean', description: 'Let it reason first' },
+    thread: { type: 'string', description: 'As in local_job' },
+    title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
+    model: { type: 'string', description: 'Only when the user names a model for this job' }
+  }, ['task', 'title']),
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+}, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
+
+async function run(a, ctx) {
   const token = ctx?.mcpReq?._meta?.progressToken;
   const r = await jobs.run(a, (i, total, name) => { if (token != null) ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken: token, progress: i, total, message: name } }).catch(() => {}); });
   const show = r.saved ? 600 : SHOW;
-  return [`Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
-    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && `The rest: shared_chats with id ${r.id} and from ${show}`, r.stopped && 'The user stopped the job.', r.swapped, r.problem && `It broke off: ${r.problem}`,
+  return [a.change ? `Changed by ${r.model} on the user's PC. Not checked.` : `Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
+    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && a.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !a.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.stopped && 'The user stopped the job.', r.swapped, r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
-});
+}
 
 tool('shared_chats', {
   title: 'Read chats shared from RemAI',

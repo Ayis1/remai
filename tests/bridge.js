@@ -10,7 +10,8 @@ const { Client } = require('@modelcontextprotocol/client');
 const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const sent = [];
+const sent = [], replies = [];
+const block = (file, old, now) => `FILE: ${file}\n<<<<<<< OLD\n${old}${old && '\n'}=======\n${now}${now && '\n'}>>>>>>> NEW\n`;
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const json = o => res.end(JSON.stringify(o));
@@ -24,6 +25,7 @@ const server = http.createServer(async (req, res) => {
   const out = o => gone || res.write(JSON.stringify(o) + '\n');
   const call = /^CALL (\S+) (.*)$/m.exec(b.messages.findLast(m => m.role === 'user').content);
   if (call && b.tools && b.messages.at(-1).role !== 'tool') out({ message: { content: '', tool_calls: [{ function: { name: call[1], arguments: JSON.parse(call[2]) } }] }, done: false });
+  else if (/^EDIT (.*)$/m.test(last)) out({ message: { content: replies.shift() || 'nothing' }, done: false });
   else {
     const n = /SLOW/.test(last) ? 80 : /LONG/.test(last) ? 3000 : 3;
     for (let i = 0; i < n && !gone; i++) { out({ message: { content: `w${i} ` }, logprobs: [{ token: 'w', logprob: 0 }], done: false }); if (n === 80) await wait(100); }
@@ -55,7 +57,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'shared_chats', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -138,6 +140,28 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await use('local_job', { task: 'HANG ALL', kind: 'code', title: 'c' }), /^ERROR The model got stuck/);
     assert.match(await use('local_job', { kind: 'general', title: 't', task: 'fine' }), /w0 w1 w2/);
     step('a stuck model is let go, and the lighter one takes over');
+
+    await page.keyboard.press('Escape');
+    // The local model changes files
+    const file = f => path.join(project, f), text = f => fs.readFileSync(file(f), 'utf8'), edit = a => use('local_edit', { task: 'EDIT it', title: 'Edit', thread: 'Changes', ...a });
+    put('src/c.cpp', 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); fs.mkdirSync(file('.claude')); put('.claude/settings.json', '{}');
+    replies.push(block('src/c.cpp', 'int one;', 'int uno;\nint extra;') + block('c.cpp', 'end', '') + block('src/new.h', '', '#pragma once'));
+    r = await edit({ files: ['src/c.cpp'], new_files: ['src/new.h'], title: 'Rename one' });
+    assert.match(r, /^Changed by code:2b.*c\.cpp\n@@ line 1\n-int one;\n\+int uno;\n\+int extra;.*new\.h \(new\)/s);
+    assert.equal(text('src/c.cpp'), 'int uno;\r\nint extra;\r\nint two;\r\nint two;\r\n'); assert.equal(text('src/new.h'), '#pragma once\n');
+    await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed.*c\.cpp\+2−2/.test(document.querySelector('.changes')?.textContent || ''));
+    await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
+    assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
+    step('changes files for Claude, shows the change and undoes it');
+    replies.push(block('src/c.cpp', 'int two;', 'x'), block('src/c.cpp', 'int one;\nint two;', 'int one;\nint 2;')); assert.match(await edit({ files: ['src/c.cpp'] }), /^Changed/); assert.match(text('src/c.cpp'), /^int one;\r\nint 2;\r\nint two;/);
+    assert.match(sent.at(-1).messages.at(-1).content, /in src\/c\.cpp 2 times/);
+    const was = text('src/c.cpp'), bad = async (a, want) => { assert.match(await edit(a), want); assert.equal(text('src/c.cpp'), was); replies.length = 0; };
+    replies.push(block('src/c.cpp', 'int one;', 'y') + block('src/a.cpp', 'int apple;', 'z'), 'sorry'); await bad({ files: ['src/c.cpp'] }, /^ERROR.*no file was changed/);
+    await bad({ files: ['.claude/settings.json'] }, /^ERROR.*may not be changed/); await bad({ files: ['src/c.cpp'], new_files: ['../out.txt'] }, /^ERROR.*may not be changed/);
+    await bad({ files: ['src/c.cpp'], new_files: ['.env.local'] }, /^ERROR.*secrets/); await bad({ files: [path.join(h.data, 'shared', 'plan.md')] }, /^ERROR.*may not be changed/);
+    replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
+    await page.click('#list .project'); await page.click('.may .switch'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
+    step('a change that does not fit, or is out of bounds, writes nothing');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);
