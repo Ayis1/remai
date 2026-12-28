@@ -63,7 +63,7 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     await page.keyboard.press('Escape');
     step('adds the Unreal connector and what Claude uses here');
 
-    const run = async (call, answer = 'once') => { await page.click('#new'); await until(() => !document.querySelector('.reply')); await h.ask('CALL ' + call); if (answer) await page.click(`[data-answer=${answer}]`); await h.finished(30000); return page.textContent('.step'); };
+    const run = async (call, answer) => { await page.click('#new'); await until(() => !document.querySelector('.reply')); await h.ask('CALL ' + call); if (answer) await page.click(`[data-answer=${answer}]`); await h.finished(30000); return page.textContent('.step'); };
     assert.match(await run('unreal__editor_status'), /open and ready.*Game\.uproject.*Playtests: run/s);
     assert.match(await run('unreal__editor_toolsets {"search":"asset"}'), /AssetTools: assets/);
     assert.match(await run('unreal__editor_call {"tool":"ActorTools.Move","arguments":{"x":1}}'), /moved the lamp/); assert.deepEqual(asked.at(-1), { name: 'call_tool', arguments: { toolset_name: 'ActorTools', tool_name: 'ActorTools.Move', arguments: { x: 1 } } });
@@ -71,15 +71,15 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     assert.match(await run('unreal__run_tests {"filter":"Game.Bad"}'), /1 of 2 tests passed.*Failed: Land.*fell through/s); assert.match(await run('unreal__run_tests {"filter":"x & calc"}'), /only letters/);
     assert.match(await run('unreal__playtest {"name":"run"}'), /Pictures:.*run\.png/s); assert.match(await run('unreal__playtest {"name":"..\\\\x"}'), /no playtest/);
     assert.match(await run('unreal__read_log {"search":"error"}'), /Error: two/);
-    step('works in the editor, builds, tests and plays');
+    assert.equal(await page.locator('[data-answer]').count(), 0); step('works in the editor, builds, tests and plays, without asking');
 
     await page.click('#new'); await page.click('#project');
     assert.match(await run('edit_file {"path":"src/a.cpp","old":"int one;","new":"int uno;"}'), /Changed a file/); assert.equal(text('src/a.cpp'), 'int uno;\r\nint two;\r\n');
     await page.click('.step >> text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.step').textContent)); assert.equal(text('src/a.cpp'), 'int one;\r\nint two;\r\n');
     assert.match(await run(`edit_file ${JSON.stringify({ path: path.join(project, 'src', 'b.h'), old: '', new: '#pragma once' })}`), /new file/); assert.equal(text('src/b.h'), '#pragma once\n');
     for (const a of [{ path: 'src/a.cpp', old: 'nope', new: 'x' }, { path: path.join(dir, 'out.txt'), old: '', new: 'x' }, { path: path.join(project, '.env'), old: '', new: 'x' }, { path: path.join(project, '.git', 'config'), old: '', new: 'x' }]) assert.match(await run('edit_file ' + JSON.stringify(a)), /did not work/);
-    assert.ok(!fs.existsSync(path.join(dir, 'out.txt'))); assert.match(await run('edit_file {"path":"src/a.cpp","old":"int one;","new":"x"}', 'no'), /you said no/); assert.equal(text('src/a.cpp'), 'int one;\r\nint two;\r\n');
-    step('changes files in a chat, asks first, and can undo');
+    assert.ok(!fs.existsSync(path.join(dir, 'out.txt'))); assert.equal(text('src/a.cpp'), 'int one;\r\nint two;\r\n');
+    step('changes files in a chat without asking, only where it may, and can undo');
 
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...process.env, ...env, REMAI_DATA: h.data, CLAUDE_PROJECT_DIR: project }, stderr: 'inherit' }));

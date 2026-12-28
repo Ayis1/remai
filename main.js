@@ -41,7 +41,10 @@ function createWindow() {
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true }
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (!process.env.REMAI_UNSEEN) return win.show();
+    win.setOpacity(0); win.setSkipTaskbar(true); win.setIgnoreMouseEvents(true); win.showInactive(); // tests stay out of the user's way
+  });
   win.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { theme: store.settings().theme || '' } });
   // Links in replies open in the normal browser, never inside the app.
   const openOutside = url => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };

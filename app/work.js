@@ -114,7 +114,7 @@ function drawPage() {
     tools.append(gone);
     head.append(tools);
     if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
-    const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'When Claude asks for it. You see every change in the job and can undo it.'));
+    const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'In jobs from Claude and in your chats, without asking first. You see every change and can undo it.'));
     may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may);
   } else {
     head.append(el('h2', '', 'Work from Claude'));
@@ -167,7 +167,7 @@ function addCard() {
     if (p) { await go(p.id); } else drawPage();
   };
   if (W.adding === 'looking') { card.append(el('h3', '', 'Add a project'), loadingCards('Looking for folders Claude has worked in', 3)); return card; }
-  card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add. RemAI changes files there only when Claude asks it to, and you can switch that off.' : 'Every folder Claude has worked in is already here.'));
+  card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add. RemAI can also change files there without asking. You can undo every change, or switch it off.' : 'Every folder Claude has worked in is already here.'));
   for (const p of W.adding) {
     const line = el('div', 'entry'), info = el('div'), b = el('button', 'btn primary', 'Add');
     info.append(el('b', '', p.name), el('small', '', [p.folder, p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')));

@@ -34,13 +34,14 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 - `lib/search.js`: Exa first, Tavily as backup. A service that is out rests for a while (longer each time it fails again), nothing is sent to it meanwhile, and the model is told to answer from what it knows.
 - Pages are read through Exa or Tavily and arrive as text. RemAI never loads a page itself, so it has no logins to misuse.
 - A page opens without asking only if you or a search result gave the exact address. Addresses on this PC or the home network are refused.
-- A connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
+- Reading and changing files in a project you added never asks, and neither does the Unreal connector that comes with RemAI. After a chat has read the web, that connector does ask, because building runs code.
+- Any other connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
 - Once a chat has used a connector, web calls ask, because an address or a search can carry private details out.
 - Once a chat has read the web, tools that can change things ask again, even if always allowed.
 - Skill scripts are never run. Connector settings and sign-ins are encrypted for this Windows account.
 - A connector that is a program runs with your rights. RemAI cannot limit what that program itself does.
 
-- `edit_file` changes files in a chat that has Project on. It asks first, follows the rules of `lib/edits.js`, and can be undone. After reading the web it asks again, even if always allowed.
+- `edit_file` changes files in a chat that has Project on. It does not ask, follows the rules of `lib/edits.js`, and can be undone. The switch on the project's page takes it away.
 
 Tests: `tests/library.js` covers the library. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
 

@@ -10,7 +10,7 @@ const shots = path.join(__dirname, 'shots');
 function harness(extraEnv = {}) {
   fs.mkdirSync(shots, { recursive: true });
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'));
-  const env = { ...process.env, REMAI_DATA: data, ...extraEnv };
+  const env = { ...process.env, REMAI_DATA: data, REMAI_UNSEEN: '1', ...extraEnv };
   const packed = process.argv[2];
   // Windows pauses drawing in covered windows, which would stall the waits.
   const args = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'];

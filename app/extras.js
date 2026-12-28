@@ -45,7 +45,7 @@ const clearError = e => e.message.replace(/^Error invoking remote method '\w+': 
 
 const STATE = { idle: 'Connects when it is needed', connecting: 'Connecting', 'sign-in': 'Needs you to sign in', off: 'Off' };
 function connectorsPart(d) {
-  const out = [el('h3', '', 'Connectors'), el('p', 'quiet', 'Give the model tools from other apps and services. These are MCP servers, the same kind Claude uses. RemAI asks you before it uses one.')];
+  const out = [el('h3', '', 'Connectors'), el('p', 'quiet', 'Give the model tools from other apps and services. These are MCP servers, the same kind Claude uses. RemAI asks you before it uses one, except the Unreal one that comes with it.')];
   for (const c of d.connectors) {
     const row = el('div', 'entry');
     const info = el('div');
@@ -120,7 +120,7 @@ function skillsPart(d) {
 }
 
 function foldersPart(d) {
-  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude can also change files, unless you switch that off on the page of the project. A chat of your own asks you before it changes one. The Project button in a chat lets your model use them.')];
+  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude and your own chats can also change files without asking, unless you switch that off on the page of the project. You can undo every change. The Project button in a chat lets your model use them.')];
   for (const f of d.folders) {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', f.split(/[\\/]/).pop()), el('small', '', f));
