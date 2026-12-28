@@ -23,6 +23,8 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
 - **Project rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents for the jobs they fit, and files the models may not change. Claude drafts them from the project's documents. You see every change on the project's page, and can edit or undo it.
 - **A model per kind of work** (everyday, coding, auditing), per project or as a default.
+- **Settings per model**: temperature, how much it thinks, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
+- **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
 - **Shared chats and notes** in both directions.
 
@@ -57,6 +59,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/network.js`, `app/network.js`: records every request a reply causes. `lib/catalog.js`, `app/models.js`: the list of models on ollama.com.
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
+- `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.

@@ -168,6 +168,8 @@ server.listen(0, '127.0.0.1', () => {
     await page.locator('.versions .btn').first().click();
     await until(() => /Installed/.test(document.querySelector('.versions')?.textContent || ''));
     const row = page.locator('#shop .entry', { hasText: 'big-coder:7b' }).first();
+    await row.locator('text=Settings').click(); await page.fill('.tune input', '9'); await page.fill('.tune textarea', 'Be brief.'); await until(() => /0 to 2/.test(document.querySelector('.tune .bad').textContent));
+    await page.fill('.tune input', '0.4'); await page.locator('.tune textarea').focus(); await until(async () => { const t = (await remai.settings({})).tuning?.['big-coder:7b']; return t?.temperature === 0.4 && t.extra === 'Be brief.'; }); await h.shot('tune'); await page.fill('.tune input', ''); await page.fill('.tune textarea', ''); await page.locator('.tune input').focus(); await until(async () => !(await remai.settings({})).tuning['big-coder:7b']); await row.locator('text=Settings').click();
     await row.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click();
     await until(() => !/big-coder:7b/.test(document.querySelector('#shop').textContent)); assert.equal(models.length, 3);
     await page.keyboard.press('Escape');

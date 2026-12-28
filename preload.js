@@ -5,7 +5,7 @@ const calls = ['status', 'models', 'unload', 'pull', 'cancelPull', 'list', 'open
   'prepare', 'trace', 'details', 'totals', 'watch', 'theme',
   'decide', 'extras', 'readConnector', 'addConnector', 'removeConnector', 'toggleConnector', 'connect', 'forget',
   'toggleSkill', 'addSkill', 'openSkills', 'share', 'addFolder', 'removeFolder', 'openNotes', 'catalog', 'versions', 'removeModel', 'network', 'pc', 'searchKey', 'searchAgain',
-  'allowEdits', 'likelyChecks', 'setCheck', 'rules', 'writeRules', 'undoRule', 'projectModel', 'nearby', 'addOwn', 'addFromClaude', 'undoEdit', 'undoJob', 'findSkillRepos', 'findConnectors', 'addFound', 'skillSources', 'findSkills', 'fetchSkill', 'draft', 'stopDraft', 'makeSkill', 'makeConnector', 'removeSkill', 'edit', 'version', 'projects', 'claudeProjects', 'addProject', 'linkProject', 'renameProject', 'removeProject'];
+  'allowEdits', 'tune', 'likelyChecks', 'setCheck', 'rules', 'writeRules', 'undoRule', 'projectModel', 'nearby', 'addOwn', 'addFromClaude', 'undoEdit', 'undoJob', 'findSkillRepos', 'findConnectors', 'addFound', 'skillSources', 'findSkills', 'fetchSkill', 'draft', 'stopDraft', 'makeSkill', 'makeConnector', 'removeSkill', 'edit', 'version', 'projects', 'claudeProjects', 'addProject', 'linkProject', 'renameProject', 'removeProject'];
 const api = Object.fromEntries(calls.map(n => [n, (...args) => ipcRenderer.invoke(n, ...args)]));
 api.onEvent = fn => ipcRenderer.on('event', (_e, data) => fn(data));
 contextBridge.exposeInMainWorld('remai', api);

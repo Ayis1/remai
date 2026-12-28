@@ -13,7 +13,26 @@ const TOPICS = { type: 'array', items: { type: 'string' }, description: 'Names o
 const WAIT = { type: 'boolean', description: 'false: get back the number of the job at once and go on with something else. Look after it later with follow_job. Without this you get the result, or the number when it takes longer than 20 minutes' };
 const LIMIT = { type: 'integer', minimum: 100, description: 'Most tokens it may spend on reasoning. Then it answers from what it has. Without this it stops in time to leave room for the answer' };
 const n = v => Math.round(v).toLocaleString('en-US');
-const server = new McpServer({ name: 'remai', version: '1.0.0' });
+// What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
+function instructions() {
+  const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
+    'Good for: reading and summarising long files or logs, finding places, a first review, routine edits you can describe exactly (renames, comments, boilerplate, small functions, tests), drafts.\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
+    'Pass paths, never file contents. A job knows nothing of this conversation: name the files, what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Read what comes back and check what matters; these models miss things and sound sure.',
+    'For long jobs pass wait: false, go on working, and look again with follow_job. One job runs at a time, so more at once is not faster.'];
+  try {
+    const p = jobs.projects.at(jobs.from.folder), kinds = [['general', 'everyday'], ['code', 'code'], ['audit', 'review']].map(([k, name]) => [name, jobs.defaultModel(k)]).filter(k => k[1]);
+    if (kinds.length) out.push(`Models here: ${kinds.map(([k, m]) => `${k} ${m}`).join(', ')}. The kind of a job picks the model.`);
+    if (p) {
+      const rules = jobs.rules(), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
+      if (yes.length) out.push(`Checks the user allows after local_edit: ${yes.join(', ')}.`);
+      if (p.edit === false) out.push('The user switched off local_edit in this project.');
+      if (rules && !rules.items.length) out.push('This project has no rules for the local models yet. Before the first job here, draft them with project_rules.');
+      else if (rules?.stale().length) out.push('The project rules need a look: call project_rules.');
+    }
+  } catch { /* the rest still holds */ }
+  return out.join('\n\n').slice(0, 2000);
+}
+const server = new McpServer({ name: 'remai', version: '1.0.0' }, { instructions: instructions() });
 const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties, required, additionalProperties: false });
 const object2 = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const tool = (name, config, fn) => server.registerTool(name, config, async (args, ctx) => {

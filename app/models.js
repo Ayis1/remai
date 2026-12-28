@@ -1,8 +1,8 @@
 // The window with every model Ollama offers.
 const shop = $('shop');
-const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0 };
+const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0, tuned: {}, tuning: null };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
-function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); if (!M.list?.length && !M.looking) findModels(); }
+function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; drawShop(); }); if (!M.list?.length && !M.looking) findModels(); }
 
 async function findModels() {
   const turn = ++M.turn;
@@ -21,6 +21,19 @@ function fit(size) {
   const card = (P.pc?.vram || 0) * 1.0, ram = P.pc?.ram || 0, need = size * 1.1 + 1e9;
   return need <= card ? ['good', 'Fits your graphics card'] : need <= card + ram * 0.5 ? ['mid', 'Partly in normal memory, slower'] : ['bad', 'Too big for this PC'];
 }
+// How one model works. Kept as soon as a field is left. Drawn once, so typing is not lost when the list is drawn again.
+function tunePart(m) {
+  if (M.tunePart?.model === m.name) return M.tunePart;
+  const own = M.tuned[m.name] || {}, box = M.tunePart = el('div', 'details tune'), field = (name, about, input) => { const l = el('label'); l.append(el('b', '', name), el('small', '', about), input); return l; };
+  box.model = m.name;
+  const heat = el('input'), level = el('select'), extra = el('textarea'), bad = el('p', 'bad');
+  heat.inputMode = 'decimal'; heat.placeholder = 'Default'; heat.value = own.temperature ?? ''; extra.rows = 3; extra.value = own.extra || ''; extra.placeholder = 'Nothing extra';
+  level.append(new Option('Default', ''), new Option('Little', 'low'), new Option('Medium', 'medium'), new Option('Much', 'high')); level.value = own.think || '';
+  const save = async () => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; } catch (e) { bad.textContent = clearError(e); } };
+  for (const x of [heat, level, extra]) x.onchange = save;
+  box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.thinking ? [field('Thinking', 'How much, whenever thinking is on. Models without levels only know on and off.', level)] : []), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
+  return box;
+}
 let typingWait;
 function drawShop() {
   if (!shop.open) return;
@@ -35,7 +48,10 @@ function drawShop() {
     row.append(info, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }));
     if (m.name === S.model) row.insertBefore(el('small', 'fit good', 'In use'), row.lastChild);
     else { const b = el('button', 'chip', 'Use'); b.onclick = () => { shop.close(); pick(m.name); }; row.insertBefore(b, row.lastChild); }
-    return row;
+    const set = el('button', 'chip', M.tuned[m.name] ? 'Settings, changed' : 'Settings'); set.setAttribute('aria-expanded', M.tuning === m.name); set.onclick = () => { M.tuning = M.tuning === m.name ? null : m.name; drawShop(); };
+    row.insertBefore(set, row.lastChild);
+    if (M.tuning !== m.name) return row;
+    const both = el('div'); both.append(row, tunePart(m)); return both;
   }));
   if (S.pull) {
     const row = el('div', 'entry'), info = el('div');

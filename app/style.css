@@ -537,6 +537,9 @@ form.details.entry { padding: 18px; }
 .theme-change::view-transition-new(root) { animation: reveal .55s cubic-bezier(.4, 0, .2, 1); mix-blend-mode: normal; }
 @keyframes reveal { from { clip-path: circle(0 at var(--reveal-x) var(--reveal-y)); } to { clip-path: circle(150vmax at var(--reveal-x) var(--reveal-y)); } }
 
+/* Settings of one model */
+.details.tune { display: grid; gap: 14px; padding: 4px 0 18px; } .tune label { display: grid; gap: 4px; } .tune b { font-weight: 500; } .tune small { color: var(--soft); font-size: 13px; line-height: 1.45; } .tune .bad:empty { display: none; }
+
 /* The rules and checks of a project */
 .may.rules { display: block; } .may.rules > summary { cursor: pointer; list-style: none; line-height: 1.45; } .may.rules h4 { margin: 18px 0 0; font-weight: 500; }
 .rule { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; } .rule > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; } .rule :is(ins, del) { display: block; text-decoration: none; font-size: 13px; } .rule del { color: var(--soft); text-decoration: line-through; }

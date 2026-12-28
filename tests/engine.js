@@ -32,6 +32,13 @@ server.listen(0, '127.0.0.1', async () => {
   assert.deepEqual(await how('always'), ['low', 'high', 'low', 'high']); assert.deepEqual(await how('old'), [false, true, true, true]); assert.deepEqual(await how('plain'), [undefined, undefined, undefined, undefined]);
   console.log('ok - asks each model to think in the way it knows');
 
+  const { tuning, clean } = require('../lib/tuning'), set = { tuning: { m: clean({ temperature: '0,3', think: 'high', extra: ' Be brief. ' }) } };
+  assert.deepEqual(tuning(set, 'm', { kind: 'code', think: true }), { think: 'high', options: { temperature: 0.3 }, extra: 'Be brief.' }); assert.equal(tuning(set, 'm', { think: 'low' }).think, 'low'); assert.equal(tuning(set, 'm', { think: false }).think, false);
+  assert.deepEqual(tuning({}, 'qwen3.8:27b', { kind: 'code', think: false }).options, { temperature: 0.7, top_p: 0.8 }); assert.deepEqual(tuning({}, 'qwen3.8:27b', { kind: 'code', think: true }).options, {}); assert.deepEqual(tuning({}, 'gemma4', { kind: 'general' }).options, {}); assert.throws(() => clean({ temperature: 5 }), /0 to 2/); assert.deepEqual(clean({ temperature: '', think: 'x', extra: ' ' }), {});
+  store.settings({ tuning: { bool: clean({ temperature: 0.2, extra: 'Be brief.' }) } }); await say({ limit: 300 }); assert.equal(sent[0].options.temperature, 0.2); assert.equal(sent[0].options.num_ctx, 16384); assert.equal(sent[0].messages[0].content, 'rules\n\nBe brief.'); assert.equal(sent[1].options.temperature, 0.2);
+  store.settings({ tuning: {} }); sent.length = 0; gone = 0;
+  console.log('ok - each model has its own settings, and code its own default');
+
   let r = await say({ limit: 300 });
   assert.equal(r.content, 'the answer'); assert.ok(r.enough && !r.error && !r.stopped); assert.equal(sent.length, 2); assert.equal(gone, 1, 'the endless request was closed');
   assert.equal(sent[1].think, false); assert.match(sent[1].messages.at(-1).content, /t298 .*<\/thoughts>\nGive the complete final answer/s); assert.equal(sent[1].messages.at(-2).content, 'Do it');

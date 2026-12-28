@@ -11,6 +11,7 @@ const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
+const tuning = require('./lib/tuning');
 const { Rules } = require('./lib/rules');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
@@ -200,6 +201,7 @@ app.whenReady().then(() => {
   handle('removeModel', name => ollama.remove(String(name)));
   handle('network', id => (store.get(id)?.messages || []).filter(m => m.id).map(m => ({ reply: m.id, list: chats.trace(m.id)?.network || [] })));
   handle('pc', () => pc());
+  handle('tune', (model, values) => { const all = { ...store.settings().tuning }, own = tuning.clean(values); if (Object.keys(own).length) all[model] = own; else delete all[model]; store.settings({ tuning: all }); return own; });
   handle('settings', patch => store.settings(patch));
 
   handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });
