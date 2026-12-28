@@ -1,10 +1,6 @@
-// Movement while the model works: a pulse that draws itself, a light that runs
-// over the words, and new text that fades in instead of popping up.
-const beat = () => {
-  const t = el('template');
-  t.innerHTML = '<svg class="beat" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l3-8 4 14 3-6h4"/><path class="run" pathLength="100" d="M3 13h4l3-8 4 14 3-6h4"/></svg>';
-  return t.content.firstChild;
-};
+// Movement while the model works: a small soft shape that slowly turns and
+// changes form, a light that runs over the words, and new text that fades in.
+const alive = () => { const i = el('i', 'alive'); i.setAttribute('aria-hidden', 'true'); return i; };
 const FADE = 450;
 
 // Called after a part is drawn again. Text that arrived in the last moment is

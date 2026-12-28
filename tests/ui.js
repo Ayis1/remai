@@ -63,17 +63,19 @@ server.listen(0, '127.0.0.1', () => {
 
     await ask('hello');
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
-    assert.ok(await page.locator('.reply .thought').evaluate(d => d.open), 'thinking is open while it streams');
+    assert.ok(await page.locator('.thought .md').evaluate(d => d.checkVisibility() && d.clientHeight < 130), 'the newest thoughts glide by');
     const moving = s => page.evaluate(s => document.getAnimations().some(a => a.effect.target.matches(s) && a.playState === 'running'), s);
-    assert.ok(await moving('.thought .run') && await moving('.thought summary > span'), 'thinking moves');
+    assert.ok(await moving('.thought .alive') && await moving('.thought .line > span'), 'thinking moves');
     assert.ok(await page.locator('.thought .md .new').count(), 'new text fades in');
     await h.shot('15-thinking');
     assert.match(await text('#panel-body'), /Speed right now/);
     await wait(400);
     assert.equal(await page.evaluate(() => document.querySelector('#panel-body').scrollTop), 0, 'the panel stays where the reader left it');
     await finished();
-    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.reply .beat')].filter(b => b.checkVisibility()).length), 0, 'it rests when the reply is done');
-    assert.match(await text('.thought summary'), /Thought for .* 101 tokens/);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.reply .alive')].filter(b => b.checkVisibility()).length), 0, 'it rests when the reply is done');
+    assert.match(await text('.thought .line'), /Thought for .*101 tokens/); assert.ok(!await page.locator('.thought .md').isVisible(), 'folds when it is done');
+    await page.click('.thought .line'); assert.ok(await page.locator('.thought .md').evaluate(d => d.clientHeight === d.scrollHeight && d.textContent.split('idea').length === 91), 'opens to every word');
+    await h.shot('18-thought'); await page.click('.thought .line');
     assert.equal(await page.locator('.thought strong').count(), 10, 'thinking is formatted');
     const stats = await text('#panel-body');
     for (const want of [/101tokens per second/, /6,060tokens per minute/, /Loading the model500 ms/, /Read by the model40/, /Written202/, /Thinking101/, /Answer100/, /Hidden control tokens1/, /242 of 16,384/, /1\.00 billion/, /262,144 tokens/, /temperature1/])
@@ -162,13 +164,22 @@ server.listen(0, '127.0.0.1', () => {
     await page.keyboard.press('Escape');
     step('finds, downloads and deletes a model');
 
+    // Defaults for each kind of work
+    await page.keyboard.press('Control+m');
+    await page.locator('.pickrow', { hasText: 'beta:2b' }).locator('text=Coding').click();
+    await page.locator('.pickrow', { hasText: 'gamma:3b' }).locator('text=Auditing').click();
+    await until(() => document.querySelectorAll('.uses [aria-pressed=true]').length === 2);
+    const saved = await page.evaluate(() => remai.settings()); assert.deepEqual([saved.codeModel, saved.auditModel], ['beta:2b', 'gamma:3b']);
+    await h.shot('19-defaults'); await page.keyboard.press('Escape');
+    step('a default model for each kind of work');
+
     // Look behind an older reply
     await page.locator('.item > button:first-child').nth(1).click();
     await until(() => document.querySelectorAll('.reply').length === 2);
     await page.locator('.reply').first().hover();
     await page.locator('[data-act=look]').first().click();
     await until(() => document.querySelector('.reply').classList.contains('seen'));
-    await page.click('.thought >> nth=0 >> summary');
+    await page.click('.thought .line >> nth=0');
     await page.keyboard.press('Control+i');
     assert.ok(await page.locator('#panel').isHidden());
     await h.app.close();
@@ -179,19 +190,32 @@ server.listen(0, '127.0.0.1', () => {
     assert.deepEqual(await now(), next, 'remembers the look');
     await page.locator('.item > button:first-child').nth(1).click();
     await page.waitForSelector('.reply');
-    assert.ok(!await page.locator('.thought').first().evaluate(d => d.open), 'remembers folded thinking');
+    assert.ok(await page.locator('.thought .md').first().isVisible(), 'remembers opened thinking');
     await page.keyboard.press('Control+i');
     await until(() => /Written202/.test(document.querySelector('#panel-body').textContent));
     assert.match(await text('#panel-body'), /All time/);
     step('everything survives a restart');
 
+    // Edit and send again
+    const mine = i => page.locator('.user').nth(i);
+    await mine(0).hover(); await mine(0).locator('[data-act=edit]').click();
+    await page.fill('.rewrite textarea', 'hello again'); await h.shot('20-edit'); await page.keyboard.press('Enter');
+    await until(() => document.querySelectorAll('.user').length === 1 && document.querySelector('.reply.live')); await finished();
+    assert.deepEqual(calls.findLast(c => c[0] === '/api/chat')[1].messages.map(m => m.content), ['hello again']);
+    assert.match(await text('.mine'), /2 \/ 2/);
+    await page.click('[data-act=before]'); await until(() => document.querySelectorAll('.reply').length === 2 && /1 \/ 2/.test(document.querySelector('.mine').textContent));
+    assert.match(await mine(0).textContent(), /^hello1/); assert.match(await mine(1).textContent(), /and now/);
+    await mine(1).hover(); await mine(1).locator('[data-act=edit]').click(); await page.keyboard.press('Escape'); assert.equal(await page.locator('.rewrite').count(), 0);
+    await page.click('[data-act=after]'); await until(() => /hello again2 \/ 2/.test(document.querySelector('.user').textContent));
+    step('edits a message, sends it again and keeps the old version');
+
     const traces = () => fs.readdirSync(path.join(h.data, 'traces')).length;
     const had = traces();
-    await page.locator('.item').nth(1).click({ button: 'right' });
+    await page.locator('.item').nth(0).click({ button: 'right' });
     await page.locator('#ctx button', { hasText: 'Delete' }).click();
     await page.locator('#ctx button', { hasText: 'Delete for good?' }).click();
     await until(() => document.querySelectorAll('.item').length === 1);
-    assert.equal(traces(), had - 2, 'traces go with their chat');
+    assert.equal(traces(), had - 3, 'traces go with their chat');
     step('delete removes the recordings');
     await h.app.close();
     assert.deepEqual(h.problems, []);

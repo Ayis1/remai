@@ -7,6 +7,7 @@ const el = (tag, cls, text) => {
 };
 const ICONS = {
   look: 'M3 13h4l3-8 4 14 3-6h4',
+  'copy-mine': 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
@@ -21,6 +22,9 @@ const ICONS = {
   retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
   more: 'M6 12v.01M12 12v.01M18 12v.01',
   down: 'm6 9.5 6 6 6-6',
+  edit: 'M4.5 19.5l1-4.200L16 4.800a1.500 1.500 0 0 1 2.100 0l1.100 1.100a1.500 1.500 0 0 1 0 2.100L8.700 18.500zM14 7l3 3',
+  before: 'm14.5 6-6 6 6 6',
+  after: 'm9.5 6 6 6-6 6',
   rename: 'M4.5 7.5V5h15v2.500M12 5v14M9 19h6',
   trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5'
 };
@@ -43,7 +47,8 @@ const S = {
   place: 'work',       // the page on screen when there is no chat: 'work' or a project
   into: null,          // the project a new chat will belong to
   asking: new Set(),   // conversations waiting for a yes or no
-  showThought: true,
+  openThought: false,
+  defaults: {},        // the model for each kind of work
   busy: new Set(),     // conversations that are answering
   drafts: new Map(),
   pull: null
@@ -87,7 +92,7 @@ function replyNode(m, writing) {
   const actions = el('div', 'actions');
   actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
   const wait = el('div', 'wait');
-  wait.append(beat(), el('span'), el('time'));
+  wait.append(alive(), el('span'), el('time'));
   node.append(el('div', 'parts'), wait, el('div', 'note'), actions);
   updateReply(node, m, writing);
   return node;
@@ -134,7 +139,7 @@ function showChat() {
       if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
       // A job in parts asks the same for each part, so it is written out once.
       if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', 'Claude')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
-      row.append(bubble); nodes.push(row);
+      row.append(bubble, mineActions(m, i, row)); nodes.push(row);
     } else {
       const writing = S.busy.has(c.id) && i === c.messages.length - 1;
       const node = replyNode(m, writing);
@@ -148,6 +153,42 @@ function showChat() {
   controls();
   inspect(c?.messages.findLast(m => m.role === 'assistant'));
   loadNetwork();
+}
+
+/* ---------- Your own messages: copy, change and send again ---------- */
+function mineActions(m, i, row) {
+  const box = el('span', 'mine'), edit = iconButton('edit', 'Edit and send again'), copy = iconButton('copy-mine', 'Copy');
+  copy.onclick = () => copied(copy, m.content);
+  edit.onclick = () => editMessage(m, i, row);
+  if (m.versions) {
+    const go = to => async () => { const c = await remai.version({ id: S.id, index: i, to }); if (c) { S.chat = c; showChat(); } };
+    const back = iconButton('before', 'Earlier version'), next = iconButton('after', 'Later version');
+    back.disabled = !m.version; next.disabled = m.version === m.versions.length - 1;
+    back.onclick = go(m.version - 1); next.onclick = go(m.version + 1);
+    box.append(back, el('span', '', `${m.version + 1} / ${m.versions.length}`), next);
+  }
+  box.append(copy, edit);
+  return box;
+}
+function editMessage(m, i, row) {
+  if (S.busy.has(S.id)) return;
+  const form = el('form', 'rewrite'), text = el('textarea'), line = el('span'), send = el('button', 'btn primary', 'Send'), cancel = el('button', 'chip', 'Cancel');
+  const old = [...row.childNodes], fit = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; send.disabled = !text.value.trim(); };
+  const undo = () => { row.classList.remove('editing'); row.replaceChildren(...old); };
+  text.value = m.content; text.setAttribute('aria-label', 'Edit your message'); text.oninput = fit;
+  cancel.type = 'button'; cancel.onclick = undo;
+  line.append(el('small', '', 'What came after it is kept as an earlier version.'), cancel, send);
+  form.append(text, line);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (!text.value.trim() || !S.model) return;
+    begin(await remai.edit({ id: S.id, index: i, text: text.value, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
+  };
+  text.onkeydown = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); undo(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  };
+  row.classList.add('editing'); row.replaceChildren(form); fit(); text.focus();
 }
 
 /* ---------- Scrolling: follow the text unless the reader moved up ---------- */
@@ -377,9 +418,9 @@ function openModels() {
 function drawModels() {
   const menu = $('models');
   if (menu.hidden) return;
-  const focused = [...menu.children].indexOf(document.activeElement);
+  const buttons = () => [...menu.querySelectorAll('button')], focused = buttons().indexOf(document.activeElement);
   const out = S.models.map((m, i) => {
-    const b = el('button');
+    const row = el('div', 'pickrow'), b = el('button', 'pick');
     const label = el('span');
     label.append(el('b', '', m.name), document.createElement('br'),
       el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ' · loaded' : ''}`));
@@ -387,8 +428,10 @@ function drawModels() {
     if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
     if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }
     b.onclick = () => pick(m.name);
-    return b;
+    row.append(b, useChips(m.name));
+    return row;
   });
+  if (S.models.length) out.push(el('p', '', 'Everyday, Coding and Auditing mark your defaults. Claude uses them for the work it sends here.'));
   if (S.models.some(m => m.loaded)) {
     const free = el('button');
     const label = el('span');
@@ -402,7 +445,21 @@ function drawModels() {
   more.onclick = e => { e.stopPropagation(); openShop(); };
   out.push(el('hr'), more);
   menu.replaceChildren(...out);
-  if (focused >= 0) menu.children[focused]?.focus();
+  if (focused >= 0) buttons()[focused]?.focus();
+}
+
+// The kinds of work, and the setting that holds the model for each.
+const USES = [['jobModel', 'Everyday'], ['codeModel', 'Coding'], ['auditModel', 'Auditing']];
+async function setDefault(key, name) { S.defaults = await remai.settings({ [key]: name }); drawModels(); drawShop(); }
+function useChips(name) {
+  const box = el('span', 'uses');
+  for (const [key, word] of USES) {
+    const on = S.defaults[key] === name, b = el('button', '', word);
+    b.setAttribute('aria-pressed', on); b.title = on ? `The default for ${word.toLowerCase()}` : `Make it the default for ${word.toLowerCase()}`;
+    b.onclick = e => { e.stopPropagation(); setDefault(key, on ? '' : name); };
+    box.append(b);
+  }
+  return box;
 }
 
 async function download(name) {
@@ -454,7 +511,7 @@ $('peek').onclick = togglePanel;
 $('models').onkeydown = e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
-  const items = [...$('models').querySelectorAll('button, input')];
+  const items = [...$('models').querySelectorAll('.pick, .menu > button')];
   items.at((items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)) % items.length).focus();
 };
 

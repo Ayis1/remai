@@ -125,9 +125,10 @@ server.listen(0, '127.0.0.1', () => {
     }
     step('the local model reads the project and notes from Claude');
     await page.keyboard.press('Control+m'); await page.click('text=Get more models');
-    await page.locator('.picks select').nth(1).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
+    await page.locator('.picks select').nth(1).selectOption('code:2b'); await page.locator('.picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
     assert.match(await use('local_job', { task: 'x', kind: 'code', title: 'c' }), /Written by code:2b/); assert.match(await use('local_job', { kind: 'general', title: 't', task: 'x' }), /Written by tool:1b/);
-    step('code jobs use the model chosen for them');
+    assert.match(await use('local_job', { task: 'x', kind: 'audit', title: 'a' }), /Written by code:2b/);
+    step('each kind of work uses the model chosen for it');
     r = await use('local_job', { task: 'HANG', kind: 'code', title: 'c' }); assert.match(r, /Written by tool:1b.*w0 w1 w2.*code:2b got stuck/s);
     assert.match(await use('local_job', { task: 'HANG ALL', kind: 'code', title: 'c' }), /^ERROR The model got stuck/);
     assert.match(await use('local_job', { kind: 'general', title: 't', task: 'fine' }), /w0 w1 w2/);

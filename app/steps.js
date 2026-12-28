@@ -9,27 +9,35 @@ function drawParts(box, list, m, writing) {
     if (p.kind === 'text') { if (n.shown !== p.text) { markdown(n, p.text); n.shown = p.text; if (writing) fadeIn(n); } }
     else if (p.kind === 'tool') drawStep(n, p);
     else {
-      const open = writing && i === list.length - 1;
-      n.classList.toggle('over', !open);
+      const now = writing && i === list.length - 1, [line, body] = n.children;
+      n.classList.toggle('over', !now);
       const st = only && m.stats?.thinking ? m.stats : null;
       const ms = st ? st.thinkMs : p.to - p.from, tokens = st ? st.thinking : p.tokens;
-      n.firstChild.firstChild.textContent = open ? 'Thinking' : tokens ? `Thought for ${fmt.s(ms)} · ${fmt.n(tokens)} tokens` : 'Thought process';
-      n.firstChild.lastChild.textContent = open ? running(m) : '';
-      if (n.shown !== p.text) { markdown(n.lastChild, p.text); n.shown = p.text; if (writing) fadeIn(n.lastChild); }
+      line.children[1].textContent = now ? headline(p.text) : tokens ? `Thought for ${fmt.s(ms)}` : 'Thought process';
+      line.lastChild.textContent = now ? running(m) : tokens ? `${fmt.n(tokens)} tokens` : '';
+      if (n.shown !== p.text) { markdown(body, p.text); n.shown = p.text; if (writing) fadeIn(body); }
+      if (now) body.scrollTop = body.scrollHeight; // folded, it shows the newest lines
     }
   });
   while (box.children.length > list.length) box.lastChild.remove();
 }
 
+// Folded, the last lines glide by while it thinks and one line is left after.
+// Opened, every word is there. The choice holds for the next replies too.
 function thoughtNode() {
-  const n = el('details', 'thought');
-  const label = el('summary');
-  label.append(el('span'), icon('down'), beat(), el('time'));
-  n.append(label, el('div', 'md'));
-  n.open = S.showThought;
-  label.onclick = () => { S.showThought = !n.open; remai.settings({ showThought: S.showThought }); };
+  const n = el('div', 'thought'), line = el('button', 'line');
+  line.append(alive(), el('span'), icon('down'), el('time'));
+  n.append(line, el('div', 'md'));
+  const show = on => { n.classList.toggle('open', on); line.setAttribute('aria-expanded', on); line.title = on ? 'Fold' : 'Show everything it thought'; };
+  show(S.openThought);
+  line.onclick = () => { S.openThought = !n.classList.contains('open'); show(S.openThought); remai.settings({ openThought: S.openThought }); };
   return n;
 }
+// Many models put a short title above each part of their thinking. The latest one says what it is busy with.
+const headline = text => {
+  const t = [...text.matchAll(/^[ \t]*(?:\*\*([^*\n]{3,70})\*\*:?|#{1,4} ([^\n]{3,70}))[ \t]*$/gm)].at(-1);
+  return (t?.[1] || t?.[2] || 'Thinking').replace(/[*_`:]+/g, '').trim();
+};
 
 const STEP = {
   web_search: ['search', 'Searching the web', 'Searched the web', 'Search the web'],
