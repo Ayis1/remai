@@ -14,17 +14,16 @@
   <label class="field"><svg class="i search" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg><input id="search" type="text" placeholder="Search chats" aria-label="Search chats" spellcheck="false"></label>
   <nav id="list" aria-label="Chats"></nav>
   <button id="open-extras" class="row"><svg class="i plug" viewBox="0 0 24 24"><path d="M9 3.500v4M15 3.500v4M6.500 7.500h11v4a5.500 5.500 0 0 1-11 0zM12 17v3.500"/></svg>Connectors and skills</button>
-  <div id="look">
-    <div id="swatches" role="radiogroup" aria-label="Accent colour"></div>
-    <button id="theme" class="icon glass" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
-  </div>
 </aside>
 <main>
   <header class="bar drag">
     <button id="toggle" class="icon glass" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.500 5v14"/></svg></button>
     <h1 id="title"></h1>
     <span class="grow"></span>
-    <button id="peek" class="icon glass" aria-pressed="true" title="Show or hide what the model is doing (Ctrl I)" aria-label="Show or hide what the model is doing"><svg class="i eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.500 12zM14.700 12a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0z"/></svg></button>
+    <div class="pair">
+      <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
+      <button id="peek" class="icon" aria-pressed="true" title="Show or hide what the model is doing (Ctrl I)" aria-label="Show or hide what the model is doing"><svg class="i pulse" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
+    </div>
   </header>
   <div id="scroll"><div id="thread" role="log"></div></div>
   <div id="dock">
@@ -46,10 +45,12 @@
   <button id="down" class="icon floating" aria-label="Go to the latest message" hidden><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
 </main>
 <aside id="panel" aria-label="Behind the curtains">
-  <div class="bar drag"><span id="tabs" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="raw">Raw</button></span></div>
+  <div class="bar drag"><span class="name">Behind the scenes</span></div>
+  <div id="tabs" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="network">Network</button><button role="tab" data-tab="raw">Raw</button></div>
   <div id="panel-body"></div>
 </aside>
 <div id="ctx" class="menu" hidden></div>
+<dialog id="shop" aria-label="Models"></dialog>
 <dialog id="extras" aria-label="Connectors and skills"></dialog>
 <script src="../node_modules/marked/lib/marked.umd.js"></script>
 <script src="../node_modules/dompurify/dist/purify.min.js"></script>
@@ -58,6 +59,8 @@
 <script src="app.js"></script>
 <script src="steps.js"></script>
 <script src="extras.js"></script>
+<script src="models.js"></script>
+<script src="network.js"></script>
 <script src="inspect.js"></script>
 <script src="start.js"></script>
 </body>

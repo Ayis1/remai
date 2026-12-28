@@ -1,4 +1,11 @@
 node_modules/
 dist/
-tests/shots/
 dist-test/
+tests/shots/
+# Never in git: keys, chats and settings live in %APPDATA%/RemAI
+*.dat
+.env*
+conversations/
+traces/
+settings.json
+*.gguf

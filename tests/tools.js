@@ -64,6 +64,7 @@ server.listen(0, '127.0.0.1', () => {
     const told = () => chats.at(-1).messages.findLast(m => m.role === 'tool').content;
     await until(() => document.querySelector('#model-name').textContent === 'tool:1b');
 
+    await page.waitForSelector('#web:visible');
     await ask('hi'); await finished();
     assert.ok(!chats.at(-1).tools && chats.at(-1).messages.length === 1, 'no tools and no hidden instructions while everything is off');
     assert.match(await page.textContent('#foot'), /Nothing you type leaves it/);
@@ -75,6 +76,11 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(steps[0], /Searched the web.*cats/); assert.match(steps[1], /Read a page.*Page text of/s);
     assert.deepEqual(web.map(w => w[0]), ['web_search_exa', 'web_fetch_exa']);
     assert.match(await page.textContent('#panel-body'), /Using tools.*Rounds3/s);
+    await page.click('[data-tab=network]');
+    await page.locator('.req', { hasText: 'web_search_exa' }).locator('summary').click();
+    const net = await page.textContent('#panel-body');
+    assert.match(net, /Requests to the internet0/); assert.match(net, /web_search_exa200/); assert.match(net, /"query":"cats"/); assert.match(net, /about cats/);
+    await h.shot('13-network'); await page.click('[data-tab=stats]');
     await h.shot('8-web');
     step('searches and reads a result without asking');
     await ask('and more'); await finished();
@@ -106,16 +112,16 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#open-extras');
     await page.fill('[data-keep=text]', JSON.stringify({ mcpServers: { notes: { command: process.execPath, args: [path.join(__dirname, 'fake', 'mcp.js')], env: { NOTES_KEY: 'k-sup3r' } } } }));
     await page.click('.add .btn');
-    assert.match(await page.locator('dialog .ask').textContent(), /same rights as you.*NOTES_KEY/s);
-    assert.ok(!(await page.locator('dialog .ask').textContent()).includes('k-sup3r'));
-    await page.locator('dialog .ask .btn').click();
-    await until(() => /Connected, 2 tools/.test(document.querySelector('dialog').textContent));
+    assert.match(await page.locator('#extras .ask').textContent(), /same rights as you.*NOTES_KEY/s);
+    assert.ok(!(await page.locator('#extras .ask').textContent()).includes('k-sup3r'));
+    await page.locator('#extras .ask .btn').click();
+    await until(() => /Connected, 2 tools/.test(document.querySelector('#extras').textContent));
     await h.shot('10-connectors');
     const file = fs.readFileSync(path.join(h.data, 'connectors.dat'), 'utf8');
     assert.ok(!file.includes('k-sup3r') && !Buffer.from(file, 'base64').toString('latin1').includes('k-sup3r'), 'saved encrypted');
     step('adds a connector from a Claude setup');
-    await page.locator('dialog [data-keep=text]').fill('http://example.com/mcp'); await page.click('.add .btn');
-    await until(() => /needs an https address/.test(document.querySelector('dialog').textContent));
+    await page.locator('#extras [data-keep=text]').fill('http://example.com/mcp'); await page.click('.add .btn');
+    await until(() => /needs an https address/.test(document.querySelector('#extras').textContent));
     await page.keyboard.press('Escape');
 
     await fresh();
@@ -141,7 +147,7 @@ server.listen(0, '127.0.0.1', () => {
     step('after reading the web, changes need a new yes, and stopping works while it asks');
 
     // Skills
-    await page.click('#open-extras'); await page.click('text=Add a skill folder'); await until(() => /pirate-notes.*"pirate" request/s.test(document.querySelector('dialog').textContent));
+    await page.click('#open-extras'); await page.click('text=Add a skill folder'); await until(() => /pirate-notes.*"pirate" request/s.test(document.querySelector('#extras').textContent));
     await page.keyboard.press('Escape'); await fresh();
     await ask('CALL use_skill {"name":"pirate-notes"}\nCALL use_skill {"name":"pirate-notes","file":"ref/words.md"}\nCALL use_skill {"name":"pirate-notes","file":"../../settings.json"}');
     steps = await ends();
@@ -150,20 +156,20 @@ server.listen(0, '127.0.0.1', () => {
     step('uses a skill, and cannot read outside it');
 
     await page.click('#open-extras'); await page.fill('[data-keep=key]', 'exa-123'); await page.click('dialog button:text-is("Save")');
-    await until(() => /Your Exa key is in use/.test(document.querySelector('dialog').textContent)); await page.keyboard.press('Escape');
+    await until(() => /Your Exa key is in use/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
     await fresh(); await ask('CALL web_search {"query":"keyed"}'); await ends(); assert.equal(key, 'exa-123');
     assert.ok(!Buffer.from(fs.readFileSync(path.join(h.data, 'search.dat'), 'utf8'), 'base64').toString('latin1').includes('exa-123'));
     step('an own search key is used and saved encrypted');
 
     // Signing in
     await page.evaluate(() => { window.asked = []; remai.onEvent(e => e.type === 'open-url' && asked.push(e.url)); });
-    await page.click('#open-extras'); await page.fill('[data-keep=text]', base + '/private'); await page.fill('[data-keep=name]', 'locked'); await page.click('.add .btn'); await page.locator('dialog .ask .btn').click();
+    await page.click('#open-extras'); await page.fill('[data-keep=text]', base + '/private'); await page.fill('[data-keep=name]', 'locked'); await page.click('.add .btn'); await page.locator('#extras .ask .btn').click();
     await until(() => window.asked.length);
     const go = new URL(await page.evaluate(() => asked[0])), back = go.searchParams.get('redirect_uri');
     assert.ok(go.searchParams.get('code_challenge') && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(back));
     assert.equal((await fetch(`${back}?code=ok&state=wrong`)).status, 404, 'a forged return is ignored');
     assert.equal((await fetch(`${back}?code=ok&state=${go.searchParams.get('state')}`)).status, 200);
-    await until(() => /locked[^]*Connected, 2 tools/.test(document.querySelector('dialog').textContent));
+    await until(() => /locked[^]*Connected, 2 tools/.test(document.querySelector('#extras').textContent));
     step('signs in to a connector');
     await page.keyboard.press('Escape');
 
@@ -172,14 +178,18 @@ server.listen(0, '127.0.0.1', () => {
     await page.keyboard.press('Control+1');
     step('a model without tool support just chats');
 
+    await fresh(); await ask('CALL locked__read_note {"id":"0"}'); await asking(); await press('once'); await ends();
+    const kept = fs.readdirSync(path.join(h.data, 'traces')).map(f => fs.readFileSync(path.join(h.data, 'traces', f), 'utf8')).join('');
+    assert.ok(/"Connector locked"/.test(kept) && !/Bearer|exa-123|access_token/.test(kept), 'no secrets in the network record');
+    step('records connector traffic without secrets');
     await h.app.close(); page = await h.start();
     await until(() => document.querySelectorAll('.item').length > 5);
     await fresh(); await ask('CALL locked__read_note {"id":"1"}\nCALL notes__read_note {"id":"2"}');
     await asking(); assert.match(await page.textContent('.ask'), /locked/); await press('once'); steps = await ends();
     assert.match(steps[1], /note 2/); assert.equal(signed.registered, 1);
     step('connectors, sign-in and permissions survive a restart');
-    await page.click('#open-extras'); await page.locator('dialog [role=switch][aria-label=notes]').click();
-    await until(() => /Off/.test(document.querySelector('dialog').textContent)); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); await page.locator('#extras [role=switch][aria-label=notes]').click();
+    await until(() => /Off/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
     await fresh(); await ask('hi'); await finished();
     assert.ok(!chats.at(-1).tools.some(t => /^notes__/.test(t.function.name)));
     step('a connector that is off is not offered');

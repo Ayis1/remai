@@ -6,7 +6,7 @@ const el = (tag, cls, text) => {
   return n;
 };
 const ICONS = {
-  look: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM14.7 12a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0z',
+  look: 'M3 13h4l3-8 4 14 3-6h4',
   copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
@@ -14,6 +14,7 @@ const ICONS = {
   plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
   book: 'M5 5.5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  plus: 'M12 5v14M5 12h14',
   retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
   more: 'M6 12v.01M12 12v.01M18 12v.01',
   down: 'm6 9.5 6 6 6-6',
@@ -22,7 +23,7 @@ const ICONS = {
 };
 const icon = name => {
   const t = el('template');
-  t.innerHTML = `<svg class="i ${name === 'look' ? 'eye' : name}" viewBox="0 0 24 24"${name === 'more' ? ' style="stroke-width:3.6"' : ''}><path d="${ICONS[name]}"/></svg>`;
+  t.innerHTML = `<svg class="i ${name === 'look' ? 'pulse' : name}" viewBox="0 0 24 24"${name === 'more' ? ' style="stroke-width:3.6"' : ''}><path d="${ICONS[name]}"/></svg>`;
   return t.content.firstChild;
 };
 const keys = text => { const k = el('kbd'); for (const part of text.split(' ')) k.append(el('span', '', part)); return k; };
@@ -127,6 +128,7 @@ function showChat() {
   toBottom();
   controls();
   inspect(c?.messages.findLast(m => m.role === 'assistant'));
+  loadNetwork();
 }
 
 /* ---------- Scrolling: follow the text unless the reader moved up ---------- */
@@ -179,7 +181,7 @@ function begin(chat) {
 }
 
 remai.onEvent(e => {
-  if (e.type === 'pull') { S.pull = e; drawModels(); return; }
+  if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
   if (e.type === 'loading') {
     P.loading = e.on ? { model: e.model, since: Date.now() } : P.loading?.model === e.model ? null : P.loading;
     if (e.problem) { $('notice').textContent = `${e.model} could not be loaded. ${e.problem}`; $('notice').hidden = false; }
@@ -188,6 +190,7 @@ remai.onEvent(e => {
   }
   if (e.type === 'connectors') return drawExtras();
   if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
+  if (e.type === 'net') return netEvent(e);
   panelEvent(e);
   if (e.type === 'delta') {
     if (S.id !== e.id || !S.chat || !live) return;
@@ -314,8 +317,6 @@ function openModels() {
 function drawModels() {
   const menu = $('models');
   if (menu.hidden) return;
-  const typed = menu.querySelector('input')?.value || '';
-  const typing = document.activeElement === menu.querySelector('input');
   const focused = [...menu.children].indexOf(document.activeElement);
   const out = S.models.map((m, i) => {
     const b = el('button');
@@ -328,7 +329,6 @@ function drawModels() {
     b.onclick = () => pick(m.name);
     return b;
   });
-  if (!S.models.length) out.push(el('p', '', 'No models yet. Download one below, for example qwen3.5:9b.'));
   if (S.models.some(m => m.loaded)) {
     const free = el('button');
     const label = el('span');
@@ -337,32 +337,20 @@ function drawModels() {
     free.onclick = async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); };
     out.push(el('hr'), free);
   }
-  out.push(el('hr'));
-  if (S.pull && !S.pull.finished) {
-    const bar = el('progress');
-    if (S.pull.total) { bar.max = S.pull.total; bar.value = S.pull.completed; }
-    const stop = el('button', '', 'Stop download');
-    stop.onclick = e => { e.stopPropagation(); remai.cancelPull(); };
-    out.push(el('p', '', `Downloading ${S.pull.name}${S.pull.total ? `: ${gb(S.pull.completed)} of ${gb(S.pull.total)}` : ''}`), bar, stop);
-  } else {
-    const form = el('form');
-    const input = el('input');
-    input.placeholder = 'Download a model by name'; input.value = typed; input.spellcheck = false;
-    form.append(input, el('button', 'btn primary', 'Get'));
-    form.onsubmit = e => { e.preventDefault(); if (input.value.trim()) download(input.value.trim()); };
-    out.push(form, el('p', '', S.pull?.message || 'Names are listed on ollama.com/library.'));
-  }
+  const more = el('button');
+  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Get more models' : 'Get your first model');
+  more.onclick = e => { e.stopPropagation(); openShop(); };
+  out.push(el('hr'), more);
   menu.replaceChildren(...out);
-  if (typing) menu.querySelector('input')?.focus();
-  else if (focused >= 0) menu.children[focused]?.focus();
+  if (focused >= 0) menu.children[focused]?.focus();
 }
 
 async function download(name) {
   S.pull = { name, total: 0, completed: 0 };
-  drawModels();
+  drawModels(); drawShop();
   const problem = await remai.pull(name);
   S.pull = { finished: true, message: problem || `${name} is ready.` };
-  await refreshModels();
+  await refreshModels(); drawShop();
 }
 
 /* ---------- Composer ---------- */

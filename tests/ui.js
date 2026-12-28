@@ -10,6 +10,7 @@ const loaded = new Set();
 const calls = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const models = ['alpha:1b', 'beta:2b', 'gamma:3b'];
+const shopItem = (n, about, can = 'tools') => `<li><a href="/library/${n}" class="x"><span title="Updated May 1, 2026">1w</span><span class="rounded-md">${can}</span><p class="y">${about}</p><span title="1,234 downloads"></span></a></li>`;
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const b = body ? JSON.parse(body) : {};
@@ -19,6 +20,10 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/tags') return json({ models: models.map((name, i) => ({ name, size: (i + 1) * 1e9, digest: name, details: { parameter_size: `${i + 1}B` } })) });
   if (req.url === '/api/ps') return json({ models: [...loaded].map(name => ({ name, expires_at: new Date(Date.now() + 3e5).toISOString() })) });
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'thinking'], parameters: 'temperature   1\ntop_k   20', details: { quantization_level: 'Q4_K_M', family: 'test' }, model_info: { 'general.parameter_count': 1e9, 'x.block_count': 32, 'x.context_length': 262144 } });
+  if (req.url.startsWith('/search')) return res.end(/q=coder/.test(req.url) ? shopItem('big-coder', 'For code') : shopItem('delta', 'A &amp; new <b>one</b>') + shopItem('vec', 'x', 'embedding'));
+  if (req.url === '/library/big-coder/tags') return res.end(['big-coder:latest latest', 'big-coder:7b latest', 'big-coder:7b-mlx MLX'].map(x => `<b>${x}</b> aaaaaaaaaaa${x.includes('mlx') ? 'c' : 'a'} • 4.7GB • 32K context window • Text`).join(' ') + ' big-coder:900b bbbbbbbbbbbb • 500GB • 32K context window');
+  if (req.url === '/api/pull') { for (let i = 1; i <= 4; i++) { res.write(JSON.stringify({ status: 'x', total: 4e9, completed: i * 1e9 }) + '\n'); await wait(100); } models.push(b.model); return res.end(JSON.stringify({ status: 'success' }) + '\n'); }
+  if (req.url === '/api/delete') { models.splice(models.indexOf(b.model), 1); return json({}); }
   if (req.url === '/api/generate') {
     if (b.keep_alive === 0) loaded.delete(b.model); else { await wait(500); loaded.add(b.model); }
     return json({ done: true });
@@ -45,7 +50,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(0, '127.0.0.1', () => {
-  const h = harness({ REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}` });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const h = harness({ REMAI_OLLAMA: base, REMAI_CATALOG: base });
   h.run(async () => {
     let page = await h.start();
     const { step } = h;
@@ -92,9 +98,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#theme');
     await until(t => document.documentElement.dataset.theme === t && !document.documentElement.classList.contains('theme-change'), next);
     assert.equal(await css('body', 'backgroundColor'), next === 'dark' ? 'rgb(25, 25, 27)' : 'rgb(250, 250, 250)');
-    await page.click('#swatches [data-accent=violet]');
-    await until(() => document.documentElement.dataset.accent === 'violet' && !document.documentElement.classList.contains('theme-change'));
-    step('theme and accent');
+    step('theme');
 
     // Switching
     await page.keyboard.press('Control+2');
@@ -137,6 +141,21 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(await page.textContent('#model-name'), 'gamma:3b');
     step('picker by keyboard');
 
+    await page.keyboard.press('Control+m'); await page.click('text=Get more models');
+    await until(() => /delta.*A & new one.*1,234 downloads/s.test(document.querySelector('#shop').textContent));
+    assert.ok(!/vec/.test(await text('#shop .entry.model')));
+    await page.fill('#shop input', 'coder'); await until(() => document.querySelector('.entry.model b')?.textContent === 'big-coder'); await page.click('.entry.model button');
+    await until(() => document.querySelectorAll('.versions > div').length === 2);
+    assert.match(await text('.versions'), /7b4\.7 GBFits your graphics cardDownload900b500\.0 GBToo big/);
+    await h.shot('12-models');
+    await page.locator('.versions .btn').first().click();
+    await until(() => /Installed/.test(document.querySelector('.versions')?.textContent || ''));
+    const row = page.locator('#shop .entry', { hasText: 'big-coder:7b' }).first();
+    await row.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click();
+    await until(() => !/big-coder:7b/.test(document.querySelector('#shop').textContent)); assert.equal(models.length, 3);
+    await page.keyboard.press('Escape');
+    step('finds, downloads and deletes a model');
+
     // Look behind an older reply
     await page.locator('.item > button:first-child').nth(1).click();
     await until(() => document.querySelectorAll('.reply').length === 2);
@@ -151,7 +170,7 @@ server.listen(0, '127.0.0.1', () => {
     page = await h.start();
     await until(() => document.querySelectorAll('.item').length === 2);
     assert.ok(await page.locator('#panel').isHidden(), 'remembers the closed panel');
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent]), [next, 'violet'], 'remembers the look');
+    assert.deepEqual(await now(), next, 'remembers the look');
     await page.locator('.item > button:first-child').nth(1).click();
     await page.waitForSelector('.reply');
     assert.ok(!await page.locator('.thought').first().evaluate(d => d.open), 'remembers folded thinking');

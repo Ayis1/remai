@@ -4,9 +4,10 @@ const path = require('path');
 const { Store } = require('./lib/store');
 const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
-const { Machine } = require('./lib/machine');
+const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
 const { Skills } = require('./lib/skills');
+const catalog = require('./lib/catalog');
 const { Toolbox } = require('./lib/toolbox');
 
 if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
@@ -33,7 +34,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true }
   });
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { accent: store.settings().accent || 'pink', theme: store.settings().theme || '' } });
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { theme: store.settings().theme || '' } });
   // Links in replies open in the normal browser, never inside the app.
   const openOutside = url => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -104,6 +105,11 @@ app.whenReady().then(() => {
   });
   handle('searchKey', key => { connectors.searchKey(String(key).trim()); });
   handle('openSkills', () => shell.openPath(skills.dir));
+  handle('catalog', q => catalog.search(String(q || '')));
+  handle('versions', name => catalog.versions(String(name)));
+  handle('removeModel', name => ollama.remove(String(name)));
+  handle('network', id => (store.get(id)?.messages || []).filter(m => m.id).map(m => ({ reply: m.id, list: chats.trace(m.id)?.network || [] })));
+  handle('pc', () => pc());
   handle('settings', patch => store.settings(patch));
 
   handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });

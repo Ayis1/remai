@@ -152,6 +152,8 @@ function drawStats() {
       ['Rounds', m.rounds > 1 ? fmt.n(m.rounds) : null, 'The model runs again after each tool, and reads everything again'],
       ['Hidden control tokens', fmt.n(m.control), 'Markers such as the end of thinking. The Tokens tab shows them.'],
       ['Average certainty', m.sure == null ? null : fmt.pct(m.sure), 'The average chance the model gave to the token it picked']])));
+    const net = NET.replies.find(r => r.reply === P.replyId);
+    if (net) out.push(section('Network', netRows(netTotals(net.list))));
     if (P.details) {
       const used = m.context ?? (m.promptTokens || 0) + m.tokens;
       out.push(section('Chat memory', meter('Context used', used, P.details.context, `${fmt.n(used)} of ${fmt.n(P.details.context)}`)));
@@ -291,6 +293,7 @@ function drawPanel(reset) {
   $('panel').dataset.tab = P.tab;
   if (P.tab === 'stats') drawStats();
   else if (P.tab === 'tokens') drawTokens(reset);
+  else if (P.tab === 'network') drawNetwork();
   else if (reset) drawRaw();
 }
 $('tabs').onclick = e => {

@@ -11,11 +11,12 @@ It shows what the model is doing: live speed, all of its thinking, every token w
 ## Layout
 
 - `main.js`: window, IPC, app lifetime
+- `lib/network.js`, `app/network.js`: records every request a reply causes. `lib/catalog.js`, `app/models.js`: the list of models on ollama.com.
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
-- `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, theme and accent switch).
+- `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
 
 A model stays in graphics memory for 5 minutes after the last message, and is unloaded when RemAI closes.

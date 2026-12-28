@@ -23,14 +23,14 @@ function harness(extraEnv = {}) {
     page.setDefaultTimeout(10000);
     page.on('pageerror', e => h.problems.push(e.message));
     page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
-    h.until = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+    h.until = (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
     h.ask = async text => { const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };
   h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true }); console.log('all passed'); process.exit(0); })
-    .catch(async e => { console.error('FAILED', e, h.problems); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
+    .catch(async e => { console.error('FAILED', e, h.problems); console.error((await h.page.evaluate(() => (document.querySelector('dialog[open]') || document.body).innerText).catch(() => '')).slice(0, 700)); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
   return h;
 }
 module.exports = { harness };
