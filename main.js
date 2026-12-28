@@ -10,6 +10,8 @@ const { Machine, pc } = require('./lib/machine');
 const { Idle } = require('./lib/idle');
 const trial = require('./lib/trial');
 const { spawn } = require('child_process');
+const hugging = require('./lib/hugging');
+const probes = require('./lib/probe');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
@@ -107,7 +109,12 @@ app.whenReady().then(() => {
   handle('status', () => ollama.ensureRunning());
   handle('models', () => ollama.models());
   handle('unload', () => ollama.unloadAll());
-  handle('pull', name => ollama.pull(String(name), p => chats.emit({ type: 'pull', name, ...p })));
+  // A model from Hugging Face is tried once before jobs may use it.
+  const testing = new Set();
+  const test = async name => { if (testing.has(name)) return; testing.add(name); chats.emit({ type: 'probed', name }); try { const end = await line.together(); try { probes.keep(store.root, name, await probes.probe(ollama, name)); } finally { end(); } } catch { /* it can be tried again */ } finally { testing.delete(name); chats.emit({ type: 'probed', name }); } };
+  handle('pull', async name => { name = String(name); const problem = await ollama.pull(name, p => chats.emit({ type: 'pull', name, ...p })); if (!problem && probes.mine(name)) test(name); return problem; });
+  handle('testModel', name => { test(String(name)); });
+  handle('probes', () => ({ done: probes.all(store.root), now: [...testing] }));
   handle('cancelPull', () => ollama.cancelPull());
   handle('list', () => store.list(projects.list()));
   handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
@@ -209,9 +216,9 @@ app.whenReady().then(() => {
   handle('searchKey', (id, key) => { search.key(id, String(key).trim()); });
   handle('searchAgain', id => search.wake(id));
   handle('openSkills', () => shell.openPath(skills.dir));
-  handle('catalog', q => catalog.search(String(q || '')));
-  handle('versions', name => catalog.versions(String(name)));
-  handle('removeModel', name => ollama.remove(String(name)));
+  handle('catalog', (q, from, free) => (from === 'hugging' ? hugging.search(String(q || ''), !!free) : catalog.search(String(q || ''))));
+  handle('versions', name => (String(name).includes('/') ? hugging : catalog).versions(String(name)));
+  handle('removeModel', async name => { await ollama.remove(String(name)); probes.keep(store.root, String(name)); });
   handle('network', id => (store.get(id)?.messages || []).filter(m => m.id).map(m => ({ reply: m.id, list: chats.trace(m.id)?.network || [] })));
   handle('pc', () => pc());
   handle('tune', (model, values) => { const all = { ...store.settings().tuning }, own = tuning.clean(values); if (Object.keys(own).length) all[model] = own; else delete all[model]; store.settings({ tuning: all }); return own; });

@@ -59,7 +59,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 For you, as a chat app:
 
 - Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
-- Find, download and remove models from ollama.com.
+- Find, download and remove models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. Of Hugging Face only versions that Ollama really accepts are shown. Such a model is tested for chat and tools after the download, and jobs use it only when it passed.
 - Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
 - A long result, such as a log, keeps its beginning and end, and the model can search the rest.
 - Web search and reading pages, folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
@@ -84,6 +84,7 @@ For you, as a chat app:
 - What is summed up in longer work loses details. In `local_job`, files that do not fit are read in parts that do not see each other.
 - Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
 - Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
+- Models on Hugging Face that are cut into several files cannot be loaded, because Ollama does not take them. The test of a new model is short: passing it does not make the model good.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
@@ -93,7 +94,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 ## Layout
 
 - `main.js`: window, IPC, app lifetime
-- `lib/network.js`, `app/network.js`: records every request a reply causes. `lib/catalog.js`, `app/models.js`: the list of models on ollama.com.
+- `lib/network.js`, `app/network.js`: records every request a reply causes. `lib/catalog.js`, `lib/hugging.js`, `app/models.js`: the lists of models on ollama.com and Hugging Face. `lib/probe.js`: the test of a new model.
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
 - `lib/tuning.js`: settings per model, and the defaults for code.

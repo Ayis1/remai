@@ -1,13 +1,15 @@
 // The window with every model Ollama offers.
 const shop = $('shop');
-const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0, tuned: {}, tuning: null };
+const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0, tuned: {}, tuning: null, from: 'ollama', free: false, probes: { done: {}, now: [] } };
+const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
+const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
-function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); if (!M.list?.length && !M.looking) findModels(); }
+function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); if (!M.list?.length && !M.looking) findModels(); }
 
 async function findModels() {
   const turn = ++M.turn;
   M.problem = ''; M.looking = true; drawShop();
-  try { const l = await remai.catalog(M.q); if (turn !== M.turn) return; M.list = l; if (!l.length && !M.q) M.problem = 'The list on ollama.com could not be read.'; }
+  try { const l = await remai.catalog(M.q, M.from, M.free); if (turn !== M.turn) return; M.list = l; if (!l.length && !M.q) M.problem = `The list on ${SITES[M.from]} could not be read.`; }
   catch { if (turn !== M.turn) return; M.list = []; M.problem = 'The list could not be fetched. Check the internet connection.'; }
   M.looking = false; drawShop();
 }
@@ -88,6 +90,10 @@ function drawShop() {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', m.name), el('small', '', `${gb(m.size)}${speedOf(m.name)}${P.totals[m.name] ? ` · ${fmt.n(P.totals[m.name].replies)} replies, ${fmt.n(P.totals[m.name].tokens)} tokens written` : ''}`));
     row.append(info, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }));
+    if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
+      const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
+      if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; row.insertBefore(b, row.lastChild); }
+    }
     if (m.name === S.model) row.insertBefore(el('small', 'fit good', 'In use'), row.lastChild);
     else { const b = el('button', 'chip', 'Use'); b.onclick = () => { shop.close(); pick(m.name); }; row.insertBefore(b, row.lastChild); }
     const set = el('button', 'chip', M.tuned[m.name] ? 'Settings, changed' : 'Settings'); set.setAttribute('aria-expanded', M.tuning === m.name); set.onclick = () => { M.tuning = M.tuning === m.name ? null : m.name; drawShop(); };
@@ -108,8 +114,11 @@ function drawShop() {
   input.placeholder = 'Search all models, for example coder'; input.setAttribute('aria-label', 'Search all models'); input.value = M.q; input.spellcheck = false;
   input.oninput = () => { M.q = input.value.trim(); M.looking = true; field.firstChild.replaceWith(alive()); clearTimeout(typingWait); typingWait = setTimeout(findModels, 350); };
   field.append(M.looking ? alive() : icon('search'), input);
-  body.append(el('h3', '', M.q ? 'Found on ollama.com' : 'New on ollama.com'), field);
-  if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ollama.com` : 'Fetching the newest models'));
+  const sites = el('div', 'picks sites'); for (const [k, name] of Object.entries(SITES)) { const b = el('button', 'chip', name); b.setAttribute('aria-pressed', M.from === k); b.onclick = () => { if (M.from === k) return; Object.assign(M, { from: k, list: null, open: null }); findModels(); }; sites.append(b); }
+  if (M.from === 'hugging') { const b = el('button', 'chip', 'Only uncensored'); b.setAttribute('aria-pressed', M.free); b.onclick = () => { M.free = !M.free; findModels(); }; sites.append(b); }
+  body.append(el('h3', '', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'New on ollama.com'), sites, field);
+  if (M.from === 'hugging') body.append(el('p', 'quiet', 'Anyone can put a model here. RemAI tests a model for chat and tools after the download, before jobs can use it.'));
+  if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ${SITES[M.from]}` : 'Fetching the list'));
   else if (M.problem) body.append(emptyState('globe', 'No list to show', M.problem, [['Try again', 'retry', findModels]]));
   else if (M.list && !M.list.length) body.append(emptyState('search', `No model found for “${M.q}”`, 'Try a shorter name, or a word such as coder, vision or small.'));
   for (const m of M.looking ? [] : M.list || []) {
@@ -121,13 +130,13 @@ function drawShop() {
     if (M.open === m.name) {
       const list = el('div', 'versions'), v = M.versions[m.name];
       if (!v) { const w = el('p', 'wait'); w.append(alive(), el('span', '', 'Fetching the sizes')); list.append(w); }
-      else if (!v.length) list.append(el('p', 'quiet', 'There is no version that runs on this PC.'));
+      else if (!v.length) list.append(el('p', 'quiet', m.hugging ? 'Ollama cannot load this one. It is often cut into several files, which Ollama does not take.' : 'There is no version that runs on this PC.'));
       for (const x of v || []) {
         const line = el('div'), [cls, words] = fit(x.size), have = S.models.some(y => y.name === x.tag);
         const get = el('button', 'btn primary', have ? 'Installed' : 'Download');
         get.disabled = have || cls === 'bad' || !!S.pull && !S.pull.finished;
         get.onclick = () => { shop.querySelector('.scroll').scrollTop = 0; download(x.tag); };
-        const info = el('div'); info.append(el('b', '', x.tag.split(':')[1]), el('small', '', gb(x.size)), el('small', 'fit ' + cls, words));
+        const info = el('div'); info.append(el('b', '', x.tag.split(':')[1]), el('small', '', `${gb(x.size)}${x.sees ? ', sees pictures' : ''}`), el('small', 'fit ' + cls, words));
         line.append(info, get); list.append(line);
       }
       box.append(list);
@@ -138,3 +147,4 @@ function drawShop() {
   body.scrollTop = y;
   if (focus) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
+remai.probes().then(p => { M.probes = p; });

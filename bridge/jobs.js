@@ -10,6 +10,7 @@ const { Store } = require('../lib/store');
 const { Ollama, CONTEXT } = require('../lib/ollama');
 const { tuning } = require('../lib/tuning');
 const { card, wanted } = require('../lib/idle');
+const { barred, handy } = require('../lib/probe');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
 const { Projects, modelFor, inside } = require('../lib/projects');
@@ -106,7 +107,7 @@ class Jobs {
     const kind = wish.kind || 'general', { first, planWith } = this.settings(), small = first?.[kind], usual = this.defaultModel(kind);
     if (wish.tools === 'work' && !wish.plan_with && planWith && planWith !== (wish.model || usual) && (await this.ollama.models().catch(() => [])).some(m => m.name === planWith && m.tools)) wish.plan_with = planWith;
     if (!small || wish.model || small === usual || !(wish.plan?.length ? wish.plan.every(s => s.check || wish.check) : wish.check)) return;
-    const have = (await this.ollama.models().catch(() => [])).filter(m => !wish.tools || m.tools).map(m => m.name);
+    const have = (await this.ollama.models().catch(() => [])).filter(m => !barred(this.root, m.name) && (!wish.tools || (m.tools && handy(this.root, m.name)))).map(m => m.name);
     if (have.includes(small) && have.includes(usual)) Object.assign(wish, { model: small, up: usual });
   }
   // The job goes on from an earlier one: what was asked, what came of it, and the same files as they are now.
@@ -265,9 +266,10 @@ class Jobs {
   // Opens the files and checks everything that can be checked before the model is asked.
   async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, new_files = [], look_at = [], topics = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
-    const names = (await this.ollama.models()).map(m => m.name);
+    const names = (await this.ollama.models()).map(m => m.name).filter(n => n === model || !barred(this.root, n));
     model = model || this.defaultModel(kind, names) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
+    if (barred(this.root, model)) throw new Error(barred(this.root, model));
     // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95
     const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? many(this.shared.find(f, 401), f) : [f])))].map(f => {
       const [, name, lines] = /^(.*?)(?::(\d+-\d+(?:,\d+-\d+)*))?$/.exec(f), { bytes, ...whole } = this.shared.open(name);

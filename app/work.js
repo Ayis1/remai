@@ -206,7 +206,7 @@ function modelsPart(p) {
   box.open = W.models === p.id; box.ontoggle = () => { if (box.isConnected) W.models = box.open ? p.id : null; };
   for (const [kind, name] of USES) {
     const line = el('label'), pick = el('select');
-    pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => new Option(m.name, m.name)));
+    pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => { const o = new Option(m.name, m.name), p = M.probes.done[m.name]; o.disabled = fromHugging(m.name) && !p?.chat; return o; }));
     pick.value = S.models.some(m => m.name === p.models?.[kind]) ? p.models[kind] : '';
     pick.onchange = async () => { await remai.projectModel(p.id, kind, pick.value); loadProjects(); };
     line.append(name, pick); picks.append(line);

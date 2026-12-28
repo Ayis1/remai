@@ -21,6 +21,9 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/ps') return json({ models: [...loaded].map(name => ({ name, expires_at: new Date(Date.now() + 3e5).toISOString() })) });
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'thinking'], parameters: 'temperature   1\ntop_k   20', details: { quantization_level: 'Q4_K_M', family: 'test' }, model_info: { 'general.parameter_count': 1e9, 'x.block_count': 32, 'x.context_length': 262144 } });
   if (req.url.startsWith('/search')) return res.end(/q=coder/.test(req.url) ? shopItem('big-coder', 'For code') : shopItem('delta', 'A &amp; new <b>one</b>') + shopItem('vec', 'x', 'embedding'));
+  if (req.url.startsWith('/api/models?')) { const one = (id, files, more) => ({ id, downloads: 4321, tags: ['gguf'], gated: false, pipeline_tag: 'text-generation', siblings: files.map(rfilename => ({ rfilename })), ...more }); return json(/uncensored/.test(req.url) ? [one('free/Wild-GGUF', ['Wild-Q4_K_M.gguf'], { tags: ['gguf', 'uncensored', 'base_model:x/Wild'] })] : [one('some/Tame-GGUF', ['Tame-Q4_K_M.gguf', 'mmproj-F16.gguf', 'Tame-Q8_0.gguf', 'Tame-Q2_K.gguf']), one('some/Parts', ['P-Q4_K_M-00001-of-00002.gguf']), one('some/Draws-GGUF', ['D-Q4_0.gguf'], { pipeline_tag: 'text-to-image' }), one('some/Asks-GGUF', ['A-Q4_0.gguf'], { gated: 'auto' })]); }
+  if (req.url.startsWith('/api/models/free/Wild-GGUF')) return json({ siblings: ['Wild-Q4_K_M.gguf', 'Wild-Q8_0.gguf', 'Wild-Q2_K.gguf'].map(rfilename => ({ rfilename })) });
+  if (req.url.startsWith('/v2/free/Wild-GGUF/manifests/')) { if (/Q8/.test(req.url)) { res.statusCode = 400; return json({ error: 'sharded' }); } return json({ layers: [{ digest: req.url, mediaType: 'application/vnd.ollama.image.model', size: 4e9 }, { digest: 'p', mediaType: 'application/vnd.ollama.image.projector', size: 5e8 }] }); }
   if (req.url === '/library/big-coder/tags') return res.end(['big-coder:latest latest', 'big-coder:7b latest', 'big-coder:7b-mlx MLX'].map(x => `<b>${x}</b> aaaaaaaaaaa${x.includes('mlx') ? 'c' : 'a'} • 4.7GB • 32K context window • Text`).join(' ') + ' big-coder:900b bbbbbbbbbbbb • 500GB • 32K context window');
   if (req.url === '/api/pull') { for (let i = 1; i <= 4; i++) { res.write(JSON.stringify({ status: 'x', total: 4e9, completed: i * 1e9 }) + '\n'); await wait(100); } models.push(b.model); return res.end(JSON.stringify({ status: 'success' }) + '\n'); }
   if (req.url === '/api/delete') { models.splice(models.indexOf(b.model), 1); return json({}); }
@@ -51,7 +54,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   const base = `http://127.0.0.1:${server.address().port}`;
-  const h = harness({ REMAI_VRAM: String(16 * 1024 ** 3), REMAI_OLLAMA: base, REMAI_CATALOG: base });
+  const h = harness({ REMAI_VRAM: String(16 * 1024 ** 3), REMAI_OLLAMA: base, REMAI_CATALOG: base, REMAI_HUGGING: base });
   h.run(async () => {
     let page = await h.start();
     const { step } = h;
@@ -189,6 +192,11 @@ server.listen(0, '127.0.0.1', () => {
     await page.fill('.tune input', '0.4'); await page.locator('.tune textarea').focus(); await until(async () => { const t = (await remai.settings({})).tuning?.['big-coder:7b']; return t?.temperature === 0.4 && t.extra === 'Be brief.'; }); await h.shot('tune'); await page.fill('.tune input', ''); await page.fill('.tune textarea', ''); await page.locator('.tune input').focus(); await until(async () => !(await remai.settings({})).tuning['big-coder:7b']); await row.locator('text=Settings').click();
     await row.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click();
     await until(() => !/big-coder:7b/.test(document.querySelector('#shop').textContent)); assert.equal(models.length, 3);
+    // Hugging Face: only what Ollama can load, and a test before jobs may use it.
+    await page.fill('#shop input', ''); await page.click('.sites >> text=Hugging Face'); await until(() => /Popular on Hugging Face now.*some\/Tame-GGUF.*4,321 downloads/s.test(document.querySelector('#shop').innerText)); assert.ok(!/Parts|Draws|Asks/.test(await text('#shop')));
+    await page.click('text=Only uncensored'); await until(() => /free\/Wild-GGUF.*Made from x\/Wild.*uncensored/s.test(document.querySelector('#shop').innerText)); await page.locator('.entry.model button', { hasText: 'free/Wild-GGUF' }).click(); await until(() => /Q4_K_M\s*4\.5 GB, sees pictures/.test(document.querySelector('.versions')?.innerText)); assert.ok(!/Q8|Q2/.test(await text('.versions'))); await h.shot('12c-hugging');
+    await page.locator('.versions .btn').first().click(); await until(() => /hf\.co\/free\/Wild-GGUF:Q4_K_M\s[\s\S]*Did not pass the test, so jobs cannot use it\. It did not answer/.test(document.querySelector('#shop').innerText), null, 15000); assert.equal((await page.evaluate(() => remai.probes())).done['hf.co/free/Wild-GGUF:Q4_K_M'].chat, false); await h.shot('12d-tested');
+    const wild = page.locator('#shop .entry', { hasText: 'hf.co/free' }).first(); await wild.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click(); await until(async () => !Object.keys((await remai.probes()).done).length); await page.click('.sites >> text=ollama.com');
     await page.keyboard.press('Escape');
     step('finds, downloads and deletes a model');
 

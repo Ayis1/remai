@@ -30,6 +30,7 @@ class Trial {
     const settings = read(at('settings.json'), {}), put = (f, v) => writeJson(path.join(this.den, f), v); fs.mkdirSync(path.join(this.den, 'rules'), { recursive: true });
     put('settings.json', { tuning: settings.tuning, model: settings.model, jobModel: settings.jobModel, codeModel: settings.codeModel, auditModel: settings.auditModel });
     put('projects.json', project ? [{ ...project, folder, edit: true }] : []); put('shared.json', { folders: [folder] });
+    put('probes.json', read(at('probes.json'), {}));
     if (project && fs.existsSync(at('rules', project.id + '.json'))) fs.copyFileSync(at('rules', project.id + '.json'), path.join(this.den, 'rules', project.id + '.json'));
     const jobs = new Jobs(this.den, { folder }); jobs.line = new Line(root); jobs.rank = 2; jobs.start = () => {}; return jobs;
   }

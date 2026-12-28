@@ -246,6 +246,7 @@ function begin(chat) {
 }
 
 remai.onEvent(e => {
+  if (e.type === 'probed') { lookAtProbes(); return; }
   if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
   if (e.type === 'loading') {
     P.loading = e.on ? { model: e.model, since: Date.now() } : P.loading?.model === e.model ? null : P.loading;

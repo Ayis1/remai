@@ -19,6 +19,7 @@ const { print } = require('../lib/circles');
 const checks = require('../lib/checks');
 const copy = require('../lib/copy');
 const game = require('../lib/unreal');
+const { barred, handy } = require('../lib/probe');
 
 const HOUR = 3600000, STILL = 3; // rounds without anything new before an attempt is given up
 const SMALL = 3; // rounds a smaller model gets before the usual one takes over
@@ -39,8 +40,10 @@ const gist = t => print(t.replace(/\d+([.,:]\d+)*/g, '#').replace(/\s+/g, ' '));
 // Everything that can be refused is refused here, while Claude is still listening.
 async function prepare(jobs, wish) {
   if (await jobs.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
-  const all = await jobs.ollama.models(), names = all.map(m => m.name), model = wish.model || jobs.defaultModel(wish.kind, names) || names[0];
+  const all = (await jobs.ollama.models()).filter(m => m.name === wish.model || !barred(jobs.root, m.name)), names = all.map(m => m.name), model = wish.model || jobs.defaultModel(wish.kind, names) || names[0];
   if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
+  if (barred(jobs.root, model)) throw new Error(barred(jobs.root, model));
+  if (!handy(jobs.root, model)) throw new Error(`${model} did not pass RemAI's test with tools, and this job needs them.`);
   if (!all.find(m => m.name === model).tools) throw new Error(`${model} cannot use tools, and this job needs them. These can: ${all.filter(m => m.tools).map(m => m.name).join(', ') || 'none that is installed'}.`);
   if (wish.plan_with && !all.find(m => m.name === wish.plan_with)?.tools) throw new Error(`${wish.plan_with} cannot make the plan, because it ${names.includes(wish.plan_with) ? 'cannot use tools' : 'is not installed'}.`);
   const project = jobs.projects.add(jobs.from.folder); if (!project) throw new Error('This works on a project, and Claude is not working in one now.');

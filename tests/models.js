@@ -67,6 +67,15 @@ server.listen(0, '127.0.0.1', async () => {
   const { scores } = require('../lib/trial'), known2 = {}, res = { 'big:9b': {}, 'small:1b': {} }; for (let i = 0; i < 8; i++) { known2[i] = { kind: 'code', how: 'checked' }; res['big:9b'][i] = { points: i < 7 ? 1 : 0, ms: 9000 }; res['small:1b'][i] = { points: i < 5 ? 1 : 0, ms: 1000 }; }
   const sc = () => scores({ results: res, cases: known2 }, { codeModel: 'big:9b' }, ['big:9b', 'small:1b']).code; assert.deepEqual([sc().best, sc().first], [undefined, 'small:1b']); for (let i = 0; i < 8; i++) res['small:1b'][i].points = 1; assert.deepEqual([sc().best, sc().first], ['small:1b', undefined]); delete res['small:1b'][7]; delete res['small:1b'][6]; delete res['small:1b'][5]; delete res['small:1b'][4]; assert.equal(sc().best, undefined, 'four jobs say too little');
   console.log('ok - earlier jobs are done again as the project was then, scored, and a model is suggested');
+  { // A model from Hugging Face is tried before a job may use it.
+    const { probe, keep } = require('../lib/probe'); process.env.REMAI_OLLAMA = env.REMAI_OLLAMA; const { Ollama } = require('../lib/ollama'), name = 'hf.co/x/Wild-GGUF:Q4_K_M'; sizes[name] = 1; set({ codeModel: name });
+    const like = (tool, end) => b => (b.messages.at(-1).role === 'tool' ? say(end) : b.tools ? tool : say('Paris.')), test = async a => { answers = { [name]: a }; const r = await probe(new Ollama(), name); return [r.chat, r.tools, r.why]; };
+    assert.deepEqual(await test(() => say('<|im_end|> blah')), [false, false, 'It did not answer a simple question properly.']); assert.deepEqual((await test(like(say('I cannot read notes.')))).slice(0, 2), [true, false]); assert.equal((await test(like(use('read_note', { name: 'shopping' }), 'Nothing.')))[1], false);
+    const job = more => call('local_job', { task: 'Hello', title: 'Hello', kind: 'code', ...more }, { [name]: [say('Hi.')], 'big:9b': [say('Hi.')], 'small:1b': [say('Hi.')], 'planner:5b': [say('Hi.')] });
+    assert.match(await job({ model: name }), /^ERROR hf\.co.*has not been tested yet/); assert.doesNotMatch(await job({}), /by hf\.co/, 'the default is passed over'); keep(data, name, { chat: true, tools: false, why: '' }); assert.match(await job({}), /by hf\.co/);
+    assert.match(await goal({ model: name }, {}), /^ERROR hf\.co.*did not pass RemAI's test with tools/); assert.deepEqual(await test(like(use('read_note', { name: 'shopping' }), 'Apples, soap and candles.')), [true, true, '']); set({}); delete sizes[name];
+  }
+  console.log('ok - a model from Hugging Face is tested before jobs use it');
   console.log('all passed'); await client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });
