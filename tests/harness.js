@@ -20,12 +20,12 @@ function harness(extraEnv = {}) {
       ? { executablePath: path.resolve(packed), args, env }
       : { executablePath: require('electron'), args: [root, ...args], env });
     const page = h.page = await h.app.firstWindow();
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(10000);
     page.on('pageerror', e => h.problems.push(e.message));
     page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
     h.until = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
-    h.ask = async text => { await page.fill('#input', text); await page.keyboard.press('Enter'); await page.waitForSelector('.reply'); };
+    h.ask = async text => { const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };

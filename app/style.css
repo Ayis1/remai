@@ -101,6 +101,10 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .item:hover .more, .item:focus-within .more { display: grid; }
 .item.busy::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 15px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
 .item input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); outline: 0; }
+.row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 99px; text-align: left; white-space: nowrap; transition: background .2s; }
+.row:hover { background: var(--see); }
+.row .i { color: var(--soft); }
+.item.asks::after { background: none; content: "?"; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 9px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; animation: none; }
 #look { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px 0; }
 #swatches { display: flex; gap: 3px; }
 #swatches button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 10px; transition: .15s ease-out; }
@@ -172,6 +176,31 @@ code { font: 13px/1.65 'Cascadia Code', Consolas, monospace; }
 .hljs-title, .hljs-name, .hljs-section { color: light-dark(#1d5fd1, #8ab8ff); }
 .hljs-deletion { color: var(--bad); }
 
+/* Tool steps */
+.parts > .md.text { margin-bottom: 14px; }
+.parts > :last-child { margin-bottom: 0; }
+.step { margin-bottom: 12px; font-size: 14px; }
+.step summary { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); list-style: none; cursor: pointer; transition: .15s ease-out; }
+.step summary:hover { border-color: var(--soft); }
+.step summary .i { color: var(--soft); }
+.step b { flex: none; font-weight: 500; }
+.step .what { flex: 1; min-width: 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step .end { flex: none; color: var(--soft); font-size: 13px; }
+.step .running .i { color: var(--accent); animation: pulse 1.4s infinite; }
+.step :is(.failed, .refused) .end { color: var(--bad); }
+.step h4 { margin: 12px 4px 4px; font-size: 13px; font-weight: 500; color: var(--soft); }
+.step pre, .ask pre { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--sunken); font: 12.5px/1.6 'Cascadia Code', Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask { padding: 16px 18px; border: 2px solid var(--accent); border-radius: 20px; background: var(--surface); font-size: 14.5px; }
+.ask h4 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; font-size: 15.5px; font-weight: 600; letter-spacing: -.02em; color: var(--text); }
+.ask p { margin: 0 0 10px; color: var(--soft); }
+.ask dl { max-height: 300px; overflow: auto; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sunken); }
+.ask dt { font-size: 12.5px; color: var(--soft); }
+.ask dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask dd:last-child { margin: 0; }
+.ask dl:empty { display: none; }
+.answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.answers .btn { height: 36px; }
+
 /* Composer */
 #dock { flex: none; }
 #hello { display: none; margin: 0 0 28px; text-align: center; font-weight: 600; font-size: clamp(32px, 4.200vw, 48px); line-height: 1.08; letter-spacing: -.045em; }
@@ -198,7 +227,7 @@ main { isolation: isolate; }
 /* Panel */
 #panel {
   --load: light-dark(#c9447f, #e24d8b); --read: light-dark(#257de0, #338ced);
-  --think: light-dark(#c98400, #d28e05); --answer: light-dark(#1f7a4d, #2ca36c);
+  --think: light-dark(#c98400, #d28e05); --answer: light-dark(#1f7a4d, #2ca36c); --tools: light-dark(#7a4fd8, #a184f5);
   width: 356px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); font-size: 14px; line-height: 1.5;
 }
 .no-panel #panel { display: none; }
@@ -227,7 +256,7 @@ main { isolation: isolate; }
 .spark .tip { position: absolute; top: -34px; padding: 5px 10px; border-radius: 10px; background: var(--text); color: var(--canvas); font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: var(--pop); }
 .phases { display: flex; gap: 2px; height: 10px; margin-bottom: 10px; }
 .phases i { min-width: 2px; flex-basis: 0; border-radius: 3px; }
-i.load { background: var(--load); } i.read { background: var(--read); } i.think { background: var(--think); } i.answer { background: var(--answer); }
+i.load { background: var(--load); } i.read { background: var(--read); } i.think { background: var(--think); } i.answer { background: var(--answer); } i.use { background: var(--tools); }
 .key { margin: 0; padding: 0; list-style: none; }
 .key li { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
 .key i { width: 10px; height: 10px; border-radius: 50%; }
@@ -284,6 +313,35 @@ button.text { padding: 0; color: var(--accent); font-size: 14px; font-weight: 50
 progress { display: block; appearance: none; width: calc(100% - 24px); height: 6px; margin: 6px 12px; }
 progress::-webkit-progress-bar { background: var(--sunken); border-radius: 99px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+
+/* Connectors and skills */
+dialog { width: 620px; max-width: calc(100vw - 48px); max-height: min(720px, calc(100vh - 72px)); padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--canvas); color: var(--text); box-shadow: var(--pop); overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog header { display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 10px 24px; }
+dialog h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.035em; }
+dialog .scroll { overflow-y: auto; padding: 0 24px 24px; }
+dialog h3 { margin: 24px 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+dialog h3:first-child { margin-top: 4px; }
+dialog .quiet { margin-bottom: 12px; }
+dialog .bad { color: var(--bad); }
+.entry { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 12px 14px 12px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.entry > div { flex: 1; min-width: 0; line-height: 1.45; }
+.entry b { display: block; font-weight: 500; }
+.entry small { display: block; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+.entry small.bad { color: var(--bad); }
+.entry summary { width: fit-content; color: var(--soft); font-size: 13px; cursor: pointer; }
+.entry small.two { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.switch { flex: none; width: 44px; height: 26px; padding: 3px; border-radius: 99px; background: var(--line); transition: background .2s; }
+.switch::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: translate .3s var(--bounce); }
+.switch[aria-checked=true] { background: var(--accent); }
+.switch[aria-checked=true]::before { translate: 18px 0; }
+.add { padding: 14px; border: 1px dashed var(--line); border-radius: 18px; }
+.add :is(textarea, input) { width: 100%; padding: 10px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); outline: 0; resize: vertical; font-size: 14.5px; }
+.add :is(textarea, input):focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.add div { display: flex; gap: 8px; margin-top: 8px; }
+.add input { flex: 1; min-width: 0; height: 40px; }
+.add p { margin: 10px 4px 0; font-size: 14px; }
 
 /* A new theme or accent opens in a circle from what was clicked */
 .theme-change * { transition: none !important; }

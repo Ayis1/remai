@@ -106,8 +106,8 @@ function speedChart(points, average) {
 function timeline(m) {
   const wait = Math.max(0, (m.firstMs || 0) - (m.loadMs || 0) - (m.promptMs || 0));
   const parts = m.loadMs == null
-    ? [['Loading and reading', m.firstMs, 'read'], ['Thinking', m.thinkMs, 'think'], ['Answering', m.answerMs, 'answer']]
-    : [['Loading the model', m.loadMs, 'load'], ['Reading your message', m.promptMs + wait, 'read'], ['Thinking', m.thinkMs, 'think'], ['Answering', m.answerMs, 'answer']];
+    ? [['Loading and reading', m.firstMs, 'read'], ['Thinking', m.thinkMs, 'think'], ['Using tools', m.toolMs, 'use'], ['Answering', m.answerMs, 'answer']]
+    : [['Loading the model', m.loadMs, 'load'], ['Reading your message', m.promptMs + wait, 'read'], ['Thinking', m.thinkMs, 'think'], ['Using tools', m.toolMs, 'use'], ['Answering', m.answerMs, 'answer']];
   const box = el('div');
   const bar = el('div', 'phases');
   const key = el('ul', 'key');
@@ -148,10 +148,12 @@ function drawStats() {
       ['Reading speed', m.promptMs && m.promptTokens ? `${fmt.n((m.promptTokens - (m.cached || 0)) / (m.promptMs / 1000))} tokens/s` : null],
       ['Written', fmt.n(m.tokens)],
       ['Thinking', fmt.n(m.thinking)], ['Answer', fmt.n(m.answer)],
+      ['Asking for tools', m.asking ? fmt.n(m.asking) : null, 'What the model wrote to call a tool. The Tokens tab shows it.'],
+      ['Rounds', m.rounds > 1 ? fmt.n(m.rounds) : null, 'The model runs again after each tool, and reads everything again'],
       ['Hidden control tokens', fmt.n(m.control), 'Markers such as the end of thinking. The Tokens tab shows them.'],
       ['Average certainty', m.sure == null ? null : fmt.pct(m.sure), 'The average chance the model gave to the token it picked']])));
     if (P.details) {
-      const used = (m.promptTokens || 0) + m.tokens;
+      const used = m.context ?? (m.promptTokens || 0) + m.tokens;
       out.push(section('Chat memory', meter('Context used', used, P.details.context, `${fmt.n(used)} of ${fmt.n(P.details.context)}`)));
     }
   } else {
@@ -211,7 +213,7 @@ function drawStats() {
 }
 
 /* ---------- Tokens ---------- */
-const PHASE = { t: 'Thinking', a: 'Answer', c: 'Control' };
+const PHASE = { t: 'Thinking', a: 'Answer', u: 'Asking for a tool', c: 'Control' };
 
 function tokenSpan(t, i) {
   const [text, phase, , p] = t;
@@ -278,7 +280,7 @@ function drawRaw() {
   };
   if (!P.trace?.request) { $('panel-body').replaceChildren(el('p', 'quiet', 'Send a message to see the exact request.')); return; }
   $('panel-body').replaceChildren(
-    block('Sent to the model', 'The exact request, with the whole chat so far. RemAI adds no hidden instructions.', P.trace.request),
+    block('Sent to the model', 'The exact last request, with the whole chat so far. RemAI adds the system message and the tools only when tools are on.', P.trace.request),
     P.trace.final ? block('Reported back', 'The last message from Ollama. Durations are in nanoseconds.', P.trace.final)
       : el('p', 'quiet', isLive() ? 'The closing report arrives when the reply is done.' : 'The reply ended without a closing report.'));
 }
@@ -310,10 +312,10 @@ function panelEvent(e) {
     return;
   }
   if (!P.trace || e.reply !== P.trace.id && e.reply?.id !== P.trace.id) return;
-  if (e.type === 'request') { P.trace.request = e.request; drawPanel(true); }
+  if (e.type === 'request') { P.trace.request = e.request; P.trace.toolMs = e.toolMs; (P.trace.rounds ||= [])[e.start ? P.trace.rounds.length : 0] = e.start; drawPanel(P.tab === 'raw'); }
   if (e.type === 'delta') {
     P.trace.tokens.push(...e.tokens);
     if (!panelQueued) { panelQueued = true; setTimeout(() => { panelQueued = false; drawPanel(); }, 120); }
   }
-  if (e.type === 'done') { P.trace.final = e.final; P.trace.endedMs = e.endedMs; drawPanel(P.tab === 'raw'); }
+  if (e.type === 'done') { P.trace.final = e.final; P.trace.endedMs = e.endedMs; P.trace.toolMs = e.toolMs; drawPanel(P.tab === 'raw'); }
 }

@@ -36,7 +36,7 @@ h.run(async () => {
   await page.locator('#models > button', { hasText: OTHER }).click();
   await ask('Which word did I ask you to print? Only the word.');
   await finished(LONG);
-  assert.match(await page.locator('.reply > .md').last().textContent(), /hello/i);
+  assert.match(await page.locator('.reply .md.text').last().textContent(), /hello/i);
   await page.click('#model'); await page.waitForTimeout(600);
   await shot('7-switched');
   step('switched model remembers the chat');

@@ -114,7 +114,7 @@ server.listen(0, '127.0.0.1', () => {
 
     await page.click('#new');
     await ask('slow please');
-    await until(() => document.querySelectorAll('.reply.live').length && document.querySelector('.thought .md').textContent.length > 20);
+    await until(() => document.querySelectorAll('.reply.live').length && document.querySelector('.thought .md')?.textContent.length > 20);
     await page.keyboard.press('Control+2');
     await wait(900);
     assert.ok(loaded.has('alpha:1b'), 'a model that is writing is not unloaded');

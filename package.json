@@ -9,17 +9,19 @@
     "start": "electron .",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
-    "test": "node tests/ui.js",
+    "test": "node tests/ui.js && node tests/tools.js",
     "test:real": "node tests/real.js"
   },
   "dependencies": {
     "@fontsource-variable/lexend": "^6.0.1",
     "@highlightjs/cdn-assets": "^11.13.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "dompurify": "^3.5.2",
     "marked": "^18.4.4"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
+    "@modelcontextprotocol/server": "^2.6.0",
     "electron": "^45.8.2",
     "playwright-core": "^1.66.1"
   }

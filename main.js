@@ -1,16 +1,19 @@
 // Window, IPC and app lifetime. Chat logic lives in lib/.
-const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
 const path = require('path');
 const { Store } = require('./lib/store');
 const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Machine } = require('./lib/machine');
+const { Connectors } = require('./lib/connectors');
+const { Skills } = require('./lib/skills');
+const { Toolbox } = require('./lib/toolbox');
 
 if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
-let win, store, ollama, chats, machine;
+let win, store, ollama, chats, machine, connectors, skills;
 
 const overlay = () => ({
   color: '#00000000',
@@ -49,7 +52,7 @@ app.on('before-quit', e => {
   cleaned = true;
   chats.stopAll();
   machine.stop();
-  Promise.race([ollama.unloadUsed(), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
+  Promise.race([Promise.all([ollama.unloadUsed(), connectors.close()]), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
 });
 
 app.whenReady().then(() => {
@@ -57,9 +60,14 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'));
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
   ollama = new Ollama();
-  chats = new Chats(store, ollama, event => {
-    if (win && !win.isDestroyed()) win.webContents.send('event', event);
+  const emit = event => { if (win && !win.isDestroyed()) win.webContents.send('event', event); };
+  const openUrl = url => (process.env.REMAI_DATA ? emit({ type: 'open-url', url }) : shell.openExternal(url)); // tests sign in by themselves
+  skills = new Skills(app.getPath('userData'));
+  connectors = new Connectors(app.getPath('userData'), {
+    vault: { seal: t => safeStorage.encryptString(t).toString('base64'), open: t => safeStorage.decryptString(Buffer.from(t, 'base64')) },
+    openUrl, changed: () => emit({ type: 'connectors' })
   });
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills }), emit);
 
   machine = new Machine(chats.emit);
 
@@ -81,6 +89,21 @@ app.whenReady().then(() => {
   handle('details', model => ollama.details(model));
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
+  handle('decide', (step, answer) => chats.decide(step, answer));
+  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], searchKey: !!connectors.searchKey() }));
+  handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
+  handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
+  handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
+  handle('toggleConnector', (name, on) => connectors.toggle(name, on));
+  handle('connect', name => connectors.connect(name, true));
+  handle('forget', key => store.settings({ allowed: (store.settings().allowed || []).filter(k => k !== key) }));
+  handle('toggleSkill', (name, on) => { const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });
+  handle('addSkill', async () => {
+    const folder = process.env.REMAI_TEST_SKILL || (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] })).filePaths[0];
+    return folder ? skills.add(folder) : null;
+  });
+  handle('searchKey', key => { connectors.searchKey(String(key).trim()); });
+  handle('openSkills', () => shell.openPath(skills.dir));
   handle('settings', patch => store.settings(patch));
 
   handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });

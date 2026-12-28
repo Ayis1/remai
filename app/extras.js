@@ -1,0 +1,128 @@
+// The window for connectors, skills and what is always allowed.
+const box = $('extras');
+$('open-extras').onclick = () => { X.found = null; box.showModal(); drawExtras(); };
+box.onclick = e => { if (e.target === box) box.close(); };
+const X = { data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
+
+async function drawExtras() {
+  const d = X.data = await remai.extras();
+  S.connected = d.connectors.some(c => c.on);
+  controls();
+  if (!box.open) return;
+  const typing = document.activeElement?.dataset.keep;
+  const top = box.querySelector('.scroll')?.scrollTop || 0;
+  const head = el('header');
+  const close = el('button', 'icon glass'); close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => box.close();
+  head.append(el('h2', '', 'Connectors and skills'), close);
+  const body = el('div', 'scroll');
+  body.append(...connectorsPart(d), ...skillsPart(d), ...searchPart(d), ...allowedPart(d));
+  box.replaceChildren(head, body);
+  body.scrollTop = top;
+  if (typing) box.querySelector(`[data-keep=${typing}]`)?.focus();
+}
+const act = (text, fn, cls = 'chip') => { const b = el('button', cls, text); b.onclick = async () => { b.disabled = true; try { await fn(); } finally { drawExtras(); } }; return b; };
+function toggle(on, label, fn) {
+  const b = el('button', 'switch'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', label);
+  b.onclick = async () => { b.setAttribute('aria-checked', !on); await fn(!on); drawExtras(); };
+  return b;
+}
+function removeButton(label, fn) {
+  const b = iconButton('trash', label);
+  b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.className = 'chip bad'; b.replaceChildren('Remove?'); return; } await fn(); drawExtras(); };
+  return b;
+}
+const clearError = e => e.message.replace(/^Error invoking remote method '\w+': (\w*Error: )?/, '');
+
+const STATE = { idle: 'Connects when it is needed', connecting: 'Connecting', 'sign-in': 'Needs you to sign in', off: 'Off' };
+function connectorsPart(d) {
+  const out = [el('h3', '', 'Connectors'), el('p', 'quiet', 'Give the model tools from other apps and services. These are MCP servers, the same kind Claude uses. RemAI asks you before it uses one.')];
+  for (const c of d.connectors) {
+    const row = el('div', 'entry');
+    const info = el('div');
+    info.append(el('b', '', c.name), el('small', '', c.where));
+    const state = el('small', c.state === 'failed' ? 'bad' : '', c.state === 'failed' ? `Did not connect: ${c.problem}` : c.state === 'ready' ? '' : STATE[c.state]);
+    if (c.state === 'ready') {
+      const t = el('details'); t.append(el('summary', '', `Connected, ${c.tools.length} ${c.tools.length === 1 ? 'tool' : 'tools'}`), el('small', '', c.tools.map(x => x.title).join(', ')));
+      info.append(t);
+    } else info.append(state);
+    row.append(info);
+    if (c.state === 'sign-in') row.append(act('Sign in', () => remai.connect(c.name)));
+    if (c.state === 'failed') row.append(act('Try again', () => remai.connect(c.name)));
+    row.append(removeButton(`Remove ${c.name}`, () => remai.removeConnector(c.name)), toggle(c.on, c.name, on => remai.toggleConnector(c.name, on)));
+    out.push(row);
+  }
+  out.push(X.found ? reviewCard() : addForm());
+  return out;
+}
+function addForm() {
+  const form = el('form', 'add');
+  const text = el('textarea'); text.dataset.keep = 'text'; text.rows = 2; text.spellcheck = false; text.value = X.text;
+  text.placeholder = 'Paste an https address, a command, or a connector setup made for Claude'; text.setAttribute('aria-label', 'Connector');
+  text.oninput = () => { X.text = text.value; };
+  const name = el('input'); name.dataset.keep = 'name'; name.placeholder = 'Name (optional)'; name.value = X.name; name.oninput = () => { X.name = name.value; };
+  const line = el('div'); line.append(name, el('button', 'btn primary', 'Check'));
+  form.append(text, line);
+  if (X.problem) form.append(el('p', 'bad', X.problem));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    X.problem = '';
+    try { X.found = await remai.readConnector(X.name, X.text); if (!X.found.length) throw new Error('There is no connector in that.'); }
+    catch (err) { X.found = null; X.problem = clearError(err); }
+    drawExtras();
+  };
+  return form;
+}
+function reviewCard() {
+  const card = el('div', 'ask');
+  card.append(el('h4', '', `Add ${X.found.map(f => f.name).join(', ')}?`));
+  for (const f of X.found) {
+    card.append(el('p', '', f.command ? 'This runs a program on your PC with the same rights as you. It can read your files and use the internet. Only add it if you trust who made it:' : 'This sends what the model asks for to this address:'), el('pre', '', f.command || f.url));
+    if (f.secrets.length) card.append(el('p', '', `It gets these settings from you: ${f.secrets.join(', ')}. They are saved encrypted on this PC.`));
+  }
+  const row = el('div', 'answers');
+  row.append(act(X.busy ? 'Adding' : 'Add', async () => {
+    X.busy = true;
+    try { await remai.addConnector(X.name, X.text); X.name = X.text = ''; } catch (e) { X.problem = clearError(e); }
+    X.found = null; X.busy = false;
+  }, 'btn primary'), act('Cancel', async () => { X.found = null; }));
+  if (X.busy) for (const b of row.children) b.disabled = true;
+  card.append(row);
+  return card;
+}
+
+function skillsPart(d) {
+  const out = [el('h3', '', 'Skills'), el('p', 'quiet', 'Instructions the model reads when a task calls for them, in the same format as Claude skills. RemAI reads the text and never runs scripts that come with a skill.')];
+  for (const s of d.skills) {
+    const row = el('div', 'entry'), info = el('div');
+    const about = el('small', 'two', s.description); about.title = s.description;
+    info.append(el('b', '', s.name), about);
+    row.append(info, toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
+    out.push(row);
+  }
+  const line = el('div', 'answers');
+  line.append(act('Add a skill folder', async () => { X.skillProblem = ''; try { await remai.addSkill(); } catch (e) { X.skillProblem = clearError(e); } }), act('Open the skills folder', () => remai.openSkills()));
+  out.push(line);
+  if (X.skillProblem) out.push(el('p', 'bad', X.skillProblem));
+  return out;
+}
+
+function searchPart(d) {
+  const about = el('p', 'quiet', 'Searches and pages go through Exa. It works without an account, up to a limit that several searches in a row can reach. A free key from dashboard.exa.ai raises it. The key is saved encrypted on this PC.');
+  if (d.searchKey) { const row = el('div', 'entry'), info = el('div'); info.append(el('b', '', 'Your Exa key is in use')); row.append(info, removeButton('Remove the key', () => remai.searchKey(''))); return [el('h3', '', 'Web search'), about, row]; }
+  const form = el('form', 'add'), line = el('div'), key = el('input');
+  key.type = 'password'; key.dataset.keep = 'key'; key.placeholder = 'Exa key (optional)'; key.value = X.key || ''; key.oninput = () => { X.key = key.value; };
+  line.append(key, el('button', 'btn primary', 'Save')); line.style.marginTop = 0; form.append(line);
+  form.onsubmit = async e => { e.preventDefault(); if (!key.value.trim()) return; await remai.searchKey(key.value); X.key = ''; drawExtras(); };
+  return [el('h3', '', 'Web search'), about, form];
+}
+
+function allowedPart(d) {
+  if (!d.allowed.length) return [];
+  return [el('h3', '', 'Always allowed'), ...d.allowed.map(key => {
+    const [server, tool] = key.split('/');
+    const row = el('div', 'entry'), info = el('div');
+    info.append(el('b', '', tool), el('small', '', server));
+    row.append(info, act('Ask again', () => remai.forget(key)));
+    return row;
+  })];
+}

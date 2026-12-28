@@ -9,6 +9,11 @@ const ICONS = {
   look: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM14.7 12a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0z',
   copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
+  globe: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16',
+  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
+  book: 'M5 5.5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
   more: 'M6 12v.01M12 12v.01M18 12v.01',
   down: 'm6 9.5 6 6 6-6',
@@ -29,6 +34,8 @@ const S = {
   models: [],
   model: null,
   think: true,
+  web: false,
+  asking: new Set(),   // conversations waiting for a yes or no
   showThought: true,
   busy: new Set(),     // conversations that are answering
   drafts: new Map(),
@@ -70,33 +77,24 @@ function iconButton(act, label) {
 
 function replyNode(m, writing) {
   const node = el('div', 'reply');
-  const thought = el('details', 'thought');
-  const label = el('summary');
-  label.append(el('span'), icon('down'));
-  thought.append(label, el('div', 'md'));
-  thought.open = S.showThought;
-  thought.firstChild.onclick = () => { S.showThought = !thought.open; remai.settings({ showThought: S.showThought }); };
   const actions = el('div', 'actions');
   actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
-  node.append(thought, el('div', 'wait'), el('div', 'md'), el('div', 'note'), actions);
+  node.append(el('div', 'parts'), el('div', 'wait'), el('div', 'note'), actions);
   updateReply(node, m, writing);
   return node;
 }
 
 function updateReply(node, m, writing) {
-  const [thought, wait, body, note, actions] = node.children;
+  const [parts, wait, note, actions] = node.children;
   node.classList.toggle('live', !!writing);
-  thought.hidden = !m.thinking;
   const st = m.stats;
-  thought.classList.toggle('over', !!m.content);
-  thought.firstChild.firstChild.textContent = writing && !m.content ? 'Thinking'
-    : st?.thinking ? `Thought for ${fmt.s(st.thinkMs)} · ${fmt.n(st.thinking)} tokens` : 'Thought process';
-  if (m.thinking && node.thought !== m.thinking) { markdown(thought.lastChild, m.thinking); node.thought = m.thinking; }
-  wait.hidden = !writing || !!m.content || !!m.thinking;
+  const list = partsOf(m);
+  drawParts(parts, list, m, writing);
+  const last = list.at(-1);
+  wait.hidden = !writing || !!last && !(last.kind === 'tool' && !/asking|running/.test(last.status));
   wait.textContent = S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
-  if (node.shown !== m.content) { markdown(body, m.content); node.shown = m.content; }
   note.className = 'note' + (m.error ? ' bad' : '');
-  note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : !m.content ? 'The model gave no answer.' : '');
+  note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
   note.hidden = !note.textContent;
   const speed = st?.perSecond ?? (m.seconds ? m.tokens / m.seconds : null);
   actions.lastChild.textContent = [m.model, speed && `${fmt.speed(speed)} tokens/s`, st && `${fmt.n(st.tokens)} tokens`, st && fmt.s(st.totalMs)].filter(Boolean).join(' · ');
@@ -170,7 +168,7 @@ async function submit() {
   if (!text.trim()) return;
   if (!S.model) return openModels();
   $('input').value = ''; grow();
-  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think }));
+  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web }));
 }
 function begin(chat) {
   if (!chat) return;
@@ -188,14 +186,20 @@ remai.onEvent(e => {
     refreshModels();
     return;
   }
+  if (e.type === 'connectors') return drawExtras();
+  if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
   panelEvent(e);
   if (e.type === 'delta') {
     if (S.id !== e.id || !S.chat || !live) return;
-    live.message.content += e.text;
-    live.message.thinking += e.thinking;
+    if (e.thinking) writePart(live.message, 'thinking', e.thinking, e.count, e.at);
+    if (e.text) writePart(live.message, 'text', e.text, e.count, e.at);
+    paint();
+  } else if (e.type === 'step') {
+    if (S.id !== e.id || !S.chat || !live) return;
+    live.message.parts[e.index] = e.part;
     paint();
   } else if (e.type === 'done') {
-    S.busy.delete(e.id);
+    S.busy.delete(e.id); S.asking.delete(e.id);
     if (S.id === e.id && S.chat) {
       const keep = follow;
       S.chat.messages[S.chat.messages.length - 1] = e.reply;
@@ -224,9 +228,9 @@ function drawList() {
   for (const c of items) {
     const g = group(c.updatedAt);
     if (g !== last) out.push(el('h3', '', last = g));
-    const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : ''));
+    const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : ''));
     const b = el('button', '', c.title);
-    b.title = c.title;
+    b.title = S.asking.has(c.id) ? `${c.title} (waiting for your answer)` : c.title;
     b.onclick = () => open(c.id);
     const more = iconButton('more', 'Rename or delete');
     more.classList.add('more');
@@ -373,6 +377,11 @@ function controls() {
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
   $('think').setAttribute('aria-pressed', S.think);
+  const tools = S.models.find(m => m.name === S.model)?.tools;
+  $('web').hidden = !tools;
+  $('web').setAttribute('aria-pressed', S.web);
+  $('foot').textContent = [tools && S.web ? 'The model runs on this PC. Its searches go to Exa, a web search service.' : '',
+    tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; }
 
@@ -384,6 +393,7 @@ $('send').onclick = submit;
 $('new').onclick = () => open(null);
 $('search').oninput = drawList;
 $('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
+$('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
@@ -409,7 +419,8 @@ $('thread').onclick = async e => {
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
   if (b.dataset.act === 'look') { showPanel(true); remai.settings({ panel: true }); inspect(node.message); }
-  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think }));
+  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think, web: S.web }));
+  if (b.dataset.answer) { b.closest('.ask').inert = true; remai.decide(b.dataset.step, b.dataset.answer); }
 };
 
 document.addEventListener('click', e => {
