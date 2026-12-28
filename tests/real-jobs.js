@@ -11,6 +11,7 @@ const { Client } = require('@modelcontextprotocol/client');
 const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
 const { undo } = require('../lib/edits');
 const { Projects } = require('../lib/projects');
+const { Line } = require('../lib/line');
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), project = path.join(root, 'shop'), data = path.join(root, 'data');
 const put = (f, t) => { const full = path.join(project, f); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, t); }, text = f => fs.readFileSync(path.join(project, f), 'utf8');
@@ -18,11 +19,12 @@ fs.mkdirSync(data, { recursive: true }); fs.mkdirSync(path.join(project, '.git')
 let mine = {}; try { const s = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'RemAI', 'settings.json'), 'utf8')); for (const k of ['model', 'jobModel', 'codeModel', 'auditModel', 'tuning']) if (s[k]) mine[k] = s[k]; } catch { /* the defaults do */ }
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify(mine)); fs.writeFileSync(path.join(data, 'shared.json'), JSON.stringify({ folders: [project] }));
 const env = { ...process.env, REMAI_DATA: data, REMAI_CLAUDE_HOME: root, CLAUDE_PROJECT_DIR: project, CLAUDE_CODE_SESSION_ID: '' };
+const theirs = new Line(path.join(process.env.APPDATA, 'RemAI')); // the real line: a job here waits for the user's chats, and they for one job
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const open = async () => {
   const client = new Client({ name: 'claude-code', version: '1' }), pipe = new StdioClientTransport({ command: process.execPath, args: [process.env.REMAI_BRIDGE || path.join(__dirname, '..', 'bridge', 'server.js')], env });
   await client.connect(pipe);
-  const use = async (name, args) => { const r = await client.callTool({ name, arguments: args }, { timeout: 15 * 60000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
+  const use = async (name, args) => { const polite = /^local_/.test(name) && args.wait !== false && await theirs.take(); try { const r = await client.callTool({ name, arguments: args }, { timeout: 15 * 60000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; } finally { if (polite) await polite(); } };
   return { client, pipe, use, job: (task, more = {}) => use('local_job', { task, kind: 'general', title: task.slice(0, 40), ...more }), edit: (task, more = {}) => use('local_edit', { task, title: task.slice(0, 40), ...more }), start: async (task, more) => /job (\w{8})/.exec(await use('local_job', { task, kind: 'general', title: task.slice(0, 40), wait: false, ...more }))[1] };
 };
 const records = () => fs.readdirSync(path.join(data, 'jobs')).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(data, 'jobs', f)))).sort((a, b) => b.askedAt - a.askedAt);
@@ -40,7 +42,7 @@ const PARTS = {
     const a = await c.job('Who has the spare key? And what is the name of the owner of the shop? Answer in one short line each.', { files: ['notes/log.md'] }); say('finds a fact, and does not make one up', /Maren/.test(a) && /not|unknown|n't/i.test(a), a);
   },
   async thinking(c, say) {
-    const names = (await (await fetch('http://127.0.0.1:11434/api/tags')).json()).models.map(m => m.name);
+    const names = (await (await fetch('http://127.0.0.1:11434/api/tags')).json()).models.map(m => m.name).filter(n => !process.env.REMAI_ONLY || n.includes(process.env.REMAI_ONLY));
     for (const model of names) for (const [think, more] of [[false, {}], ['low', {}], ['high', { think_limit: 400 }]]) {
       const a = await c.job('A bat and a ball cost 1.10 together. The bat costs 1.00 more than the ball. What does the ball cost? Answer with the amount only.', { model, think, ...more }), s = last();
       say(`${model}, think ${think}${more.think_limit ? `, limit ${more.think_limit}` : ''}`, /0?[.,]05|5 cent/.test(a.split('Local work')[0]), a, { sent: request(s.reply).think, thought: s.stats?.thinking, enough: s.enough, ms: s.ms });

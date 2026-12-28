@@ -10,7 +10,7 @@ h.run(async () => {
   for (const model of ['qwen3.5:9b', 'gemma4:12b']) {
     await page.click('#new');
     await page.click('#model');
-    await page.locator('#models > button', { hasText: model }).click();
+    await page.locator('#models .pick', { hasText: model }).click();
     await h.ask('What is the newest stable Unreal Engine version and when did it come out? Look it up, answer in one sentence.');
     await h.finished(LONG);
     await page.waitForTimeout(500);

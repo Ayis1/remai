@@ -14,7 +14,7 @@ h.run(async () => {
   await until(() => document.querySelector('#model-name').textContent !== 'Choose a model');
   await shot('1-empty-dark'); await shot('1-empty-light', 'light');
   await page.click('#model');
-  await page.locator('#models > button', { hasText: MODEL }).click();
+  await page.locator('#models .pick', { hasText: MODEL }).click();
   await ask('Print hello in Python. Only a code block.');
   await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 80, null, LONG);
   await shot('3-streaming');
@@ -33,7 +33,7 @@ h.run(async () => {
 
   await page.click('#think');
   await page.click('#model');
-  await page.locator('#models > button', { hasText: OTHER }).click();
+  await page.locator('#models .pick', { hasText: OTHER }).click();
   await ask('Which word did I ask you to print? Only the word.');
   await finished(LONG);
   assert.match(await page.locator('.reply .md.text').last().textContent(), /hello/i);
