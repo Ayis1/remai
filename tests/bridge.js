@@ -14,7 +14,7 @@ const sent = [];
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const json = o => res.end(JSON.stringify(o));
-  if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }] });
+  if (req.url === '/api/tags') return json({ models: ['tool:1b', 'code:2b'].map((name, i) => ({ name, size: (i + 1) * 1e9, digest: name, details: {} })) });
   if (req.url === '/api/ps') return json({ models: [] });
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
@@ -36,7 +36,7 @@ server.listen(0, '127.0.0.1', () => {
   fs.mkdirSync(path.join(project, 'src'), { recursive: true });
   const put = (f, t) => fs.writeFileSync(path.join(project, f), t);
   put('src/a.cpp', 'int apple;\n'); put('src/b.cpp', 'int banana;\n'); put('.env', 'KEY=hush'); put('big.txt', ('x'.repeat(99) + '\n').repeat(800)); fs.writeFileSync(path.join(dir, 'outside.txt'), 'not yours');
-  const env = { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_TEST_FOLDER: project };
+  const env = { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_TEST_FOLDER: project, REMAI_CATALOG: `http://127.0.0.1:${server.address().port}` };
   const h = harness(env);
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
@@ -101,6 +101,10 @@ server.listen(0, '127.0.0.1', () => {
       const s = await page.textContent('.step'); assert.match(s, want); assert.ok(!/hush/.test(s));
     }
     step('the local model reads the project and notes from Claude');
+    await page.keyboard.press('Control+m'); await page.click('text=Get more models');
+    await page.locator('.picks select').nth(1).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
+    assert.match(await use('local_job', { task: 'x', code: true }), /Written by code:2b/); assert.match(await use('local_job', { task: 'x' }), /Written by tool:1b/);
+    step('code jobs use the model chosen for them');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);

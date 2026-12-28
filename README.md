@@ -37,3 +37,15 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 - A connector that is a program runs with your rights. RemAI cannot limit what that program itself does.
 
 Tests: `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+
+## Working with Claude
+
+Claude Code on this PC starts `bridge/server.js` as a connector. There is no open port, and the app does not have to be open.
+
+    claude mcp add remai -- node C:\Users\johan\Documents\Projects\remai\bridge\server.js
+
+- `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. Each job is a chat in RemAI that can be watched, stopped and continued. Jobs have no tools and no web.
+- `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
+- `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which the Project button lets the local model read.
+
+`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets, nothing changed. `bridge/jobs.js` splits long files and runs one job at a time. `tests/bridge.js` covers it all. `tools/bench.js` compares models.

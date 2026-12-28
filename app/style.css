@@ -349,6 +349,8 @@ dialog .entry { flex-wrap: wrap; }
 .versions .btn { height: 34px; }
 .versions .quiet { margin: 0; }
 .fit.good { color: light-dark(#0f7350, #5fcf9f) !important; } .fit.mid { color: light-dark(#8a5a00, #e8b04a) !important; } .fit.bad { color: var(--bad) !important; }
+.picks label { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.picks select { height: 36px; max-width: 60%; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); color: var(--text); font: inherit; font-size: 14px; }
 .entry progress { width: 100%; margin: 8px 0 2px; }
 .switch { flex: none; width: 44px; height: 26px; padding: 3px; border-radius: 99px; background: var(--line); transition: background .2s; }
 .switch::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: translate .3s var(--bounce); }
