@@ -32,3 +32,20 @@ function fadeIn(node) {
 // Keeps the running time under way while nothing else changes.
 setInterval(() => { if (live && !document.hidden) paint(); }, 500);
 const running = m => { const s = Math.floor((Date.now() - m.at) / 1000); return s > 0 ? `${s} s` : ''; };
+
+/* ---------- Waiting and finding nothing, the same everywhere ---------- */
+// Grey cards in the shape of what is coming, with a line that says what is going on.
+function loadingCards(words, n = 4) {
+  const box = el('div', 'loading'), line = el('p', 'wait'); line.setAttribute('role', 'status'); line.append(alive(), el('span', '', words)); box.append(line);
+  for (let i = 0; i < n; i++) { const c = el('div', 'ghost'); c.style.animationDelay = `${i * 0.12}s`; c.append(el('i'), el('i'), el('i')); box.append(c); }
+  return box;
+}
+// actions: [[label, icon, function], ...]
+function emptyState(pic, title, words, actions = []) {
+  const box = el('div', 'nothing'), row = el('div', 'answers'); box.setAttribute('role', 'status');
+  for (const [label, p, fn] of actions) { const b = el('button', 'chip'); b.type = 'button'; b.append(icon(p), label); b.onclick = fn; row.append(b); }
+  box.append(icon(pic), el('b', '', title), el('p', '', words)); if (actions.length) box.append(row);
+  return box;
+}
+// A button that shows it is at work: the moving shape and what it is doing.
+function working(b, words) { b.disabled = true; b.classList.add('working'); b.replaceChildren(alive(), words); }

@@ -30,7 +30,9 @@ const server = http.createServer(async (req, res) => {
     else line({ message: { content: 'ok' }, done: false });
     line({ message: { content: '' }, done: true, done_reason: 'stop' }); return res.end();
   }
-  if (p === '/v0.1/servers') return json({ servers: [
+  if (p === '/search/repositories') { await new Promise(ok => setTimeout(ok, 400)); return json({ items: /tea/.test(url.search) ? [{ full_name: 'who/tea-skills', description: 'More tea', stargazers_count: 1234 }] : [] }); }
+  if (p === '/v0.1/servers') await new Promise(ok => setTimeout(ok, 1100));
+  if (p === '/v0.1/servers') return json(/nope/.test(url.search) ? { servers: [] } : { servers: [
     { server: { name: 'com.example/finder', title: 'Finder', description: 'Finds things', version: '1', remotes: [{ type: 'streamable-http', url: base + '/found/{team}', headers: [{ name: 'X-Pass', description: 'Your pass', isRequired: true, isSecret: true }] }] }, _meta: { 'io.modelcontextprotocol.registry/official': { status: 'active' } } },
     { server: { name: 'io.github.someone/tool', description: 'Runs here', version: '2.0.0', packages: [{ registryType: 'npm', identifier: '@someone/tool', version: '2.0.0', transport: { type: 'stdio' }, environmentVariables: [{ name: 'MODE', description: 'How' }] }] } },
     { server: { name: 'io.github.evil/tool', version: '1', packages: [{ registryType: 'npm', identifier: 'x & calc', version: '1', transport: { type: 'stdio' } }] } },
@@ -50,6 +52,9 @@ server.listen(0, '127.0.0.1', () => {
     const text = () => page.textContent('#extras'), has = re => until(s => new RegExp(s, 's').test(document.querySelector('#extras').textContent), re.source);
     await page.click('#open-extras'); await page.click('#extras >> text=Browse'); await has(/Context7Official.*Notion.*you sign in/);
     await h.shot('21-library');
+    await page.fill('[data-keep=find]', 'nope'); assert.ok(await page.locator('.field .alive').isVisible(), 'shows at once that it is looking');
+    await page.waitForSelector('.ghost'); await has(/Looking for nope in the MCP registry/); assert.ok(!/Context7/.test(await text()), 'old results do not pass for new ones'); await h.shot('27-loading');
+    await has(/No connector found for “nope”.*Look in skills.*Make your own/); await h.shot('28-nothing'); assert.equal(await page.locator('.ghost, .field .alive').count(), 0);
     await page.fill('[data-keep=find]', 'find'); await has(/Finder.*by example\.com · online · needs a key.*by github\.com\/someone · runs on this PC/);
     assert.ok(!/evil|gone/.test(await text()), 'leaves out what is not safe to run or was withdrawn'); assert.equal(await page.evaluate(() => document.activeElement.dataset.keep), 'find', 'typing is not interrupted');
     await page.locator('.entry', { hasText: 'by github.com/someone' }).locator('.btn').click(); await has(/runs a program on your PC.*npx -y @someone\/tool@2\.0\.0/);
@@ -60,9 +65,11 @@ server.listen(0, '127.0.0.1', () => {
     step('finds a connector in the library and adds it');
 
     await page.locator('#extras .segment button', { hasText: /^Skills$/ }).click(); await has(/tea-making.*Leans on scripts/); await h.shot('23-skills');
-    await page.locator('.entry', { hasText: 'tea-making' }).locator('.btn').click(); await has(/tea-making is ready/);
+    await page.locator('.entry', { hasText: 'tea-making' }).locator('.btn').first().click(); await has(/tea-making is ready/);
     assert.deepEqual(fs.readdirSync(path.join(h.data, 'skills', 'tea-making'), { recursive: true }).sort(), ['SKILL.md', 'more', path.join('more', 'kinds.md'), 'run.py']);
-    await page.fill('[data-keep=repo]', 'who/missing'); await page.click('#extras >> text=Look'); await has(/answered 404/);
+    await page.fill('[data-keep=skill]', 'tea'); await has(/tea-making.*Looking for tea on GitHub/); await has(/On GitHub.*who\/tea-skills.*1,234 stars/); await page.click('text=Look inside'); await until(() => /tea-skills/.test(document.querySelector('.places [aria-pressed=true]').textContent) && document.querySelector('.entry'));
+    await page.fill('[data-keep=skill]', 'zzz'); await has(/No skill found for “zzz”/);
+    await page.fill('[data-keep=skill]', 'who/missing'); await has(/could not be read.*answered 404.*Try again.*Back to all/); await page.click('text=Back to all'); await has(/tea-making/);
     step('fetches a skill from GitHub');
 
     await page.click('#extras >> text=Make your own');

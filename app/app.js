@@ -61,6 +61,8 @@ let live = null;       // the reply element being written to
 marked.use({ gfm: true, breaks: true });
 
 function markdown(target, text) {
+  // Blocks that change files (lib/edits.js) are shown as they were written, not read as headings and quotes.
+  if (/^<{5,9} ?OLD/m.test(text)) { const pre = el('pre', 'raw'); pre.textContent = text; target.replaceChildren(pre); return; }
   target.innerHTML = DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: ['style', 'form', 'input', 'button'], FORBID_ATTR: ['style', 'class', 'id'], ADD_ATTR: ['data-lang'] });
   for (const code of target.querySelectorAll('pre > code')) {
     const lang = code.dataset.lang || '';
@@ -224,6 +226,7 @@ async function open(id) {
   S.chat = chat;
   $('input').value = S.drafts.get(id) || '';
   showChat(); grow(); drawList();
+  if (chat?.job?.changes) { follow = false; scroller.scrollTop = 0; } // what changed stands at the top
   $('input').focus();
 }
 
@@ -299,7 +302,7 @@ function outsideChange(e) {
   refreshList();
 }
 async function refreshList() {
-  S.list = await remai.list();
+  S.list = await remai.list(); S.loaded = true;
   if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
   drawList(); drawPage(); refreshJobCard();
   const n = S.list.filter(c => c.job && active(c.job)).length;
@@ -338,7 +341,7 @@ function drawList() {
     row.append(b, el('time', '', when(c.updatedAt)), more);
     out.push(row);
   }
-  if (!items.length && q) out.push(el('p', '', 'Nothing matches.'));
+  if (!items.length && q) out.push(emptyState('search', 'Nothing found', `No work or chat has “${$('search').value.trim()}” in its name.`));
   $('list').replaceChildren(...out);
 }
 

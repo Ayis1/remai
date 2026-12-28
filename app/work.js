@@ -87,7 +87,7 @@ function drawPage() {
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   const chats = project && !thread ? S.list.filter(c => !c.job && c.project === project.id) : [];
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([S.loaded, S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const old = page.scrollTop, out = [];
@@ -101,7 +101,7 @@ function drawPage() {
     head.append(name, el('p', 'quiet', project.folder));
     tools.append(pageButton('New chat in this project', 'plus', () => newChat(project.id)));
     if (!project.linked) tools.append(pageButton('Let Claude send work from here', 'plug', async e => {
-      const b = e.currentTarget; b.disabled = true; W.problem = '';
+      const b = e.currentTarget; working(b, 'Setting it up in Claude'); W.problem = '';
       try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
       loadProjects();
     }, 'btn primary'));
@@ -116,7 +116,8 @@ function drawPage() {
     may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may);
   } else {
     head.append(el('h2', '', 'Work from Claude'));
-    if (!jobs.length) head.append(el('p', 'quiet', 'When Claude hands a job to this PC, it shows up here by itself: what it asked for, which model did it, how it went and what came back.'));
+    if (!S.loaded) head.append(loadingCards('Reading your work', 3));
+    else if (!jobs.length) head.append(emptyState('folder', 'No work yet', 'When Claude hands a job to this PC, it shows up here by itself: what it asked for, which model did it, how it went and what came back.'));
   }
   if (W.problem) head.append(el('p', 'bad', W.problem));
   out.push(head);
@@ -135,7 +136,7 @@ function drawPage() {
       out.push(s);
     }
     if (chats.length) { const s = el('section'); s.append(el('h3', '', 'Your chats'), ...chats.map(c => { const b = el('button', 'job'); const i = el('span', 'about'); i.append(el('b', '', c.title)); const e = el('span', 'end'); e.append(el('time', '', when(c.updatedAt))); b.append(i, e); b.onclick = () => open(c.id); return b; })); out.push(s); }
-    if (!jobs.length) out.push(el('p', 'quiet', project.linked ? 'No work yet. Ask Claude in this project to hand something to RemAI.' : 'No work yet.'));
+    if (!jobs.length && !chats.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Ask Claude in this project to hand something to RemAI. It shows up here by itself.' : 'Let Claude send work from here first, with the button above.'));
   } else {
     let last;
     for (const c of past.slice(0, 200)) {
@@ -152,6 +153,7 @@ function drawPage() {
 /* ---------- Adding a project ---------- */
 async function addProjects() {
   await go('work');
+  W.adding = 'looking'; drawPage();
   W.adding = await remai.claudeProjects();
   drawPage();
 }
@@ -162,11 +164,12 @@ function addCard() {
     drawExtras();
     if (p) { await go(p.id); } else drawPage();
   };
+  if (W.adding === 'looking') { card.append(el('h3', '', 'Add a project'), loadingCards('Looking for folders Claude has worked in', 3)); return card; }
   card.append(el('h3', '', 'Add a project'), el('p', 'quiet', W.adding.length ? 'Claude has worked in these folders. RemAI and Claude can both read a project you add. RemAI changes files there only when Claude asks it to, and you can switch that off.' : 'Every folder Claude has worked in is already here.'));
   for (const p of W.adding) {
     const line = el('div', 'entry'), info = el('div'), b = el('button', 'btn primary', 'Add');
     info.append(el('b', '', p.name), el('small', '', [p.folder, p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')));
-    b.setAttribute('aria-label', `Add ${p.name}`); b.onclick = () => { b.disabled = true; add(p.folder); };
+    b.setAttribute('aria-label', `Add ${p.name}`); b.onclick = () => { working(b, 'Adding'); add(p.folder); };
     line.append(info, b); card.append(line);
   }
   const close = el('button', 'chip', 'Close'); close.onclick = () => { W.adding = null; drawPage(); };
@@ -196,7 +199,7 @@ function changesPart(id, j) {
   if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
   top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed`));
   if (!j.undone) top.append(pageButton('Undo these changes', 'retry', async e => {
-    e.currentTarget.disabled = true;
+    working(e.currentTarget, 'Undoing');
     try { await remai.undoJob(id); await refreshList(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
   }));
   box.append(top);

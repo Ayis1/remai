@@ -162,6 +162,7 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .jobcard { margin-bottom: 26px; padding-bottom: 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 .jobcard p { margin: 6px 0 0; } .jobcard p b { color: var(--text); }
 .jobcard:is(.failed, .lost) p b { color: var(--bad); }
+.raw { margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: 14px; background: var(--surface); font: 12.5px/1.65 'Cascadia Code', Consolas, monospace; }
 .may { display: flex; align-items: center; gap: 16px; max-width: 520px; margin-top: 18px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
 .may div { flex: 1; line-height: 1.45; } .may b { display: block; font-weight: 500; } .may small { color: var(--soft); font-size: 13px; }
 .changes { margin-top: 16px; } .changes .answers { justify-content: space-between; margin: 0 0 8px; } .changes .answers b { color: var(--text); }
@@ -514,6 +515,18 @@ dialog .entry b .role { margin-left: 8px; }
 .inputs { display: grid; gap: 6px; } .inputs > div { display: grid; grid-template-columns: 1fr 1.1fr 1.6fr 36px; gap: 6px; }
 .add > input { margin-top: 8px; } .add .wait { min-height: 0; font-size: 14px; }
 form.details.entry { padding: 18px; }
+
+/* Waiting, and finding nothing */
+.loading > .wait { margin: 4px 0 12px; font-size: 14px; }
+.ghost { display: grid; gap: 9px; margin-bottom: 8px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; animation: ghost 1.5s ease-in-out infinite both; }
+.ghost i { height: 10px; border-radius: 99px; background: var(--line); } .ghost i:nth-child(1) { width: 32%; height: 13px; } .ghost i:nth-child(2) { width: 78%; } .ghost i:nth-child(3) { width: 46%; }
+@keyframes ghost { 0%, 100% { opacity: .75; } 50% { opacity: .3; } }
+.nothing { display: grid; justify-items: center; gap: 4px; margin: 14px 0; padding: 30px 24px; border-radius: 18px; background: color-mix(in srgb, var(--text) 3%, transparent); text-align: center; color: var(--soft); font-size: 14px; }
+.nothing > .i { width: 26px; height: 26px; margin-bottom: 8px; stroke-width: 1.8; } .nothing > b { color: var(--text); font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.nothing p, #list .nothing p { max-width: 46ch; margin: 0; } .nothing .answers { justify-content: center; }
+#list .nothing { padding: 24px 12px; font-size: 13.5px; }
+.working { display: inline-flex; align-items: center; gap: 8px; opacity: 1 !important; } .btn.working .alive { background: currentColor; }
+.entry small.wait { display: flex; min-height: 0; } .field > .alive { margin: 0 2.5px; }
 
 /* A new theme or accent opens in a circle from what was clicked */
 .theme-change * { transition: none !important; }

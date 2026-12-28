@@ -1,5 +1,5 @@
 // The Browse and Make your own pages of the connectors and skills window.
-const L = { kind: 'connectors', q: '', list: null, problem: '', turn: 0, sources: [], repo: 'anthropics/skills', skills: null, open: null, values: {}, busy: '', done: '' };
+const L = { kind: 'connectors', q: '', sq: '', list: null, problem: '', down: '', looking: false, turn: 0, sources: [], repo: 'all', skills: null, repos: [], open: null, values: {}, busy: '', done: '' };
 const K = { kind: 'connector', wish: '', url: '', key: '', draft: null, busy: false, problem: '', done: '' };
 const said = e => clearError(e);
 const keep = (input, name, get, set) => { input.dataset.keep = name; input.value = get(); input.oninput = () => set(input.value); return input; };
@@ -11,49 +11,86 @@ const segment = (label, options, now, pick) => {
 
 /* ---------- Browse ---------- */
 let findWait;
+const reach = 'Check the internet connection and try again.';
 async function findConnectors() {
-  const turn = ++L.turn; L.problem = '';
-  try { const l = await remai.findConnectors(L.q); if (turn !== L.turn) return; L.list = l; if (!l.length) L.problem = 'Nothing found.'; }
-  catch { if (turn !== L.turn) return; L.list = []; L.problem = 'The library could not be reached. Check the internet connection.'; }
-  drawExtras();
+  const turn = ++L.turn; L.problem = ''; L.looking = true; drawExtras();
+  try { const l = await remai.findConnectors(L.q); if (turn !== L.turn) return; L.list = l; L.down = ''; }
+  catch { if (turn !== L.turn) return; L.list = []; L.down = reach; }
+  L.looking = false; drawExtras();
 }
+// One place, or all known places together when `repo` is 'all'.
 async function findSkills() {
-  const turn = ++L.turn; L.problem = ''; L.skills = null; drawExtras();
-  try { const l = await remai.findSkills(L.repo); if (turn !== L.turn) return; L.skills = l; if (!l.length) L.problem = 'There are no skills in that place.'; }
-  catch (e) { if (turn !== L.turn) return; L.skills = []; L.problem = said(e); }
+  const turn = ++L.turn; L.problem = L.down = ''; L.skills = null; L.looking = true; drawExtras();
+  const from = L.repo === 'all' ? L.sources.map(s => s.repo) : [L.repo];
+  const got = await Promise.allSettled(from.map(r => remai.findSkills(r)));
+  if (turn !== L.turn) return;
+  L.skills = got.flatMap(g => g.value || []); L.looking = false;
+  if (got.every(g => g.reason)) L.down = said(got[0].reason);
   drawExtras();
 }
+async function findRepos() { // more places on GitHub, for what the known ones do not have
+  const turn = L.repoTurn = (L.repoTurn || 0) + 1, q = L.sq; L.repos = null; L.reposDown = '';
+  if (q.length < 3) { L.repos = []; return drawExtras(); }
+  drawExtras();
+  let l = []; try { l = await remai.findSkillRepos(q); } catch (e) { L.reposDown = said(e); }
+  if (turn === L.repoTurn) { L.repos = l; drawExtras(); }
+}
+const lookIn = repo => { Object.assign(L, { repo, sq: '', repos: [] }); findSkills(); };
 function browsePart(d) {
-  const out = [segment('What to browse', [['connectors', 'Connectors'], ['skills', 'Skills']], L.kind, id => { L.kind = id; L.open = null; L.done = L.problem = ''; if (id === 'skills' && !L.skills) findSkills(); else drawExtras(); })];
+  const out = [segment('What to browse', [['connectors', 'Connectors'], ['skills', 'Skills']], L.kind, id => { L.kind = id; L.open = null; L.done = L.problem = ''; L.looking = false; L.turn++; drawExtras(); })];
   if (L.done) out.push(el('p', 'quiet good', L.done));
   if (L.kind === 'connectors') {
-    if (!L.list && !L.problem) findConnectors();
-    const field = el('label', 'field'), input = keep(el('input'), 'find', () => L.q, v => { L.q = v.trim(); clearTimeout(findWait); findWait = setTimeout(findConnectors, 350); });
+    if (!L.list && !L.looking) { findConnectors(); }
+    const field = el('label', 'field' + (L.looking ? ' looking' : '')), input = keep(el('input'), 'find', () => L.q, v => { L.q = v.trim(); L.looking = true; field.classList.add('looking'); field.firstChild.replaceWith(alive()); clearTimeout(findWait); findWait = setTimeout(findConnectors, 350); });
     input.placeholder = 'Search, for example postgres or calendar'; input.setAttribute('aria-label', 'Search connectors'); input.spellcheck = false;
-    field.append(icon('search'), input); out.push(field);
-    out.push(el('p', 'quiet', L.q ? 'From the official MCP registry. Anyone can publish there, so look at who made it.' : 'Run by the services themselves. Search to find thousands more.'));
-    if (!L.list) out.push(el('p', 'quiet', 'Looking.'));
-    for (const e of L.list || []) out.push(foundConnector(e, d));
+    field.append(L.looking ? alive() : icon('search'), input); out.push(field);
+    if (L.looking) out.push(loadingCards(L.q ? `Looking for ${L.q} in the MCP registry` : 'Fetching the list'));
+    else if (L.down) out.push(emptyState('globe', 'The library could not be reached', L.down, [['Try again', 'retry', findConnectors]]));
+    else if (!L.list?.length) out.push(emptyState('search', `No connector found for “${L.q}”`, 'Try a shorter or different word. It may also exist as a skill, or you can make a connector yourself.', [
+      ['Look in skills', 'book', () => { L.kind = 'skills'; L.sq = L.q; L.repo = 'all'; findSkills(); findRepos(); }], ['Make your own', 'plus', () => { X.tab = 'make'; K.kind = 'connector'; K.wish = L.q; X.moved = true; drawExtras(); }]]));
+    else { out.push(el('p', 'quiet', L.q ? 'From the official MCP registry. Anyone can publish there, so look at who made it.' : 'Run by the services themselves. Search to find thousands more.'), ...L.list.map(e => foundConnector(e, d))); }
   } else {
-    if (!L.skills && !L.problem) { L.skills = undefined; }
+    if (!L.skills && !L.looking) findSkills();
+    const look = v => /\/|github\.com/.test(v);
+    const field = el('label', 'field'), input = keep(el('input'), 'skill', () => L.sq, v => {
+      L.sq = v.trim(); L.repos = null; clearTimeout(findWait);
+      findWait = setTimeout(() => { if (look(L.sq)) lookIn(L.sq); else findRepos(); }, look(L.sq) ? 900 : 500); drawExtras();
+    });
+    input.placeholder = 'Search skills, or paste a GitHub address'; input.setAttribute('aria-label', 'Search skills'); input.spellcheck = false;
+    field.append(L.looking || L.sq && !L.repos ? alive() : icon('search'), input);
     const places = el('div', 'places');
-    for (const s of L.sources) { const b = el('button', 'chip', s.repo.split('/')[0]); b.setAttribute('aria-pressed', L.repo === s.repo); b.title = `github.com/${s.repo}. ${s.about}`; b.onclick = () => { L.repo = s.repo; findSkills(); }; places.append(b); }
-    const form = el('form', 'inline'), input = keep(el('input'), 'repo', () => L.typed || '', v => { L.typed = v; });
-    input.placeholder = 'Or paste a GitHub address'; input.setAttribute('aria-label', 'GitHub address with skills'); input.spellcheck = false;
-    form.append(input, el('button', 'chip', 'Look')); form.onsubmit = e => { e.preventDefault(); if (L.typed?.trim()) { L.repo = L.typed.trim(); findSkills(); } };
-    out.push(places, form, el('p', 'quiet', (L.sources.find(s => s.repo === L.repo)?.about || `From ${L.repo}`) + '. RemAI reads the instructions and never runs scripts.'));
-    if (L.skills === null) out.push(el('p', 'quiet', 'Looking.'));
-    for (const s of L.skills || []) {
-      const row = el('div', 'entry'), info = el('div'), about = el('small', 'two', s.about), have = d.skills.some(x => x.name === s.name); about.title = s.about;
-      info.append(el('b', '', s.name), about);
-      if (s.scripts) info.append(el('small', 'fit mid', 'Leans on scripts, so only the written part helps here'));
-      const b = el('button', have ? 'btn plain' : 'btn primary', have ? 'Added' : L.busy === s.name ? 'Adding' : 'Add'); b.disabled = have || !!L.busy;
-      b.onclick = async () => { L.busy = s.name; L.problem = L.done = ''; drawExtras(); try { await remai.fetchSkill(s.repo, s.dir); L.done = `${s.name} is ready. The model reads it when a task fits.`; } catch (e) { L.problem = said(e); } L.busy = ''; drawExtras(); };
-      row.append(info, b); out.push(row);
+    for (const s of [{ repo: 'all', about: 'Every place in this row' }, ...L.sources, ...(L.repo !== 'all' && !L.sources.some(s => s.repo === L.repo) ? [{ repo: L.repo, about: '' }] : [])]) {
+      const b = el('button', 'chip', s.repo === 'all' ? 'All' : s.repo.replace(/^https?:\/\/github\.com\//, '').split('/')[L.sources.includes(s) ? 0 : 1] || s.repo); b.setAttribute('aria-pressed', L.repo === s.repo); b.title = s.about; b.onclick = () => { L.repo = s.repo; findSkills(); }; places.append(b);
+    }
+    out.push(field, places);
+    const low = L.sq.toLowerCase(), hits = (L.skills || []).filter(s => `${s.name} ${s.about}`.toLowerCase().includes(low)).sort((a, b) => b.name.includes(low) - a.name.includes(low));
+    if (L.looking) out.push(loadingCards(L.repo === 'all' ? 'Reading the skills in every place' : `Reading the skills in ${L.repo}`));
+    else if (L.down) out.push(emptyState('globe', 'The skills could not be read', L.down, [['Try again', 'retry', findSkills], ...(L.repo === 'all' ? [] : [['Back to all', 'before', () => lookIn('all')]])]));
+    else {
+      if (hits.length) out.push(el('p', 'quiet', 'RemAI reads the instructions of a skill and never runs scripts that come with it.'), ...hits.map(s => foundSkill(s, d)));
+      if (low && !L.repos) out.push(loadingCards(`Looking for ${L.sq} on GitHub`, 2));
+      else if (low && L.repos.length) out.push(el('h3', '', 'On GitHub'), el('p', 'quiet', 'Anyone can publish there. Stars say how many people saved it, not that it is safe.'), ...L.repos.map(foundRepo));
+      else if (!hits.length) out.push(emptyState('book', low ? `No skill found for “${L.sq}”` : 'There are no skills in this place', L.reposDown || 'Try another word, or let a model on this PC write the skill with you.', [['Make your own', 'plus', () => { X.tab = 'make'; Object.assign(K, { kind: 'skill', draft: null, wish: L.sq }); X.moved = true; drawExtras(); }]]));
     }
   }
   if (L.problem && !L.open) out.push(el('p', 'bad', L.problem));
   return out;
+}
+function foundSkill(s, d) {
+  const row = el('div', 'entry'), info = el('div'), about = el('small', 'two', s.about), have = d.skills.some(x => x.name === s.name); about.title = s.about;
+  info.append(el('b', '', s.name), about, el('small', '', `github.com/${s.repo}`));
+  if (s.scripts) info.append(el('small', 'fit mid', 'Leans on scripts, so only the written part helps here'));
+  const b = el('button', have ? 'btn plain' : 'btn primary', have ? 'Added' : 'Add'); b.disabled = have || !!L.busy;
+  if (L.busy === s.repo + s.dir) working(b, 'Adding');
+  b.onclick = async () => { L.busy = s.repo + s.dir; L.problem = L.done = ''; drawExtras(); try { await remai.fetchSkill(s.repo, s.dir); L.done = `${s.name} is ready. The model reads it when a task fits.`; } catch (e) { L.problem = said(e); } L.busy = ''; drawExtras(); };
+  row.append(info, b);
+  return row;
+}
+function foundRepo(r) {
+  const row = el('div', 'entry'), info = el('div'), b = el('button', 'chip', 'Look inside');
+  info.append(el('b', '', r.repo), el('small', 'two', r.about), el('small', '', `${fmt.n(r.stars)} stars`)); b.onclick = () => lookIn(r.repo);
+  row.append(info, b);
+  return row;
 }
 function foundConnector(e, d) {
   const have = d.connectors.some(c => c.where === e.url || c.where === e.command), open = L.open === e.id;
@@ -73,7 +110,7 @@ function foundConnector(e, d) {
     line.append(el('b', '', n.name), n.about ? el('small', '', n.about) : '', input); form.append(line);
   }
   if (e.needs.length) form.append(el('p', 'quiet', 'Saved encrypted on this PC.'));
-  const line = el('div', 'answers'), add = el('button', 'btn primary', L.busy === e.id ? 'Connecting' : 'Add connector'); add.disabled = !!L.busy; line.append(add);
+  const line = el('div', 'answers'), add = el('button', 'btn primary', 'Add connector'); add.disabled = !!L.busy; if (L.busy === e.id) working(add, 'Connecting'); line.append(add);
   if (shown.length < wanted.length) { const more = el('button', 'chip', plural(wanted.length - shown.length, 'more setting')); more.type = 'button'; more.onclick = () => { L.all = true; drawExtras(); }; line.append(more); }
   if (e.site) { const a = el('a', '', 'Read about it'); a.href = e.site; a.target = '_blank'; line.append(a); }
   form.append(line);
@@ -99,12 +136,13 @@ function makePart() {
   form.append(wish);
   if (K.kind === 'connector') { const url = keep(el('input'), 'docs', () => K.url, v => { K.url = v; }); url.placeholder = 'Address of the documentation, for a much better draft'; url.setAttribute('aria-label', 'Address of the documentation'); url.spellcheck = false; form.append(url); }
   const line = el('div'), model = S.defaults.codeModel && S.models.some(m => m.name === S.defaults.codeModel) ? S.defaults.codeModel : S.model;
-  const go = el('button', 'btn primary', K.busy ? 'Writing' : 'Write a draft'); go.disabled = K.busy || !model;
+  const go = el('button', 'btn primary', 'Write a draft'); go.disabled = K.busy || !model; if (K.busy) working(go, 'Writing');
   const own = el('button', 'chip', K.busy ? 'Stop' : 'Start empty'); own.type = 'button';
   own.onclick = () => { if (K.busy) return remai.stopDraft(); K.draft = K.kind === 'skill' ? { name: '', description: '', instructions: '' } : { name: '', about: '', base: 'https://', keyIn: 'none', keyName: '', keyStart: '', tools: [{ name: '', about: '', method: 'GET', path: '/', inputs: [] }] }; K.problem = ''; drawExtras(); };
   line.append(go, own);
-  if (K.busy) { const w = el('span', 'wait'); w.append(alive(), el('span', '', `${model} is writing`)); line.append(w); }
+  if (K.busy) { const w = el('span', 'wait'); w.append(el('span', '', `${model} is working on it`)); line.append(w); }
   form.append(line);
+  if (K.busy) form.append(loadingCards(K.url && K.kind === 'connector' ? 'Reading the documentation and writing the draft' : 'Writing the draft', 2));
   form.onsubmit = async e => {
     e.preventDefault(); if (!K.wish.trim()) return;
     K.busy = true; K.problem = K.done = ''; drawExtras();
@@ -121,7 +159,7 @@ function finish(form, word, save) {
   const line = el('div', 'answers'), back = el('button', 'chip', 'Back'); back.type = 'button'; back.onclick = () => { K.draft = null; K.problem = ''; drawExtras(); };
   const b = el('button', 'btn primary', word); line.append(b, back); form.append(line);
   if (K.problem) form.append(el('p', 'bad', K.problem));
-  form.onsubmit = async e => { e.preventDefault(); b.disabled = true; K.problem = ''; try { K.done = await save(); Object.assign(K, { draft: null, wish: '', url: '', key: '' }); } catch (err) { K.problem = said(err); } drawExtras(); };
+  form.onsubmit = async e => { e.preventDefault(); working(b, 'Saving'); K.problem = ''; try { K.done = await save(); Object.assign(K, { draft: null, wish: '', url: '', key: '' }); } catch (err) { K.problem = said(err); } drawExtras(); };
   return form;
 }
 function skillForm() {

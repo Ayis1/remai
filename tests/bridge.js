@@ -150,6 +150,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(r, /^Changed by code:2b.*c\.cpp\n@@ line 1\n-int one;\n\+int uno;\n\+int extra;.*new\.h \(new\)/s);
     assert.equal(text('src/c.cpp'), 'int uno;\r\nint extra;\r\nint two;\r\nint two;\r\n'); assert.equal(text('src/new.h'), '#pragma once\n');
     await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed.*c\.cpp\+2−2/.test(document.querySelector('.changes')?.textContent || ''));
+    assert.equal(await page.locator('#thread .reply h1, #thread .reply h2, #thread .reply blockquote').count(), 0); assert.ok(await page.locator('.changes').isVisible());
     await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
     assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
     step('changes files for Claude, shows the change and undoes it');

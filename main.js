@@ -148,6 +148,7 @@ app.whenReady().then(() => {
   handle('findConnectors', q => library.connectors(q));
   handle('addFound', (e, name, values) => connectors.add(Connectors.parse(name, JSON.stringify({ [name || e.name]: library.setup(e, values) }))));
   handle('skillSources', () => library.SOURCES);
+  handle('findSkillRepos', q => library.repos(q));
   handle('findSkills', repo => library.skills(repo));
   handle('fetchSkill', (repo, dir) => library.fetchSkill(repo, dir, folder => skills.add(folder)));
   let drafting = null;

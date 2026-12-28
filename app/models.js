@@ -2,14 +2,14 @@
 const shop = $('shop');
 const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0 };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
-function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); if (!M.list) findModels(); }
+function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); if (!M.list?.length && !M.looking) findModels(); }
 
 async function findModels() {
   const turn = ++M.turn;
-  M.problem = '';
-  try { const l = await remai.catalog(M.q); if (turn !== M.turn) return; M.list = l; if (!l.length) M.problem = M.q ? 'Nothing found.' : 'The list on ollama.com could not be read.'; }
+  M.problem = ''; M.looking = true; drawShop();
+  try { const l = await remai.catalog(M.q); if (turn !== M.turn) return; M.list = l; if (!l.length && !M.q) M.problem = 'The list on ollama.com could not be read.'; }
   catch { if (turn !== M.turn) return; M.list = []; M.problem = 'The list could not be fetched. Check the internet connection.'; }
-  drawShop();
+  M.looking = false; drawShop();
 }
 async function showVersions(name) {
   M.open = M.open === name ? null : name;
@@ -58,12 +58,13 @@ function drawShop() {
   }
   const field = el('label', 'field'), input = el('input');
   input.placeholder = 'Search all models, for example coder'; input.setAttribute('aria-label', 'Search all models'); input.value = M.q; input.spellcheck = false;
-  input.oninput = () => { M.q = input.value.trim(); clearTimeout(typingWait); typingWait = setTimeout(findModels, 350); };
-  field.append(icon('search'), input);
+  input.oninput = () => { M.q = input.value.trim(); M.looking = true; field.firstChild.replaceWith(alive()); clearTimeout(typingWait); typingWait = setTimeout(findModels, 350); };
+  field.append(M.looking ? alive() : icon('search'), input);
   body.append(el('h3', '', M.q ? 'Found on ollama.com' : 'New on ollama.com'), field);
-  if (!M.list) body.append(el('p', 'quiet', 'Fetching the list.'));
-  if (M.problem) body.append(el('p', 'quiet', M.problem));
-  for (const m of M.list || []) {
+  if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ollama.com` : 'Fetching the newest models'));
+  else if (M.problem) body.append(emptyState('globe', 'No list to show', M.problem, [['Try again', 'retry', findModels]]));
+  else if (M.list && !M.list.length) body.append(emptyState('search', `No model found for “${M.q}”`, 'Try a shorter name, or a word such as coder, vision or small.'));
+  for (const m of M.looking ? [] : M.list || []) {
     const box = el('div', 'entry model'), b = el('button');
     b.setAttribute('aria-expanded', M.open === m.name);
     b.append(el('b', '', m.name), el('small', '', m.about), el('small', '', [m.can.join(', '), m.updated && `updated ${m.updated}`, m.downloads && `${m.downloads} downloads`].filter(Boolean).join(' · ')));
@@ -71,7 +72,7 @@ function drawShop() {
     box.append(b, icon('down'));
     if (M.open === m.name) {
       const list = el('div', 'versions'), v = M.versions[m.name];
-      if (!v) list.append(el('p', 'quiet', 'Fetching the sizes.'));
+      if (!v) { const w = el('p', 'wait'); w.append(alive(), el('span', '', 'Fetching the sizes')); list.append(w); }
       else if (!v.length) list.append(el('p', 'quiet', 'There is no version that runs on this PC.'));
       for (const x of v || []) {
         const line = el('div'), [cls, words] = fit(x.size), have = S.models.some(y => y.name === x.tag);

@@ -22,7 +22,8 @@ async function drawExtras() {
   const again = typing && box.querySelector(`[data-keep="${typing}"]`);
   if (again) { again.focus(); if (caret != null) again.setSelectionRange(caret, caret); }
 }
-const act = (text, fn, cls = 'chip') => { const b = el('button', cls, text); b.onclick = async () => { b.disabled = true; try { await fn(); } finally { drawExtras(); } }; return b; };
+const act = (text, fn, cls = 'chip') => { const b = el('button', cls, text); b.onclick = async () => { working(b, DOING[text] || text); try { await fn(); } finally { drawExtras(); } }; return b; };
+const DOING = { 'Sign in': 'Waiting for your browser', 'Try again': 'Connecting', 'Try now': 'Trying', Add: 'Adding' };
 function toggle(on, label, fn) {
   const b = el('button', 'switch'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', label);
   b.onclick = async () => { b.setAttribute('aria-checked', !on); await fn(!on); drawExtras(); };
@@ -46,16 +47,18 @@ function connectorsPart(d) {
     if (c.state === 'ready') {
       const t = el('details'); t.append(el('summary', '', `Connected, ${c.tools.length} ${c.tools.length === 1 ? 'tool' : 'tools'}`), el('small', '', c.tools.map(x => x.title).join(', ')));
       info.append(t);
-    } else info.append(state);
+    } else { if (c.state === 'connecting') { state.className = 'wait'; state.replaceChildren(alive(), el('span', '', 'Connecting')); } info.append(state); }
     row.append(info);
     if (c.state === 'sign-in') row.append(act('Sign in', () => remai.connect(c.name)));
     if (c.state === 'failed') row.append(act('Try again', () => remai.connect(c.name)));
     row.append(removeButton(`Remove ${c.name}`, () => remai.removeConnector(c.name)), toggle(c.on, c.name, on => remai.toggleConnector(c.name, on)));
     out.push(row);
   }
+  if (!d.connectors.length) out.push(emptyState('plug', 'No connectors yet', 'Pick one from the library, or paste a setup below.', [['Browse connectors', 'search', () => browse('connectors')]]));
   out.push(X.found ? reviewCard() : addForm());
   return out;
 }
+const browse = kind => { X.tab = 'browse'; L.kind = kind; X.moved = true; drawExtras(); };
 function addForm() {
   const form = el('form', 'add');
   const text = el('textarea'); text.dataset.keep = 'text'; text.rows = 2; text.spellcheck = false; text.value = X.text;
@@ -101,6 +104,7 @@ function skillsPart(d) {
     row.append(info, removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name)), toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
     out.push(row);
   }
+  if (!d.skills.length) out.push(emptyState('book', 'No skills yet', 'Pick one from the library, or write one with a model on this PC.', [['Browse skills', 'search', () => browse('skills')]]));
   const line = el('div', 'answers');
   line.append(act('Add a skill folder', async () => { X.skillProblem = ''; try { await remai.addSkill(); } catch (e) { X.skillProblem = clearError(e); } }), act('Open the skills folder', () => remai.openSkills()));
   out.push(line);
