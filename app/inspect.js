@@ -23,7 +23,7 @@ async function inspect(message) {
   P.trace = null;
   if (message?.id) {
     const id = message.id;
-    const t = await nook.trace(id);
+    const t = await remai.trace(id);
     if (P.replyId !== id) return;
     P.trace = t;
   }
@@ -38,15 +38,15 @@ function showPanel(on) {
   P.open = on;
   document.body.classList.toggle('no-panel', !on);
   $('peek').setAttribute('aria-pressed', on);
-  nook.watch(on);
+  remai.watch(on);
   markInspected();
   if (on) { loadDetails(); drawPanel(true); }
 }
 
 async function loadDetails() {
-  P.totals = await nook.totals();
+  P.totals = await remai.totals();
   const name = S.model;
-  P.details = name ? await nook.details(name).catch(() => null) : null;
+  P.details = name ? await remai.details(name).catch(() => null) : null;
   if (P.tab === 'stats') drawPanel();
 }
 
@@ -155,7 +155,7 @@ function drawStats() {
       out.push(section('Chat memory', meter('Context used', used, P.details.context, `${fmt.n(used)} of ${fmt.n(P.details.context)}`)));
     }
   } else {
-    out.push(section('This reply', el('p', 'quiet', msg ? 'This reply was written before Nook recorded stats.' : 'Send a message and its numbers show up here, live.')));
+    out.push(section('This reply', el('p', 'quiet', msg ? 'This reply was written before RemAI recorded stats.' : 'Send a message and its numbers show up here, live.')));
   }
 
   const g = P.machine;
@@ -278,7 +278,7 @@ function drawRaw() {
   };
   if (!P.trace?.request) { $('panel-body').replaceChildren(el('p', 'quiet', 'Send a message to see the exact request.')); return; }
   $('panel-body').replaceChildren(
-    block('Sent to the model', 'The exact request, with the whole chat so far. Nook adds no hidden instructions.', P.trace.request),
+    block('Sent to the model', 'The exact request, with the whole chat so far. RemAI adds no hidden instructions.', P.trace.request),
     P.trace.final ? block('Reported back', 'The last message from Ollama. Durations are in nanoseconds.', P.trace.final)
       : el('p', 'quiet', isLive() ? 'The closing report arrives when the reply is done.' : 'The reply ended without a closing report.'));
 }
@@ -296,7 +296,7 @@ $('tabs').onclick = e => {
   if (!b) return;
   P.tab = b.dataset.tab;
   $('panel-body').replaceChildren();
-  nook.settings({ tab: P.tab });
+  remai.settings({ tab: P.tab });
   drawPanel(true);
 };
 

@@ -1,5 +1,5 @@
 // Every feature of the interface against a stand-in for Ollama, so it is fast
-// and exact. Usage: node tests/ui.js [path to Nook.exe]
+// and exact. Usage: node tests/ui.js [path to RemAI.exe]
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(0, '127.0.0.1', () => {
-  const h = harness({ NOOK_OLLAMA: `http://127.0.0.1:${server.address().port}` });
+  const h = harness({ REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}` });
   h.run(async () => {
     let page = await h.start();
     const { step } = h;
@@ -83,6 +83,18 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(raw, /"content": "hello"/); assert.match(raw, /"eval_count": 202/);
     step('raw request and report');
     await page.click('[data-tab=stats]');
+
+    // Look
+    const css = (s, p) => page.evaluate(([s, p]) => getComputedStyle(document.querySelector(s))[p], [s, p]);
+    const now = () => page.evaluate(() => document.documentElement.dataset.theme);
+    assert.ok(await page.evaluate(() => document.fonts.check('16px "Lexend Variable"') && [...document.fonts].some(f => f.status === 'loaded')), 'Lexend is loaded');
+    const was = await now(), next = was === 'dark' ? 'light' : 'dark';
+    await page.click('#theme');
+    await until(t => document.documentElement.dataset.theme === t && !document.documentElement.classList.contains('theme-change'), next);
+    assert.equal(await css('body', 'backgroundColor'), next === 'dark' ? 'rgb(25, 25, 27)' : 'rgb(250, 250, 250)');
+    await page.click('#swatches [data-accent=violet]');
+    await until(() => document.documentElement.dataset.accent === 'violet' && !document.documentElement.classList.contains('theme-change'));
+    step('theme and accent');
 
     // Switching
     await page.keyboard.press('Control+2');
@@ -139,6 +151,7 @@ server.listen(0, '127.0.0.1', () => {
     page = await h.start();
     await until(() => document.querySelectorAll('.item').length === 2);
     assert.ok(await page.locator('#panel').isHidden(), 'remembers the closed panel');
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent]), [next, 'violet'], 'remembers the look');
     await page.locator('.item > button:first-child').nth(1).click();
     await page.waitForSelector('.reply');
     assert.ok(!await page.locator('.thought').first().evaluate(d => d.open), 'remembers folded thinking');

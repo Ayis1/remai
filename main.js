@@ -6,31 +6,31 @@ const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Machine } = require('./lib/machine');
 
-if (process.env.NOOK_DATA) app.setPath('userData', process.env.NOOK_DATA);
+if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
-app.setAppUserModelId('local.nook');
+app.setAppUserModelId('local.remai');
 
 let win, store, ollama, chats, machine;
 
 const overlay = () => ({
   color: '#00000000',
-  symbolColor: nativeTheme.shouldUseDarkColors ? '#a9b2ad' : '#59635d',
-  height: 44
+  symbolColor: nativeTheme.shouldUseDarkColors ? '#adadb6' : '#5d5d66',
+  height: 56
 });
 
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 800, minWidth: 560, minHeight: 440,
-    title: 'Nook',
+    title: 'RemAI',
     icon: path.join(__dirname, 'app', 'icon.ico'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#161a18' : '#fbfcfb',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#19191b' : '#fafafa',
     titleBarStyle: 'hidden',
     titleBarOverlay: overlay(),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true }
   });
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { accent: store.settings().accent || 'pink', theme: store.settings().theme || '' } });
   // Links in replies open in the normal browser, never inside the app.
   const openOutside = url => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -55,6 +55,7 @@ app.on('before-quit', e => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = new Store(app.getPath('userData'));
+  nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
   ollama = new Ollama();
   chats = new Chats(store, ollama, event => {
     if (win && !win.isDestroyed()) win.webContents.send('event', event);
@@ -81,6 +82,8 @@ app.whenReady().then(() => {
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('settings', patch => store.settings(patch));
+
+  handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });
 
   createWindow();
 });

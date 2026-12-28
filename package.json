@@ -1,6 +1,6 @@
 {
-  "name": "nook",
-  "productName": "Nook",
+  "name": "remai",
+  "productName": "RemAI",
   "version": "0.1.0",
   "description": "A small, quiet chat app for models that run on this PC.",
   "main": "main.js",
@@ -13,6 +13,7 @@
     "test:real": "node tests/real.js"
   },
   "dependencies": {
+    "@fontsource-variable/lexend": "^6.0.1",
     "@highlightjs/cdn-assets": "^11.13.0",
     "dompurify": "^3.5.2",
     "marked": "^18.4.4"

@@ -1,10 +1,10 @@
 // A short run against the real Ollama and a real model.
-// Usage: node tests/real.js [path to Nook.exe]
+// Usage: node tests/real.js [path to RemAI.exe]
 const assert = require('assert');
 const { harness } = require('./harness');
 
-const MODEL = process.env.NOOK_TEST_MODEL || 'qwen3.5:9b';
-const OTHER = process.env.NOOK_TEST_OTHER || 'gemma4:12b';
+const MODEL = process.env.REMAI_TEST_MODEL || 'qwen3.5:9b';
+const OTHER = process.env.REMAI_TEST_OTHER || 'gemma4:12b';
 const LONG = 240000;
 const h = harness();
 
@@ -12,6 +12,7 @@ h.run(async () => {
   const page = await h.start();
   const { until, ask, finished, shot, step } = h;
   await until(() => document.querySelector('#model-name').textContent !== 'Choose a model');
+  await shot('1-empty-dark'); await shot('1-empty-light', 'light');
   await page.click('#model');
   await page.locator('#models > button', { hasText: MODEL }).click();
   await ask('Print hello in Python. Only a code block.');

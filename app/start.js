@@ -1,6 +1,6 @@
 // Runs last, when both the chat and the panel are defined.
 (async () => {
-  const prefs = await nook.settings();
+  const prefs = await remai.settings();
   S.think = prefs.think ?? true;
   S.showThought = prefs.showThought ?? true;
   S.model = prefs.model || null;

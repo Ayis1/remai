@@ -5,14 +5,22 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
-const icon = d => { const t = el('template'); t.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`; return t.content.firstChild; };
 const ICONS = {
-  look: '<path d="M3 13h4l3-8 4 14 3-6h4"/>',
-  copy: '<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15H4V6a2 2 0 0 1 2-2h9v1"/>',
-  check: '<path d="m5 13 4 4L19 7"/>',
-  retry: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500"/>',
-  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.800"/>'
+  look: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM14.7 12a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0z',
+  copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
+  more: 'M6 12v.01M12 12v.01M18 12v.01',
+  down: 'm6 9.5 6 6 6-6',
+  rename: 'M4.5 7.5V5h15v2.500M12 5v14M9 19h6',
+  trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5'
 };
+const icon = name => {
+  const t = el('template');
+  t.innerHTML = `<svg class="i ${name === 'look' ? 'eye' : name}" viewBox="0 0 24 24"${name === 'more' ? ' style="stroke-width:3.6"' : ''}><path d="${ICONS[name]}"/></svg>`;
+  return t.content.firstChild;
+};
+const keys = text => { const k = el('kbd'); for (const part of text.split(' ')) k.append(el('span', '', part)); return k; };
 
 const S = {
   id: null,            // conversation on screen, null for a new one
@@ -56,16 +64,18 @@ marked.use({ renderer: {
 function iconButton(act, label) {
   const b = el('button', 'icon');
   b.dataset.act = act; b.title = label; b.setAttribute('aria-label', label);
-  b.append(icon(ICONS[act]));
+  b.append(icon(act));
   return b;
 }
 
 function replyNode(m, writing) {
   const node = el('div', 'reply');
   const thought = el('details', 'thought');
-  thought.append(el('summary'), el('div', 'md'));
+  const label = el('summary');
+  label.append(el('span'), icon('down'));
+  thought.append(label, el('div', 'md'));
   thought.open = S.showThought;
-  thought.firstChild.onclick = () => { S.showThought = !thought.open; nook.settings({ showThought: S.showThought }); };
+  thought.firstChild.onclick = () => { S.showThought = !thought.open; remai.settings({ showThought: S.showThought }); };
   const actions = el('div', 'actions');
   actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
   node.append(thought, el('div', 'wait'), el('div', 'md'), el('div', 'note'), actions);
@@ -78,7 +88,8 @@ function updateReply(node, m, writing) {
   node.classList.toggle('live', !!writing);
   thought.hidden = !m.thinking;
   const st = m.stats;
-  thought.firstChild.textContent = writing && !m.content ? 'Thinking'
+  thought.classList.toggle('over', !!m.content);
+  thought.firstChild.firstChild.textContent = writing && !m.content ? 'Thinking'
     : st?.thinking ? `Thought for ${fmt.s(st.thinkMs)} · ${fmt.n(st.thinking)} tokens` : 'Thought process';
   if (m.thinking && node.thought !== m.thinking) { markdown(thought.lastChild, m.thinking); node.thought = m.thinking; }
   wait.hidden = !writing || !!m.content || !!m.thinking;
@@ -95,7 +106,7 @@ function showChat() {
   const c = S.chat;
   document.body.classList.toggle('empty', !c);
   $('title').textContent = c ? c.title : '';
-  document.title = c ? `${c.title} - Nook` : 'Nook';
+  document.title = c ? `${c.title} - RemAI` : 'RemAI';
   const nodes = [];
   live = null;
   let previous = null;
@@ -145,7 +156,7 @@ async function open(id) {
   S.drafts.set(S.id, $('input').value);
   S.id = id;
   live = null; // text for the chat being left must not land in the next one
-  const chat = id ? await nook.open(id) : null;
+  const chat = id ? await remai.open(id) : null;
   if (S.id !== id) return; // another chat was picked meanwhile
   S.chat = chat;
   $('input').value = S.drafts.get(id) || '';
@@ -154,12 +165,12 @@ async function open(id) {
 }
 
 async function submit() {
-  if (S.busy.has(S.id)) return nook.stop(S.id);
+  if (S.busy.has(S.id)) return remai.stop(S.id);
   const text = $('input').value;
   if (!text.trim()) return;
   if (!S.model) return openModels();
   $('input').value = ''; grow();
-  begin(await nook.send({ id: S.id, text, model: S.model, think: S.think }));
+  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think }));
 }
 function begin(chat) {
   if (!chat) return;
@@ -169,7 +180,7 @@ function begin(chat) {
   showChat(); refreshList();
 }
 
-nook.onEvent(e => {
+remai.onEvent(e => {
   if (e.type === 'pull') { S.pull = e; drawModels(); return; }
   if (e.type === 'loading') {
     P.loading = e.on ? { model: e.model, since: Date.now() } : P.loading?.model === e.model ? null : P.loading;
@@ -196,7 +207,7 @@ nook.onEvent(e => {
   }
 });
 
-async function refreshList() { S.list = await nook.list(); drawList(); }
+async function refreshList() { S.list = await remai.list(); drawList(); }
 
 function group(time) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
@@ -230,8 +241,10 @@ function drawList() {
 
 function chatMenu(c, row, anchor) {
   const menu = $('ctx');
-  const rename = el('button', '', 'Rename');
-  const del = el('button', 'bad', 'Delete');
+  const rename = el('button');
+  rename.append(icon('rename'), 'Rename');
+  const del = el('button', 'bad');
+  del.append(icon('trash'), 'Delete');
   rename.onclick = () => {
     menu.hidden = true;
     const input = el('input');
@@ -242,7 +255,7 @@ function chatMenu(c, row, anchor) {
     const finish = async save => {
       if (done) return;
       done = true;
-      if (save) await nook.rename(c.id, input.value);
+      if (save) await remai.rename(c.id, input.value);
       input.remove();
       await refreshList();
       if (S.id === c.id) { S.chat.title = S.list.find(x => x.id === c.id).title; $('title').textContent = S.chat.title; }
@@ -252,9 +265,9 @@ function chatMenu(c, row, anchor) {
   };
   del.onclick = async e => {
     e.stopPropagation();
-    if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Delete for good?'; return; }
+    if (!del.dataset.sure) { del.dataset.sure = 1; del.lastChild.textContent = 'Delete for good?'; return; }
     menu.hidden = true;
-    await nook.delete(c.id);
+    await remai.delete(c.id);
     S.busy.delete(c.id);
     S.drafts.delete(c.id);
     if (S.id === c.id) { S.id = null; await open(null); }
@@ -263,9 +276,9 @@ function chatMenu(c, row, anchor) {
   menu.replaceChildren(rename, del);
   menu.hidden = false;
   const r = (anchor.offsetParent ? anchor : row).getBoundingClientRect();
-  menu.style.width = '160px';
-  menu.style.left = Math.min(r.left, innerWidth - 170) + 'px';
-  menu.style.top = Math.min(r.bottom + 4, innerHeight - 90) + 'px';
+  menu.style.width = '210px';
+  menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
+  menu.style.top = Math.min(r.bottom + 4, innerHeight - 115) + 'px';
 }
 
 /* ---------- Models ---------- */
@@ -273,7 +286,7 @@ const speedOf = name => { const t = P.totals[name]; return t?.writeMs ? ` · ${f
 const gb = n => (n / 1e9).toFixed(1) + ' GB';
 
 async function refreshModels() {
-  try { S.models = await nook.models(); } catch { S.models = []; }
+  try { S.models = await remai.models(); } catch { S.models = []; }
   if (!S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
   controls(); drawModels();
 }
@@ -281,9 +294,9 @@ async function refreshModels() {
 function pick(name) {
   $('models').hidden = true;
   $('input').focus();
-  if (name !== S.model || !S.models.find(m => m.name === name)?.loaded) nook.prepare(name);
+  if (name !== S.model || !S.models.find(m => m.name === name)?.loaded) remai.prepare(name);
   S.model = name;
-  nook.settings({ model: name });
+  remai.settings({ model: name });
   $('notice').hidden = true;
   controls(); loadDetails();
 }
@@ -304,10 +317,10 @@ function drawModels() {
     const b = el('button');
     const label = el('span');
     label.append(el('b', '', m.name), document.createElement('br'),
-      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ' · in memory' : ''}`));
+      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ' · loaded' : ''}`));
     b.append(label);
-    if (i < 9) b.append(el('kbd', '', `Ctrl ${i + 1}`));
-    if (m.name === S.model) { const t = icon(ICONS.check); t.classList.add('tick'); b.append(t); }
+    if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
+    if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }
     b.onclick = () => pick(m.name);
     return b;
   });
@@ -317,7 +330,7 @@ function drawModels() {
     const label = el('span');
     label.append(el('span', '', 'Free the graphics memory'), document.createElement('br'), el('small', '', 'The next message loads the model again.'));
     free.append(label);
-    free.onclick = async e => { e.stopPropagation(); await nook.unload(); setTimeout(refreshModels, 400); };
+    free.onclick = async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); };
     out.push(el('hr'), free);
   }
   out.push(el('hr'));
@@ -325,13 +338,13 @@ function drawModels() {
     const bar = el('progress');
     if (S.pull.total) { bar.max = S.pull.total; bar.value = S.pull.completed; }
     const stop = el('button', '', 'Stop download');
-    stop.onclick = e => { e.stopPropagation(); nook.cancelPull(); };
+    stop.onclick = e => { e.stopPropagation(); remai.cancelPull(); };
     out.push(el('p', '', `Downloading ${S.pull.name}${S.pull.total ? `: ${gb(S.pull.completed)} of ${gb(S.pull.total)}` : ''}`), bar, stop);
   } else {
     const form = el('form');
     const input = el('input');
     input.placeholder = 'Download a model by name'; input.value = typed; input.spellcheck = false;
-    form.append(input, el('button', '', 'Get'));
+    form.append(input, el('button', 'btn primary', 'Get'));
     form.onsubmit = e => { e.preventDefault(); if (input.value.trim()) download(input.value.trim()); };
     out.push(form, el('p', '', S.pull?.message || 'Names are listed on ollama.com/library.'));
   }
@@ -343,7 +356,7 @@ function drawModels() {
 async function download(name) {
   S.pull = { name, total: 0, completed: 0 };
   drawModels();
-  const problem = await nook.pull(name);
+  const problem = await remai.pull(name);
   S.pull = { finished: true, message: problem || `${name} is ready.` };
   await refreshModels();
 }
@@ -370,11 +383,11 @@ $('input').onkeydown = e => {
 $('send').onclick = submit;
 $('new').onclick = () => open(null);
 $('search').oninput = drawList;
-$('think').onclick = () => { S.think = !S.think; nook.settings({ think: S.think }); controls(); };
+$('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
-const toggleSide = () => nook.settings({ side: !document.body.classList.toggle('no-side') });
+const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
-const togglePanel = () => { showPanel(!P.open); nook.settings({ panel: P.open }); };
+const togglePanel = () => { showPanel(!P.open); remai.settings({ panel: P.open }); };
 $('peek').onclick = togglePanel;
 $('models').onkeydown = e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -386,7 +399,7 @@ $('models').onkeydown = e => {
 async function copied(button, text) {
   await navigator.clipboard.writeText(text);
   const old = [...button.childNodes];
-  button.replaceChildren(button.classList.contains('icon') ? icon(ICONS.check) : 'Copied');
+  button.replaceChildren(button.classList.contains('icon') ? icon('check') : 'Copied');
   setTimeout(() => button.replaceChildren(...old), 1200);
 }
 $('thread').onclick = async e => {
@@ -395,8 +408,8 @@ $('thread').onclick = async e => {
   const node = b.closest('.reply');
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
-  if (b.dataset.act === 'look') { showPanel(true); nook.settings({ panel: true }); inspect(node.message); }
-  if (b.dataset.act === 'retry' && S.model) begin(await nook.retry({ id: S.id, model: S.model, think: S.think }));
+  if (b.dataset.act === 'look') { showPanel(true); remai.settings({ panel: true }); inspect(node.message); }
+  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think }));
 };
 
 document.addEventListener('click', e => {
@@ -407,7 +420,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') {
     if (!$('models').hidden || !$('ctx').hidden) { $('models').hidden = $('ctx').hidden = true; controls(); }
-    else if (S.busy.has(S.id)) nook.stop(S.id);
+    else if (S.busy.has(S.id)) remai.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); open(null); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
   else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
@@ -420,7 +433,7 @@ document.addEventListener('keydown', e => {
 async function connect() {
   const n = $('notice');
   const slow = setTimeout(() => { n.textContent = 'Starting Ollama.'; n.hidden = false; }, 700);
-  const state = await nook.status();
+  const state = await remai.status();
   clearTimeout(slow);
   n.hidden = state === 'ready';
   if (state !== 'ready') {

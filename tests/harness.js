@@ -9,8 +9,8 @@ const shots = path.join(__dirname, 'shots');
 
 function harness(extraEnv = {}) {
   fs.mkdirSync(shots, { recursive: true });
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nook-test-'));
-  const env = { ...process.env, NOOK_DATA: data, ...extraEnv };
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'));
+  const env = { ...process.env, REMAI_DATA: data, ...extraEnv };
   const packed = process.argv[2];
   // Windows pauses drawing in covered windows, which would stall the waits.
   const args = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'];
@@ -26,7 +26,7 @@ function harness(extraEnv = {}) {
     h.until = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
     h.ask = async text => { await page.fill('#input', text); await page.keyboard.press('Enter'); await page.waitForSelector('.reply'); };
-    h.shot = async (name, scheme = 'dark') => { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
+    h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };
   h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true }); console.log('all passed'); process.exit(0); })
