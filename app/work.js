@@ -122,7 +122,7 @@ function drawPage() {
     head.append(tools);
     if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
     const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'In jobs from Claude and in your chats, without asking first. You see every change and can undo it.'));
-    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may, rulesPart(project));
+    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may, checksPart(project), rulesPart(project));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
     if (!S.loaded) head.append(loadingCards('Reading your work', 3));
@@ -179,11 +179,32 @@ function modelsPart(p) {
   return box;
 }
 
+/* ---------- Commands that check the work in a project ---------- */
+function checksPart(p) {
+  const box = el('details', 'may rules'), label = el('summary'), inner = el('div', 'inner'), list = p.checks || [], asked = list.filter(c => c.state === 'asked'), yes = list.filter(c => c.state === 'yes');
+  label.append(el('b', '', 'Checks'), el('small', '', asked.length ? `Claude asks to run ${asked.map(c => c.command).join(', ')}` : yes.length ? `${yes.map(c => c.command).join(', ')} may run after a change` : 'Commands such as npm test that may run after a change'));
+  box.append(label, inner); box.open = asked.length > 0 || W.checks === p.id; box.ontoggle = () => { if (box.isConnected) W.checks = box.open ? p.id : null; };
+  const set = async (command, state) => { W.checks = p.id; try { await remai.setCheck(p.id, command, state); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } };
+  inner.append(el('small', '', 'When Claude asks for one, it runs after the model changed files, and the model repairs what it finds. It runs with your rights in this folder, together with the code the model just wrote.'));
+  for (const c of [...asked, ...yes, ...list.filter(c => c.state === 'no')]) {
+    const row = el('div', 'rule'), text = el('code', '', c.command), press = (words, state, cls) => { const b = el('button', cls, words); b.onclick = () => set(c.command, state); return b; };
+    row.append(text);
+    if (c.state === 'yes') { const off = iconButton('close', `Remove ${c.command}`); off.onclick = () => set(c.command, ''); row.append(off); }
+    else if (c.state === 'asked') row.append(press('Allow', 'yes', 'btn primary'), press('No', 'no', 'chip'));
+    else row.append(el('small', '', 'You said no'), press('Allow after all', 'yes', 'chip'));
+    inner.append(row);
+  }
+  const add = el('input'); add.placeholder = 'Add a command'; add.setAttribute('aria-label', add.placeholder); add.spellcheck = false; add.onkeydown = e => { if (e.key === 'Enter' && add.value.trim()) set(add.value, 'yes'); };
+  const row = el('div', 'answers'); inner.append(add, row);
+  remai.likelyChecks(p.id).then(all => { for (const c of all) if (!list.some(x => x.command === c)) { const b = el('button', 'chip', `Allow ${c}`); b.onclick = () => set(c, 'yes'); row.append(b); } }).catch(() => {});
+  return box;
+}
+
 /* ---------- The rules of a project ---------- */
 const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude adds these.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
 const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.length ? `, for ${t.when.join(', ')}` : ''}`;
 function rulesPart(p) {
-  const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '';
+  const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '', pastOpen = false;
   label.append(el('b', '', 'Project rules'), words); box.append(label, inner);
   box.open = W.rules === p.id; box.ontoggle = () => { if (box.isConnected) W.rules = box.open ? p.id : null; };
   const say = e => { inner.querySelector('.bad')?.remove(); if (e) inner.append(el('p', 'bad', clearError(e))); };
@@ -208,7 +229,7 @@ function rulesPart(p) {
       inner.append(add);
     }
     if (r.log.length) {
-      const past = el('details'), s = el('summary', '', 'Changes'); past.append(s);
+      const past = el('details'), s = el('summary', '', 'Changes'); past.append(s); past.open = pastOpen; past.ontoggle = () => { if (past.isConnected) pastOpen = past.open; };
       for (const e of r.log) {
         const row = el('div', 'rule'), info = el('div'), show = i => (i.kind === 'topic' ? topicText(i) : i.text);
         info.append(el('b', '', `${e.by === 'claude' ? 'Claude' : 'You'}, ${when(e.at)}${e.why ? `: ${e.why}` : ''}`), ...e.steps.flatMap(x => [x.was && el('del', '', show(x.was)), x.now && el('ins', '', show(x.now))].filter(Boolean)));
@@ -267,6 +288,7 @@ function jobCard(c) {
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.doing) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
+  if (j.doubts) card.append(el('p', 'why', 'Look at this yourself, it can make work seem done. ' + j.doubts.join(' ')));
   if (active(j)) {
     if (j.change) card.append(el('p', '', 'Nothing is in the files yet. The code shows up below while it is written.'));
     const row = el('div', 'answers'), b = pageButton('Stop this job', 'close', () => { W.stopping = c.id; working(b, 'Stopping'); remai.stop(c.id); });

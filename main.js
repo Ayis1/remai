@@ -119,6 +119,8 @@ app.whenReady().then(() => {
   handle('rules', id => { const r = rulesOf(id); return { items: r.items, log: r.data.log.slice(-20).reverse(), stale: r.stale() }; });
   handle('writeRules', (id, change) => { rulesOf(id).write(change, 'you'); });
   handle('undoRule', (id, entry) => rulesOf(id).undo(entry));
+  handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
+  handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
   handle('undoJob', id => {
     const c = store.get(id);
     if (!c?.job?.changes?.length || c.job.undone || theirs(id)) return;

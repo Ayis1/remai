@@ -14,7 +14,8 @@ const { Projects, modelFor, inside } = require('../lib/projects');
 const { Rules, documents } = require('../lib/rules');
 const unreal = require('../lib/unreal');
 const { Line, hold, held } = require('../lib/line');
-const { writeJson, patient } = require('../lib/files');
+const checks = require('../lib/checks');
+const { writeJson, patient, bothEnds } = require('../lib/files');
 const { Edits, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const ROOM = 36000 * (+process.env.REMAI_CONTEXT || 16384) / 16384; // characters of input that leave space for an answer in the model's memory
@@ -146,6 +147,12 @@ class Jobs {
     try {
       if (rec.changes) end = { result: this.outcome(job, { changes: rec.changes, problem: rec.wish.check ? 'It was cut off while checking its changes, so nobody knows yet whether they work.' : '' }) };
       else {
+        // How the check goes without the change says what it proves afterwards. Unreal takes long, so there only when asked for.
+        if (rec.wish.check && !rec.before) {
+          job.verify = (await this.prepare(rec.wish)).verify;
+          if (rec.wish.fails_first || !job.verify.slow) { const r = await this.checked(job, 'Checking how it is before the change'); rec.before = { ok: r.ok, text: bothEnds(r.text, 2000) }; this.keep(rec); }
+        }
+        if (rec.wish.fails_first && rec.before.ok) throw new Error('The check passes already, so it would not prove the work. No file was changed. Write a test that fails first, or leave fails_first out.');
         // The files are read when it is this job's turn, so it sees what the jobs before it changed.
         job.turn = await this.turn(job, { signal: job.halt.signal });
         Object.assign(job, await this.prepare(rec.wish));
@@ -172,11 +179,11 @@ class Jobs {
   // What goes back to Claude.
   outcome({ c, edits, rounds = [], stopped = false }, { text = '', changes = [], problem = '', swapped = '', missed = [], saved = null }) {
     const s = c.job;
-    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
-  async prepare({ task, files = [], each = false, kind = 'general', model, change = false, check, new_files = [], look_at = [], topics = [] }) {
+  async prepare({ task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, new_files = [], look_at = [], topics = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind, names) || names[0];
@@ -212,9 +219,33 @@ class Jobs {
       if (!read.length && !fresh.length) throw new Error('Pass the files to change.');
       edits = new Edits(read.map(f => ({ path: allowed(f.path), bytes: f.bytes })), fresh);
     }
-    const game = check ? unreal.find((this.projects.at(this.from.folder) || {}).folder || this.from.folder) : null;
-    if (check && !game) throw new Error('This project is not an Unreal project, so it cannot be built here. Leave check out.');
-    return { edits, game, names, rounds, model, files: read.length, given };
+    const verify = check ? this.checker(check.trim(), change_tests) : null;
+    if (verify && check !== 'build' && !change_tests) {
+      const all = [...edits.files.keys()], home = fs.realpathSync(rules.project.folder), held = all.filter(f => checks.decides(path.relative(home, f)));
+      if (held.length && !all.every(f => checks.isTest(path.relative(home, f)))) throw new Error(`${held.map(f => path.basename(f)).join(', ')} decides whether the check passes, so a job that is checked may not change it together with the code. Pass it in look_at. If changing it is part of the job, pass change_tests: true and look at that part yourself.`);
+    }
+    if (fails_first && !verify) throw new Error('fails_first needs a check.');
+    return { edits, verify, names, rounds, model, files: read.length, given };
+  }
+
+  // How the work is checked: { slow, run }. A command runs only when the user allowed exactly that one.
+  checker(check) {
+    const project = this.projects.at(this.from.folder), folder = project?.folder || this.from.folder, game = /^(build|test)$/.test(check) && unreal.find(folder);
+    if (game) return { slow: true, run: async how => { const r = await unreal.build(game, how); return r.ok && check === 'test' ? unreal.test(game, '', how) : r; } };
+    const known = project?.checks || [], mine = known.find(c => c.command === check), yes = known.filter(c => c.state === 'yes').map(c => c.command);
+    if (mine?.state === 'yes') return { slow: false, run: how => checks.command(check, folder, how) };
+    const others = yes.length ? ` Allowed now: ${yes.join(', ')}.` : '';
+    if (/^(build|test)$/.test(check)) throw new Error(`This is not an Unreal project, so pass a command as the check, such as ${this.projects.likely(folder)[0] || 'npm test'}.${others}`);
+    if (mine?.state === 'no') throw new Error(`The user does not want "${check}" to run here.${others}`);
+    if (project && !mine) this.projects.setCheck(project.id, check, 'asked', 'claude');
+    throw new Error(`"${check}" is not allowed here yet, and nothing was changed. The user can allow it in RemAI, on the page of ${project?.name || 'the project'} under Checks. Ask them, or leave check out and check the work yourself.${others}`);
+  }
+  // Runs the check and keeps everything it said, so nothing is lost when only a part is shown.
+  async checked(job, doing) {
+    const { c } = job, state = c.job; state.doing = doing; this.store.save(c); job.since = Date.now();
+    let r; try { r = await job.verify.run({ signal: job.halt.signal, line: () => { job.since = Date.now(); } }); } finally { delete state.doing; job.since = Date.now(); job.count = -1; }
+    if (!r.ok && r.out?.length > 3000) { r.file = path.join(this.root, 'outputs', c.id + '.txt'); fs.mkdirSync(path.dirname(r.file), { recursive: true }); fs.writeFileSync(r.file, r.out); }
+    return r;
   }
 
   // Keeps the job alive on screen, and stops it when the user says so or the model is stuck.
@@ -287,17 +318,16 @@ class Jobs {
       write();
       // Build and test what it made, and let the model repair its own mistakes twice.
       for (let n = 0; check && changes.length && !job.stopped; n++) {
-        state.doing = check === 'test' ? 'Building and testing' : 'Building'; this.store.save(c); job.since = Date.now();
-        const how = { signal: job.halt.signal, line: () => { job.since = Date.now(); } };
-        let r; try { r = await unreal.build(job.game, how); if (r.ok && check === 'test') r = await unreal.test(job.game, '', how); } finally { delete state.doing; }
-        state.check = { ok: r.ok, text: r.text.slice(0, 4000), fixes: n };
+        const r = await this.checked(job, check === 'test' ? 'Building and testing' : check === 'build' ? 'Building' : `Running ${check}`), before = rec.before;
+        const proof = !before ? '' : r.ok ? (before.ok ? ' It passed before the change as well, so it does not show that the new part works.' : ' It failed before the change.') : before.ok ? ' It passed before the change.' : ' It failed before the change as well.';
+        state.check = { ok: r.ok, text: bothEnds(r.text.replace('\n', proof + '\n') + (r.text.includes('\n') ? '' : proof), 4000), fixes: n, ...(r.file ? { file: r.file } : {}) };
         if (r.ok || n === 2 || job.stopped) break;
-        job.since = Date.now(); job.count = -1;
-        const reply = await ask(`${task}\n\nThe files already have your changes, but this came back:\n${r.text.slice(0, 5000)}\n\nRepair it. Write only the blocks that are still needed.`, [...edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now })));
+        const reply = await ask(`${task}\n\nThe files already have your changes, but this came back:\n${bothEnds(r.text, 6000)}\n\n${before && !before.ok ? `Before your changes it said this, so some of it may not be yours:\n${before.text}\n\n` : ''}Repair the code so that it does what the task asks. Do not get around the check. Write only the blocks that are still needed.`, [...edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now })));
         if (reply.stopped || reply.error) break;
         edits.take(reply.content); if (!edits.taken.length) break;
         write();
       }
+      const odd = checks.doubts(edits.changed()); if (odd.length) state.doubts = odd; else delete state.doubts;
       if (missed.length && !changes.length) problem ||= `The model's changes did not fit, so no file was changed. ${missed[0].why}`;
     }
     if (problem && !(edits ? changes : out).length) throw new Error(problem);

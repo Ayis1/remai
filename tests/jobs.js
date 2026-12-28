@@ -94,7 +94,22 @@ server.listen(0, '127.0.0.1', async () => {
   replies.push('NO CHANGE'); r = await two.use('local_edit', { task: 'EDIT it', title: 'Edit', files: ['a.txt'] }); assert.match(r, /given the topics Fruit/); assert.match(bodies.at(-1).messages[0].content, /You change files.*- Say please\..*Apples are red\./s); assert.ok(!/Else/.test(bodies.at(-1).messages[0].content));
   await two.job('plain', { files: ['b.txt'] }); assert.match(bodies.at(-1).messages[0].content, /Say please/); assert.ok(!/Apples/.test(bodies.at(-1).messages[0].content));
   assert.match(await two.use('local_edit', { task: 'EDIT it', title: 'Edit', files: ['c.txt'] }), /^ERROR.*rules keep c\.txt out of reach/);
-  console.log('ok - jobs follow the rules of the project\nall passed');
+  console.log('ok - jobs follow the rules of the project');
+
+  const { Projects } = require('../lib/projects'), known = new Projects(data), game = known.list()[0].id, runs = path.join(dir, 'runs.txt');
+  const put = (f, t) => fs.writeFileSync(path.join(project, f), t), check = 'node sum.test.js';
+  put('sum.js', 'exports.sum = () => 0;\n'); put('sum.test.js', `require('fs').appendFileSync(${JSON.stringify(runs)}, 'x' + (process.env.REMAI_DATA || '')); if (require('./sum').sum(1, 2) !== 3) { console.log('first line\\n' + 'noise\\n'.repeat(3000) + 'WRONG SUM'); process.exit(3); }\n`);
+  const work = (more = {}) => two.use('local_edit', { task: 'EDIT it', title: 'Sum', files: ['sum.js'], check, ...more });
+  assert.match(await work(), /^ERROR "node sum\.test\.js" is not allowed here yet/); assert.equal(known.list()[0].checks[0].state, 'asked'); assert.ok(!fs.existsSync(runs), 'nothing runs before the user allows it');
+  known.setCheck(game, check, 'no'); assert.match(await work(), /^ERROR The user does not want/); known.setCheck(game, check, 'yes', 'you'); assert.match(await work({ check: check + ' & calc' }), /^ERROR.*not allowed here yet/); assert.throws(() => known.setCheck(game, 'a\nb', 'yes'), /one line/);
+  assert.match(await work({ files: ['sum.js', 'sum.test.js'] }), /^ERROR sum\.test\.js decides whether the check passes/);
+  replies.push(block('sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 1;'), block('sum.js', 'exports.sum = () => 1;', 'exports.sum = (a, b) => a + b;')); r = await work({ fails_first: true });
+  assert.match(r, /node sum\.test\.js passed\. It failed before the change\. It repaired its own work once\./); assert.equal(fs.readFileSync(runs, 'utf8'), 'xxx');
+  assert.match(asked.at(-1), /this came back:\nnode sum\.test\.js failed \(3\)\.\nfirst line.*left out here.*WRONG SUM/s);
+  assert.match(await work({ fails_first: true }), /^ERROR The check passes already/);
+  replies.push(block('sum.js', 'exports.sum = (a, b) => a + b;', 'exports.sum = (a, b) => a + b;\nexports.less = () => {};')); r = await work(); assert.match(r, /It passed before the change as well, so it does not show/); assert.match(r, /LOOK AT THIS YOURSELF.*sum\.js: a function with nothing in it/s);
+  replies.push(block('sum.js', 'a + b', 'a - b').replace('a + b\n', 'exports.sum = (a, b) => a + b;\n').replace('a - b\n', 'exports.sum = (a, b) => a - b;\n'), 'NO CHANGE'); r = await work(); assert.match(r, /failed \(3\)\. It passed before the change\./); assert.match(fs.readFileSync(/Everything it said: (.*\.txt)/.exec(r)[1], 'utf8'), /^first line\n(noise\n){3000}WRONG SUM/);
+  console.log('ok - a command the user allowed checks the work, and what it proves is told\nall passed');
   await two.client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

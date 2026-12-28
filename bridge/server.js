@@ -48,7 +48,9 @@ tool('local_edit', {
     look_at: { type: 'array', items: { type: 'string' }, description: 'Files or lines it needs to read but may not change, written the same way' },
     new_files: { type: 'array', items: { type: 'string' }, description: 'Paths of files it may create' },
     each: { type: 'boolean', description: 'Do the task for every file separately' },
-    check: { type: 'string', enum: ['build', 'test'], description: 'For an Unreal project: build it after the change, or build and run its tests. The model gets the errors and may repair its work twice. Not while the game or editor is open, or while someone else is changing the same project' },
+    check: { type: 'string', description: 'A command that checks the work, such as npm test. The model gets what it says and may repair its work twice. It runs only when the user allowed exactly that command in RemAI, and one that is new is put to them. In an Unreal project: build, or test to build and run its tests, not while the game or editor is open. Not while someone else is changing the same project' },
+    fails_first: { type: 'boolean', description: 'With check, for new behaviour that a test already describes: do nothing unless the check fails before the work. Then a pass proves something' },
+    change_tests: { type: 'boolean', description: 'With check: also lets it change tests and build settings among the files. Without it those are refused next to code, so a model cannot pass a test by changing it' },
     think: THINK, think_limit: LIMIT,
     thread: { type: 'string', description: 'As in local_job' },
     title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
@@ -129,7 +131,7 @@ function told(r) {
   const show = r.saved ? 600 : SHOW, by = `by ${r.model} on the user's PC`;
   return [r.change ? `Changed ${by}. Not checked.` : `Written ${by}. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
     [r.missed.length && `NOT CHANGED, because it did not fit:\n${r.missed.map(m => '- ' + (m.file && !m.why.includes(m.file) ? m.file + ': ' : '') + m.why).join('\n')}`,
-      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
+      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.doubts?.length && `LOOK AT THIS YOURSELF, it can make work seem done:\n${r.doubts.map(d => '- ' + d).join('\n')}`, r.check && `${r.check.text}${r.check.file ? `\nEverything it said: ${r.check.file}` : ''}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 }
 

@@ -206,11 +206,15 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Old thing') && ![...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work'));
     step('quiet threads gather under Earlier work, and come back when Claude goes on');
 
-    await page.click('#home'); await page.locator('#list .project button').first().click(); await until(() => /None yet/.test(document.querySelector('.rules summary')?.textContent || ''));
-    await page.click('.rules summary'); await page.fill('[placeholder="Add a rule"]', 'Fruit first.'); await page.keyboard.press('Enter'); await until(() => [...document.querySelectorAll('.rule textarea')].some(t => t.value === 'Fruit first.'));
+    await page.click('#home'); await page.locator('#list .project button').first().click(); await until(() => /None yet/.test([...document.querySelectorAll('.rules summary')].map(n => n.textContent).join()));
+    await page.click('summary >> text=Project rules'); await page.fill('[placeholder="Add a rule"]', 'Fruit first.'); await page.keyboard.press('Enter'); await until(() => [...document.querySelectorAll('.rule textarea')].some(t => t.value === 'Fruit first.'));
     assert.match(await use('project_rules', { change: [{ id: 'R1', text: 'Fruit last.' }], add_limits: ['src/c.cpp'], why: 'the plan says so' }), /R1  Fruit last/);
     await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit last.,src/c.cpp' && /Claude, .*the plan says so.*Fruit first.*Fruit last/s.test(document.querySelector('.rules details').textContent));
-    await page.click('.rules details summary'); await h.shot('rules'); await h.shot('rules-light', 'light'); await page.click('.rules details >> text=Undo >> nth=0'); await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit first.' && /Undone/.test(document.querySelector('.rules').textContent));
+    await page.click('.rules details summary'); await h.shot('rules'); await h.shot('rules-light', 'light'); await page.click('.rules details >> text=Undo >> nth=0'); await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit first.' && /Undone/.test(document.querySelector('.rules details').textContent));
+    const rec = path.join(h.data, 'projects.json'), plist = JSON.parse(fs.readFileSync(rec)); plist[0].edit = true; fs.writeFileSync(rec, JSON.stringify(plist));
+    assert.match(await use('local_edit', { task: 'x', title: 'x', files: ['src/a.cpp'], check: 'npm test' }), /^ERROR "npm test" is not allowed here yet/);
+    await page.click('#home'); await page.locator('#list .project button').first().click(); await page.click('.rules >> text=Allow'); await until(async () => (await remai.projects())[0].checks[0].state === 'yes'); await until(() => /npm test may run after a change/.test(document.querySelector('#page').textContent)); await h.shot('checks');
+    step('Claude asks for a check, and it runs only when the user allows it');
     step('the rules of a project are on its page, with every change Claude made');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });

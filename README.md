@@ -18,7 +18,8 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Work in the background** (`follow_job`): Claude can start a job, do something else, look how far it is, wait for it or stop it, also from another session.
 - **Jobs go on when Claude closes** and are taken up again where they were cut off.
 - **One line for the graphics card**, for all Claude sessions and the app. Your own chats go before waiting jobs.
-- **Build, test and repair**, for Unreal projects: the model gets the errors and may repair its work twice.
+- **Check and repair, in any project**: after a change a command such as `npm test` runs, or the build and tests of an Unreal project, and the model may repair its work twice. Claude can only ask for a command. You allow it once, on the project's page.
+- **Catches work that only looks done**: a checked job may not change the tests or build settings next to the code, Claude is told whether the check failed before the change, and skipped tests, empty functions, missing assertions, switched-off warnings and large deletions are pointed out.
 - **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
 - **Project rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents for the jobs they fit, and files the models may not change. Claude drafts them from the project's documents. You see every change on the project's page, and can edit or undo it.
 - **A model per kind of work** (everyday, coding, auditing), per project or as a default.
@@ -40,7 +41,8 @@ For you, as a chat app:
 - Models are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced.
 - After a cut-off during a build or test, the change stays but nobody has checked it.
 - A job has no tools: it sees only the files it was given, and no web.
-- Checking and repairing works only in Unreal projects.
+- The signs of false success are patterns in the text. They can miss a trick, and can point at something harmless.
+- A check runs with your rights, together with the code the model just wrote. Nothing fences it in.
 - A model keeps 16,384 tokens in mind. In a longer chat the oldest messages are dropped. Longer files are read in parts that do not see each other.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
@@ -60,6 +62,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
 - `lib/rules.js`: the rules of each project, in `rules/<project>.json`, with who changed what and why. `lib/globs.js`: patterns for files.
 - `lib/library.js`, `lib/draft.js`, `lib/made.js`, `bridge/made.js`, `app/library.js`: finding connectors (official MCP registry) and skills (GitHub), and making your own. A home-made connector is a list of web requests kept as data, not a program.
+- `lib/checks.js`: the commands that check a change, and the signs of false success. `lib/run.js`: runs a command to its end.
 - `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
 
@@ -103,7 +106,7 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
     claude mcp add remai -- node C:\Users\johan\Documents\Projects\remai\bridge\server.js
 
 - `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. `kind` (general, code, audit) picks the model set for that work at the top of the project's page, or the default when nothing is set there (`modelFor` in `lib/projects.js`; the defaults are `jobModel`, `codeModel` and `auditModel` in `settings.json`), and `thread` groups related jobs. `wait: false` gives the number of the job at once. Cancelling the call in Claude stops the job, closing Claude does not. Another program, such as a build loop, stops its job by closing the connection. Each job is a chat in RemAI that can be watched and stopped. It is continued from Claude, not in the app. Projects hold only this work. A thread where nothing happened for 3 days is shown under Earlier work; its chats are not changed, so it comes back when Claude goes on with it. Jobs have no tools and no web.
-- `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes to a file fit or that file is left alone, every other byte stays as it was (the encoding and the end of each line are kept, `lib/files.js`), and a file someone else changed meanwhile is left alone. The earlier bytes are kept in `undo`, so the job page can put it back. A project can switch it off. With `check` (`build` or `test`) it builds or tests afterwards and lets the model repair its own work, twice at most.
+- `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes to a file fit or that file is left alone, every other byte stays as it was (the encoding and the end of each line are kept, `lib/files.js`), and a file someone else changed meanwhile is left alone. The earlier bytes are kept in `undo`, so the job page can put it back. A project can switch it off. With `check` it runs a command the user allowed for this project (or `build` and `test` in an Unreal project) and lets the model repair its own work, twice at most. An ordinary command also runs before the change; `fails_first` insists that it fails there. `change_tests` lets the job change tests. All a failed check said is kept in `outputs`.
 - `project_rules`: reads and writes the rules of the project Claude works in. The project's own documents stay in charge: a topic links to a heading there, and Claude is told when the heading is gone or `CLAUDE.md` changed. Local models have no way to write rules.
 - `follow_job`: looks at a job, waits for it or stops it, by its number. Without a number it lists the latest.
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
