@@ -67,6 +67,22 @@ const PARTS = {
     say('three steps, each checked and committed', /^All 3 steps/.test(a) && ['total', 'discount', 'receipt'].every(ran) && git('log', '--oneline').trim().split('\n').length === 4, a, { ms: last().ms });
   },
   // Reading, with a fact at the end of a file and one that is not there.
+  async proof(c, say) {
+    shop(); put('src/cart.js', text('src/cart.js').replace('add(name, count = 1) {', 'last() { return this.lines[this.lines.length].name; }\n  add(name, count = 1) {')); const a = await c.use('ready_job', { what: 'review', title: 'Review', ...ONLY });
+    say('a planted mistake is found, with its line', /cart\.js:6 /.test(a) && /lines\.length/.test(a), a, { ms: last().ms });
+  },
+  async form(c, say) {
+    shop(); const a = await c.job('List the products and their prices.', { files: ['src/prices.js'], form: { type: 'object', properties: { products: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, price: { type: 'number' } }, required: ['name', 'price'] } } }, required: ['products'] }, ...ONLY });
+    say('valid data in the form', /\{"products":\[\{"name":"apple","price":3\},\{"name":"pear","price":4\},\{"name":"melon","price":12\}\]\}/.test(a), a, { ms: last().ms });
+  },
+  async ready(c, say) {
+    shop(); put('src/receipt.js', text('src/receipt.js').replace(".join('\\n');", ".join('\\n') + '\\nTotal: ' + cart.total();")); const a = await c.use('ready_job', { what: 'commit_message', ...ONLY }), line = a.split('\n\n')[1]?.split('\n')[0] || '';
+    say('a commit message about the total', /total/i.test(line) && line.length <= 90, a, { ms: last().ms });
+  },
+  async join(c, say) {
+    for (const [i, n] of ['Ada', 'Bo', 'Cy'].entries()) put(`team/${i}.md`, Array.from({ length: 700 }, (_, k) => `- note ${k}: nothing special in week ${k % 52}`).join('\n') + `\n- ${n} has key number ${i + 4}.\n`);
+    const a = await c.job('Who has which key? One line for each person.', { files: ['team/*.md'], ...ONLY }); say('three parts become one answer', /Joined from \d parts/.test(a) && /Ada.*4/.test(a) && /Bo.*5/.test(a) && /Cy.*6/.test(a), a, { ms: last().ms });
+  },
   async read(c, say) {
     put('notes/log.md', Array.from({ length: 220 }, (_, i) => `- ${i + 1} March: ${['stock counted', 'two orders sent', 'shelf repaired', 'nothing happened'][i % 4]}`).join('\n') + '\n- The spare key is with Maren.\n');
     const a = await c.job('Who has the spare key? And what is the name of the owner of the shop? Answer in one short line each.', { files: ['notes/log.md'] }); say('finds a fact, and does not make one up', /Maren/.test(a) && /not|unknown|n't/i.test(a), a);

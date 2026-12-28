@@ -13,6 +13,7 @@ const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
 const tuning = require('./lib/tuning');
 const { Rules } = require('./lib/rules');
+const { lessons } = require('./lib/lessons');
 const { apply } = require('./bridge/work');
 const { Skills, homeOf } = require('./lib/skills');
 const catalog = require('./lib/catalog');
@@ -122,6 +123,8 @@ app.whenReady().then(() => {
   handle('rules', id => { const r = rulesOf(id); return { items: r.items, log: r.data.log.slice(-20).reverse(), stale: r.stale() }; });
   handle('writeRules', (id, change) => { rulesOf(id).write(change, 'you'); });
   handle('undoRule', (id, entry) => rulesOf(id).undo(entry));
+  handle('lessons', id => lessons([...store.items.values()].filter(c => c.job), id, rulesOf(id).data.settled));
+  handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
   handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
   handle('undoJob', id => {

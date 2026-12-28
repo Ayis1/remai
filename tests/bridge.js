@@ -57,7 +57,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_work', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_work', 'ready_job', 'local_jobs', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -101,15 +101,15 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => document.querySelectorAll('.sub').length === 2); await page.click('#list .sub >> text=Second thing');
     await until(() => document.querySelector('#page h2').textContent === 'Second thing' && document.querySelectorAll('.job').length === 1);
     assert.ok(await page.locator('#panel').isHidden(), 'open on a job is not open in a thread'); await h.stats(); assert.match(await page.textContent('#panel-body'), /This threadJobs1.*Models in this thread.*tool:1b1/); assert.ok(await page.locator('#tabs').isHidden()); await h.shot('25-thread');
-    r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
+    r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /Joined from 3 parts.*3 of 3 parts/s); assert.match(await use('shared_chats', { id: /Chat id (\S+)/.exec(r)[1] }), /lines 1 to \d+/);
     step('one job for many or long files');
     for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { kind: 'general', title: 't', task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }
     step('secrets and other folders are out of reach');
 
     r = await use('local_job', { kind: 'general', title: 't', task: 'LONG', save_as: 'draft' });
     const saved = /Saved to (.*)/.exec(r)[1]; assert.ok(r.length < 1200 && fs.readFileSync(saved, 'utf8').length > 12000);
-    r = await use('local_job', { kind: 'general', title: 't', task: 'LONG' }); const id = /shared_chats with id (\S+) and from (\d+)/.exec(r);
-    assert.match(await use('shared_chats', { id: id[1], from: +id[2] }), /w2999/);
+    r = await use('local_job', { kind: 'general', title: 't', task: 'LONG' }); const id = /follow_job with job (\w{8}), show changes and from (\d+)/.exec(r);
+    assert.match(await use('follow_job', { job: id[1], show: 'changes', from: +id[2] }), /w2999/);
     step('long results stay on the PC until asked for');
 
     const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' });

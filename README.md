@@ -20,6 +20,17 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Plans, also overnight** (`local_work` with `plan`): one step at a time, each checked, put into the project and committed before the next. It stops at the first step that does not work.
 - **A separate copy**: goals and plans are worked on in a temporary copy of the same git repository. The result goes into the same branch when it is finished and fits, also next to changes somebody else made meanwhile. Otherwise it waits and nothing is overwritten.
 - **Questions and corrections**: a job may ask one question, which you or Claude answer. Both can send a note to a job that is running.
+- **Claude chooses how much comes back**: only how it ended, a summary, or every line, and the rest on request. A change that passed its check comes back as a summary by itself.
+- **The cost first**: with `only_cost` Claude hears how much a job would read, about how long it takes and what is waiting before it. The time is learned from earlier jobs.
+- **Going on from an earlier job** (`continues`): the model gets what was asked, what came of it, and the files as they are now.
+- **Git changes** (`git`): Claude names a commit, a branch, two points, or what is not committed yet, and RemAI collects the lines and the code around them.
+- **Reviews with proof**: every finding quotes its line, RemAI checks that the line is there, and the model then tries to disprove each finding. Only what holds comes back, with a note of what was dropped.
+- **One answer from a long job**: files that do not fit together are read in parts, and a last step joins the answers.
+- **Answers in a fixed form** (`form`): Claude gives a JSON schema and gets valid data.
+- **Many jobs in one call** (`local_jobs`), sorted by model, so models are loaded less often.
+- **Ready-made jobs** (`ready_job`): commit messages, reviews, changelogs, log summaries, tests and comments. In Claude Code they are also commands, such as `/mcp__remai__review`.
+- **How good it was, and what it saved**: Claude says whether a result was used, corrected or thrown away. The page of a project shows an honest estimate: what Claude would have read and written, less what it sent, read and did again.
+- **Corrections become rules**: when Claude corrects the same kind of mistake three times, RemAI suggests a project rule, to Claude and on the project's page.
 - **Work in the background** (`follow_job`): Claude can start a job, do something else, look how far it is, wait for it or stop it, also from another session.
 - **Jobs go on when Claude closes** and are taken up again where they were cut off.
 - **One line for the graphics card**, for all Claude sessions and the app. Your own chats go before waiting jobs.
@@ -61,6 +72,9 @@ For you, as a chat app:
 - Without a check nothing proves that a goal is reached: it ends when the model says so.
 - The signs of false success are patterns in the text. They can miss a trick, and can point at something harmless.
 - A check runs with your rights, together with the code the model just wrote. Nothing fences it in.
+- A review with proof drops false alarms, but it cannot find what the first look missed.
+- Savings are an estimate, with 3.5 characters to a token. Jobs from before this was counted are left out of it.
+- Which corrections are alike is judged by the words Claude used for them.
 - A model keeps 16,384 tokens in mind. What is summed up in longer work loses details. In `local_job`, longer files are read in parts that do not see each other.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
@@ -84,6 +98,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/checks.js`: the commands that check a change, and the signs of false success. `lib/run.js`: runs a command to its end.
 - `bridge/work.js`: searches, goals and plans: rounds, attempts, steps, and bringing the result home. `lib/desk.js`: the tools such a job has. `lib/copy.js`: the separate copy.
 - `lib/circles.js`: notices circles. `lib/repair.js`: broken tool calls. `lib/memory.js`: long work. `lib/map.js`: the map. `lib/diff.js`: differences.
+- `lib/change.js`: git changes as text. `lib/form.js`: fixed forms. `lib/proof.js`: reviews with proof. `lib/ready.js`: ready-made jobs. `lib/lessons.js`: corrections that keep coming back. `app/savings.js`: what was saved.
 - `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
 
@@ -134,4 +149,4 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
 - `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which the Project button lets the local model read.
 
-`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets. `bridge/jobs.js` splits long files and keeps what a job was asked, its finished parts and its result in `%APPDATA%\RemAI\jobs`. `bridge/worker.js` runs one job as a program of its own. `tests/bridge.js` covers it with the app open, `tests/jobs.js` without. `tests/work.js` covers searches, goals and plans, `tests/plan.js` how they look in the app. `tools/bench.js` compares models.
+`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets. `bridge/jobs.js` splits long files and keeps what a job was asked, its finished parts and its result in `%APPDATA%\RemAI\jobs`. `bridge/worker.js` runs one job as a program of its own. `tests/bridge.js` covers it with the app open, `tests/jobs.js` without. `tests/work.js` covers searches, goals and plans, `tests/plan.js` how they look in the app, and `tests/handover.js` everything that makes handing over cheap. `tools/bench.js` compares models.

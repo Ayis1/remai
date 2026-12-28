@@ -90,8 +90,10 @@ class Work {
     const about = [this.wish.task, more.about].filter(Boolean).join('\n'), folder = more.folder || this.home;
     const map = mapOf(jobs.root, this.project, Object.assign(Object.create(jobs.shared), { roots: () => [fs.realpathSync(folder)] }), fs.realpathSync(folder), { about });
     const system = [more.write ? WORK : SEARCH, this.given.text, topics.length && `The project's own documents say more. Read what fits before you work on it:\n${topics.join('\n')}`, map].filter(Boolean).join('\n\n');
-    return new Desk({ store: jobs.store, shared: jobs.shared, projects: jobs.projects, rules: this.rules, home: this.home, folder: this.home, files: new Map(), system, rounds: 40, scrap: path.join(jobs.root, 'work', this.rec.id + '.tmp'), news: () => this.news(), ask: this.w.asked ? null : (q, o, pause) => this.question(q, o, pause), ...more });
+    return new Desk({ store: jobs.store, shared: jobs.shared, projects: jobs.projects, rules: this.rules, home: this.home, folder: this.home, files: new Map(), system, rounds: 40, took: text => this.took(text), scrap: path.join(jobs.root, 'work', this.rec.id + '.tmp'), news: () => this.news(), ask: this.w.asked ? null : (q, o, pause) => this.question(q, o, pause), ...more });
   }
+  // What it read, each thing once: about what Claude would have had to read instead.
+  took(text) { const p = print(text); if ((this.had ||= new Set()).has(p)) return; this.had.add(p); this.state.given = (this.state.given || 0) + text.length; }
   news() { return this.jobs.heard(this.job).map(m => { (this.w.said ||= []).push(m.text); this.w.said = this.w.said.slice(-5); return `[A note from ${m.by === 'claude' ? 'the assistant' : 'the user'} who gave you this task. It goes before what was said earlier:]\n${m.text}`; }); }
 
   // The job waits for an answer and gives the graphics card back meanwhile.
@@ -110,7 +112,7 @@ class Work {
   async search() {
     const { wish } = this, desk = this.desk({ rounds: 30 }); this.w.round = 1; this.save();
     const starts = wish.files?.length ? `\n\nStart with these: ${wish.files.join(', ')}` : '';
-    const reply = await this.ask(`${wish.task}${starts}`, desk);
+    const reply = await this.ask(`${wish.earlier ? wish.earlier + '\n\nNow this:\n' : ''}${wish.task}${starts}`, desk);
     if (this.job.stopped) return this.jobs.outcome(this.job, {});
     this.state.finished = 1;
     const text = reply.content.trim(), wrong = missing(text, desk.view);
@@ -196,6 +198,7 @@ class Work {
     const { w, wish } = this, changed = [...this.files].filter(([, f]) => !same(f.before, f.after)).map(([rel]) => rel.replaceAll('\\', '/')), part = (name, text) => text && `${name}\n${text}`;
     return [
       this.steps.length > 1 && `This is step ${w.step + 1} of ${this.steps.length} of a larger plan. Do only this step. ${w.step ? `Already done: ${w.done.slice(0, w.step).map(d => d.title).join('; ')}.` : ''}${wish.task ? `\nWhat the plan is for: ${wish.task}` : ''}`,
+      wish.earlier && `This goes on from an earlier job.\n${wish.earlier}`,
       part('The goal:', step.goal),
       (step.files || wish.files)?.length && `Start with these files: ${(step.files || wish.files).join(', ')}`,
       (step.may_change || wish.may_change)?.length && `You may only change: ${(step.may_change || wish.may_change).join(', ')}`,

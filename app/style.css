@@ -546,6 +546,8 @@ form.details.entry { padding: 18px; }
 .say { display: flex; flex: 1 1 260px; gap: 8px; } .say input { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
 .question { display: block; } .question > b { display: block; color: var(--text); white-space: pre-wrap; } .question > small { display: block; margin-top: 10px; }
 
+.lesson { display: block; margin-top: 18px; } .lesson textarea { width: 100%; margin-top: 10px; padding: 9px 13px; border-radius: 12px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); outline: 0; resize: vertical; font-size: 14px; line-height: 1.45; } .lesson textarea:focus { box-shadow: inset 0 0 0 2px var(--accent); } .lesson .answers + small { margin-top: 10px; }
+
 /* Changed files, as in a commit */
 .commit { display: grid; grid-template-columns: minmax(170px, 250px) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: clip; color: var(--text); } .commit.one { display: block; }
 .commit .side { border-right: 1px solid var(--line); background: var(--canvas); } .commit .names { position: sticky; top: 0; padding: 6px; }

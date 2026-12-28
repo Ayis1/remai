@@ -142,7 +142,7 @@ function showChat() {
       const row = el('div', 'user'); const bubble = el('div');
       if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
       // A job in parts asks the same for each part, so it is written out once.
-      if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', 'Claude')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
+      if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', m.alone === true ? 'Claude' : m.alone === 'check' ? 'RemAI, to check a finding' : 'RemAI, to join the parts')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
       row.append(bubble, mineActions(m, i, row)); nodes.push(row);
     } else {
       const writing = S.busy.has(c.id) && i === c.messages.length - 1;

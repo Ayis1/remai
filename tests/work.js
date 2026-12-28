@@ -39,7 +39,7 @@ server.listen(0, '127.0.0.1', async () => {
   const env = { ...process.env, REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, CLAUDE_PROJECT_DIR: home, CLAUDE_CODE_SESSION_ID: '', REMAI_ANSWER: '5000' };
   const client = new Client({ name: 'claude-code', version: '1' }); await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env }));
   const call = async (tool, args) => { const r = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-  const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', ...more }); };
+  const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', show: 'changes', ...more }); };
   const until = async (test, what, ms = 15000) => { for (const from = Date.now(); !await test(); await nap(50)) if (Date.now() - from > ms) throw new Error('It never came to this: ' + what); };
   const back = () => { git('checkout', '-q', '--', '.'); git('clean', '-fdq'); }, numberIn = t => /job (\w{8})/i.exec(t)[1], results = () => bodies.at(-1).messages.filter(m => m.role === 'tool').map(m => m.content);
   const copies = () => { try { return fs.readdirSync(path.join(data, 'copies')); } catch { return []; } };
@@ -86,7 +86,7 @@ server.listen(0, '127.0.0.1', async () => {
   console.log('ok - when nothing gets better it starts again from the files as they were');
 
   r = await work({}, use('ask_question', { question: 'With or without tax?', options: ['With', 'Without'] }), good, say('Without tax.')); assert.match(r, /waits for an answer\. It asks:\nWith or without tax\?\n- With\n- Without/); const n = numberIn(r);
-  assert.match(await call('follow_job', { job: n }), /With or without tax/); r = await call('follow_job', { job: n, say: 'Without', action: 'wait' }); assert.match(r, /^Done\..*You answered: Without/s); assert.match(results()[0], /The answer: Without/); assert.ok(!bodies.at(-1).tools.some(t => t.function.name === 'ask_question'), 'only one question'); back();
+  assert.match(await call('follow_job', { job: n }), /With or without tax/); r = await call('follow_job', { job: n, say: 'Without', action: 'wait', show: 'changes' }); assert.match(r, /^Done\..*You answered: Without/s); assert.match(results()[0], /The answer: Without/); assert.ok(!bodies.at(-1).tools.some(t => t.function.name === 'ask_question'), 'only one question'); back();
   r = await work({ wait: false }, use('ask_question', { question: 'Tax?' }), good, say('I chose none.')); r = numberIn(r); await until(async () => /^Done.*Nobody answered in time/s.test(await call('follow_job', { job: r })), 'it goes on alone'); assert.match(results()[0], /Nobody answered/); back();
   console.log('ok - a job asks one question, and goes on without an answer when nobody is there');
 
@@ -97,7 +97,7 @@ server.listen(0, '127.0.0.1', async () => {
 
   r = numberIn(await work({ wait: false }, edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 7;'), say('Seven.'), say('', { slow: 60 }), edit('src/sum.js', 'exports.sum = () => 7;', 'exports.sum = (a, b) => a + b;'), say('Right.'))); await until(() => bodies.length === 3, 'the second round');
   const pid = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'worker.js.*${r}.*--own' }).ProcessId`]).toString().trim(); execFileSync('taskkill', ['/pid', pid, '/F']);
-  r = await call('follow_job', { job: r, action: 'wait' }); assert.match(r, /^Done\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\)/s); assert.match(bodies[3].messages[1].content, /with changes in src\/sum\.js.*Round 1: Seven/s); assert.deepEqual(copies(), []); back();
+  r = await call('follow_job', { job: r, action: 'wait', show: 'changes' }); assert.match(r, /^Done\..*-exports\.sum = \(\) => 0;\n\+exports\.sum = \(a, b\)/s); assert.match(bodies[3].messages[1].content, /with changes in src\/sum\.js.*Round 1: Seven/s); assert.deepEqual(copies(), []); back();
   r = numberIn(await work({ wait: false }, good, say('', { slow: 60 }))); await until(() => bodies.length === 2, 'it works'); assert.match(await call('follow_job', { job: r, action: 'stop' }), /stopped/); assert.match(await call('follow_job', { job: r }), /^The user stopped the job/); assert.equal(text('src/sum.js'), 'exports.sum = () => 0;\n'); assert.deepEqual(copies(), []);
   console.log('ok - it goes on where it was after being cut off, and leaves nothing behind when stopped\nall passed');
   await client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);

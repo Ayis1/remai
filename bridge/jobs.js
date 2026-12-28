@@ -17,6 +17,10 @@ const { Line, hold, held } = require('../lib/line');
 const checks = require('../lib/checks');
 const { writeJson, patient, bothEnds } = require('../lib/files');
 const { Work, prepare: prepareWork, apply } = require('./work');
+const form = require('../lib/form');
+const git = require('../lib/change');
+const proof = require('../lib/proof');
+const { lessons } = require('../lib/lessons');
 const { Edits, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const ROOM = 36000 * (+process.env.REMAI_CONTEXT || 16384) / 16384; // characters of input that leave space for an answer in the model's memory
@@ -70,18 +74,60 @@ class Jobs {
   /* ---------- Asking for a job, waiting for it and stopping it ---------- */
   // The job is on the user's screen from the moment it is asked for. Returns its id.
   // keep: it goes on when the program that asked for it closes.
-  async submit(wish, keep = true) {
-    const { edits, rounds, model, files, given } = await (wish.tools ? prepareWork(this, wish) : this.prepare(wish));
+  async submit(asked, keep = true) {
+    const { wish, cost, edits, rounds, model, files, given } = await this.weigh(asked);
     const c = this.store.create((wish.title || wish.task).split('\n')[0].slice(0, 60)), at = this.place(wish.thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
-    this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, askedAt: Date.now(), tries: 0, parts: [] });
+    this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, cost, sent: JSON.stringify(asked).length, askedAt: Date.now(), tries: 0, parts: [] });
     this.start(c.id);
     this.store.items.delete(c.id);
     return c.id;
   }
+  // Everything that can be said about a job before it starts, and everything that can be refused.
+  async weigh(asked) {
+    const wish = this.goesOn({ ...asked });
+    if (wish.form) wish.form = form.shape(wish.form);
+    if (wish.git) { const p = this.projects.add(this.from.folder); if (!p) throw new Error('A git change belongs to a project, and Claude is not working in one now.'); wish.git = git.which(p.folder, wish.git); }
+    const ready = await (wish.tools ? prepareWork(this, wish) : this.prepare(wish));
+    return { ...ready, wish, cost: this.cost(wish, ready) };
+  }
+  // The job goes on from an earlier one: what was asked, what came of it, and the same files as they are now.
+  goesOn(wish) {
+    if (!wish.continues) return wish;
+    const old = this.named(String(wish.continues).trim().toLowerCase()), r = old.result, c = this.store.load(old.id); this.store.items.delete(old.id);
+    if (!old.over) throw new Error('That job is still running. Correct it with follow_job and say, or wait for it.');
+    if (!r || r.stopped) throw new Error('That job has no result to go on from. Give the task again.');
+    if (path.resolve(old.from.folder).toLowerCase() !== path.resolve(this.from.folder).toLowerCase()) throw new Error('That job belongs to another project.');
+    const o = old.wish, named = (l = []) => l.map(f => (r.change ? f.replace(/:\d+-\d+(,\d+-\d+)*$/, '') : f)), made = (o.new_files || []).filter(f => { try { this.shared.resolve(path.resolve(this.from.folder, f)); return true; } catch { return false; } });
+    const what = [r.said, r.text].filter(Boolean).join('\n\n') || 'Nothing.';
+    return { ...wish, continues: undefined, after: { id: old.id, title: old.title }, kind: wish.kind || o.kind, thread: wish.thread || c?.job?.thread,
+      ...(wish.files || wish.git ? {} : { files: [...named(o.files), ...(o.tools ? [] : made)], ...(o.git && !wish.change && !wish.tools ? { git: o.git.live || `${o.git.from}..${o.git.to}` } : {}) }), ...(wish.look_at || !o.look_at || wish.tools ? {} : { look_at: o.look_at }),
+      earlier: `${o.earlier ? bothEnds(o.earlier, 3000) + '\n\n' : ''}You were asked this before:\n${bothEnds(o.task, 3000)}\n\n${r.change ? 'You changed this' : 'You answered'}:\n${bothEnds(what, 8000)}\n\nThe files are shown as they are now.` };
+  }
+  // About how much it reads and how long it takes, from the jobs before it. seconds is null when nothing says so.
+  cost(wish, { rounds, model, chars = 0 }) {
+    const all = this.records(), past = all.filter(r => r.over && r.result && !r.result.stopped && r.result.model === model && r.result.wrote > 0).slice(0, 30), sum = (l, f) => l.reduce((n, x) => n + f(x), 0), middle = l => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
+    const like = past.filter(r => (r.wish.tools || '') === (wish.tools || '') && !!r.wish.change === !!wish.change), read = Math.round(chars / 3.5), n = rounds.length; let seconds = null;
+    if (wish.tools) { if (like.length > 1) seconds = middle(like.map(r => r.result.ms / Math.max(1, r.result.finished))) * n / 1000; }
+    else if (past.length) { const rate = sum(past, r => r.result.ms) / sum(past, r => r.result.read / 15 + r.result.wrote), each = like.length ? middle(like.map(r => r.result.wrote / Math.max(1, r.result.finished))) : 500; seconds = rate * (read / 15 + each * (n + (n > 1 && this.joins(wish) ? 1 : 0))) * (wish.proof ? 2 : 1) / 1000; }
+    const before = all.filter(r => !r.over && r.keep !== undefined && Date.now() - Math.max(r.askedAt, r.activeAt || 0) < DAY).map(r => (r.cost?.seconds == null ? null : Math.max(5, r.cost.seconds - (r.activeAt ? Math.max(0, r.activeAt - r.askedAt) / 1000 : 0))));
+    return { read, parts: n, model, seconds: seconds == null ? null : Math.max(1, Math.round(seconds)), before: before.length, wait: before.includes(null) ? null : Math.round(sum(before, x => x)) };
+  }
+  joins(wish) { return !wish.change && !wish.proof && (wish.join ?? !wish.each); }
+  // What Claude sent for a job and got back, for an honest count of what was saved.
+  charge(id, got) { const rec = this.record(id), c = rec?.over && this.store.load(id); if (!c?.job) return; const had = c.job.claude || { sent: rec.sent || 0, got: 0 }; c.job.claude = { sent: had.sent, got: had.got + got }; this.store.save(c); this.store.items.delete(id); }
+  // How good the work was, in Claude's words. Returns corrections that keep coming back.
+  rate(id, how, why = '') {
+    const rec = this.record(id); if (!rec?.over) throw new Error('That job is not over yet.');
+    why = String(why).replace(/\s+/g, ' ').trim().slice(0, 300); if (how !== 'used' && !why) throw new Error('Say why, in a few words, so the same mistake can be kept from coming back.');
+    const c = this.store.load(id); if (!c?.job) throw new Error('The user removed this job.');
+    c.job.verdict = { how, why, at: Date.now() }; this.store.save(c); this.store.items.delete(id);
+    return this.lessons().find(g => g.ids.includes(id)) || null;
+  }
+  lessons() { const p = this.projects.at(this.from.folder); return p ? lessons(this.sharedChats(), p.id, new Rules(this.root, p).data.settled) : []; }
   start(id) {
     const { REMAI_CONTEXT, ...env } = process.env, { context, askedAt } = this.record(id);
     this.line.reserve({ at: askedAt, id });
@@ -112,7 +158,7 @@ class Jobs {
     this.store.items.delete(id);
     if (!rec) throw new Error('The user removed this job.');
     const reply = c?.messages.findLast(m => m.role === 'assistant'), j = c?.job || {};
-    return { rec, state: j.state, doing: j.doing, question: j.doing && j.question && !j.question.answer ? j.question : null, tools: j.tools, round: j.round, attempt: j.attempt, step: j.steps?.[j.finished || 0]?.title, notes: j.steps, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
+    return { rec, state: j.state, doing: j.doing || j.phase, question: j.doing && j.question && !j.question.answer ? j.question : null, tools: j.tools, round: j.round, attempt: j.attempt, step: j.steps?.[j.finished || 0]?.title, notes: j.steps, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
   }
   // Waits for the end. Returns its result, throws its error, or returns null when `patience` is over or it asks a question.
   async wait(id, { progress = () => {}, patience = Infinity, signal } = {}) {
@@ -171,13 +217,13 @@ class Jobs {
         if (rec.wish.fails_first && rec.before.ok) throw new Error('The check passes already, so it would not prove the work. No file was changed. Write a test that fails first, or leave fails_first out.');
         // The files are read when it is this job's turn, so it sees what the jobs before it changed.
         job.turn = await this.turn(job, { signal: job.halt.signal });
-        Object.assign(job, await this.prepare(rec.wish));
+        Object.assign(job, await this.prepare(rec.wish)); job.c.job.given = job.chars;
         end = { result: await this.work(job, rec.wish) };
       }
     } catch (e) { end = job.stopped ? { result: this.outcome(job, {}) } : { error: e.message || 'It did not work.' }; }
     await job.turn?.(); clearInterval(job.beat); fs.rmSync(job.stopFile, { force: true });
     const state = c.job, note = end.error || [end.result.problem, end.result.swapped, end.result.missed.length && `Not everything fitted. ${end.result.missed.map(m => m.why).join(' ')}`].filter(Boolean).join(' ');
-    delete c.beat; delete state.doing;
+    delete c.beat; delete state.doing; delete state.phase;
     Object.assign(state, { state: job.stopped ? 'stopped' : end.error || end.result.problem ? 'failed' : 'done', endedAt: Date.now(), ...(note ? { note } : {}) });
     if (fs.existsSync(job.file)) this.store.save(c);
     if (fs.existsSync(this.chatFile(id))) this.keep(Object.assign(rec, end, { over: Date.now() })); else fs.rmSync(this.file(id), { force: true });
@@ -195,11 +241,11 @@ class Jobs {
   // What goes back to Claude.
   outcome({ c, edits, rounds = [], stopped = false }, { text = '', changes = [], problem = '', swapped = '', missed = [], saved = null }) {
     const s = c.job;
-    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, heard: s.heard, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text: changes.length ? show(changes) : text, sizes: changes.map(sizeOf), change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, heard: s.heard, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
-  async prepare({ task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, new_files = [], look_at = [], topics = [] }) {
+  async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, new_files = [], look_at = [], topics = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind, names) || names[0];
@@ -211,12 +257,13 @@ class Jobs {
     });
     const read = open(files), beside = open(look_at).flatMap(f => f.parts).map(f => ({ ...f, label: `${f.label || f.path} (only to read, may not be changed)` }));
     if (files.length && !read.length) throw new Error('No shared file fits that.');
+    const diff = range ? this.change(range, story) : null; if (diff) read.push(...diff.files.map(f => ({ ...f, parts: [f] })));
     const rules = this.rules(), given = rules ? rules.give([...read, ...beside].map(f => f.path).concat(new_files.map(f => path.resolve(fs.realpathSync(rules.project.folder), f))), topics) : null;
     if (topics.length && !rules) throw new Error('Topics belong to a project, and Claude is not working in one now.');
-    const room = ROOM - task.length - (given?.text.length || 0) - beside.reduce((n, f) => n + f.text.length, 0);
+    const room = ROOM - task.length - earlier.length - (fields ? JSON.stringify(fields).length : 0) - (proven ? 1500 : 0) - (given?.text.length || 0) - beside.reduce((n, f) => n + f.text.length, 0);
     if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
     const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + f.text.length, 0);
-    const rounds = (each || size > room ? shown.flatMap(f => pieces(f, room)).map(f => [f]) : [shown]).map(part => [...part, ...beside]);
+    const cut = shown.flatMap(f => pieces(f, room)), rounds = (each ? cut.map(f => [f]) : size > room ? (diff ? packed(cut, room, f => f.text.length) : cut.map(f => [f])) : [shown]).map(part => [...part.map(({ lines, ...f }) => f), ...beside]);
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
     let edits = null;
@@ -241,7 +288,17 @@ class Jobs {
       if (held.length && !all.every(f => checks.isTest(path.relative(home, f)))) throw new Error(`${held.map(f => path.basename(f)).join(', ')} decides whether the check passes, so a job that is checked may not change it together with the code. Pass it in look_at. If changing it is part of the job, pass change_tests: true and look at that part yourself.`);
     }
     if (fails_first && !verify) throw new Error('fails_first needs a check.');
-    return { edits, verify, names, rounds, model, files: read.length, given };
+    // Where a quote has to be found: the lines of the change, or of the whole files.
+    const sources = proven ? read.map(f => ({ path: f.path, lines: f.lines || f.text.split('\n').map((l, i) => [i + 1, l, i + 1]) })) : null;
+    if (proven && !read.length) throw new Error('A review with proof needs files or a git change.');
+    return { edits, verify, names, rounds, model, files: read.length, given, sources, left: diff?.left || [], chars: size + beside.reduce((n, f) => n + f.text.length, 0) };
+  }
+
+  // A change in git, only from a project the user shared and without files that can hold secrets.
+  change(range, story) {
+    const p = this.projects.at(this.from.folder), home = p && fs.realpathSync(p.folder);
+    if (!home || !this.shared.roots().some(r => home === r || home.startsWith(r + path.sep))) throw new Error('The user has not shared this project with RemAI yet. They can add it in RemAI with the plus next to Claude\'s projects.');
+    return story ? git.story(home, range) : git.collect(home, range, f => this.shared.allowed(f));
   }
 
   // How the work is checked: { slow, run }. A command runs only when the user allowed exactly that one.
@@ -285,18 +342,22 @@ class Jobs {
     }, 1000);
   }
 
-  async work(job, { task, think = false, think_limit, save_as, check }) {
+  async work(job, wish) {
+    const { think = false, think_limit, save_as, check, proof: proven } = wish, fields = proven ? proof.FORM : wish.form; let { task } = wish;
+    if (wish.earlier) task = `${wish.earlier}\n\nNow this:\n${task}`;
+    if (wish.git && !wish.story) task += `\n\n${git.READ}`;
+    if (proven) task += `\n\n${proof.HOW}`; if (fields) task += `\n\n${form.ask(fields)}`;
     const { c, rec, edits, names, rounds, given } = job, state = c.job, out = [], missed = [];
     let problem = '', swapped = '', changes = [];
     if (edits && [...edits.files.values()].some(f => f.before == null)) task += `\n\nNew files you may make: ${[...edits.files.values()].filter(f => f.before == null).map(f => f.path).join(', ')}`;
     this.system = [edits ? EDITING : RULES, given?.text].filter(Boolean).join('\n\n');
     Object.assign(state, told(given));
-    const ask = async (text, files, thinking = think) => {
+    const ask = async (text, files, thinking = think, how = {}) => {
       const also = state.heard?.length ? `\n\nSaid later by the one who gave this task, and it goes before what is above:\n${state.heard.join('\n')}` : '';
-      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text: text + also, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: true }); });
+      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text: text + also, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: how.alone || true, form: 'form' in how ? how.form : fields }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
       if (reply.enough) state.enough = true;
-      if (job.again && reply.stopped && !job.halt.signal.aborted) { job.again = false; return ask(text, files, thinking); }
+      if (job.again && reply.stopped && !job.halt.signal.aborted) { job.again = false; return ask(text, files, thinking, how); }
       if (reply.stopped && !job.stalled) job.stopped = true;
       return reply;
     };
@@ -318,6 +379,11 @@ class Jobs {
       // Some models cannot be told to stop thinking, and can fill their memory with it.
       if (think && reply.cut && !reply.content.trim()) { reply = await ask(task, part, false); if (reply.stopped) break; }
       const done = { text: (reply.content.trim() || '(no answer)') + (reply.cut ? '\n[cut off at the length limit]' : '') };
+      if (fields) { // what does not keep to the form gets one more try
+        let got = form.take(reply.content, fields);
+        if (!got.data) { reply = await ask(`${task}\n\nYour last answer could not be used. ${reply.cut ? 'It was too long, so keep it shorter.' : got.why}`, part, false); if (job.stopped) break; got = form.take(reply.content, fields); }
+        if (got.data) Object.assign(done, { data: got.data, text: JSON.stringify(got.data) }); else done.wrong = got.why;
+      }
       if (edits) {
         let wrong = edits.take(reply.content); done.blocks = edits.taken;
         if (wrong.length) { // one more try for the files that did not fit
@@ -353,14 +419,62 @@ class Jobs {
       if (missed.length && !changes.length) problem ||= `The model's changes did not fit, so no file was changed. ${missed[0].why}`;
     }
     if (problem && !(edits ? changes : out).length) throw new Error(problem);
-    const text = !edits ? out.join('\n\n') : changes.length ? show(changes) : job.stopped ? '' : `No file was changed. ${out.join('\n\n')}`;
-    return this.outcome(job, { text, changes, problem, swapped, missed: changes.length ? missed : [], saved: save_as && text ? this.shared.write(save_as, text) : null });
+    let whole = out.join('\n\n'), more = {};
+    if (!edits && !job.stopped) {
+      const parts = rec.parts.filter(Boolean), name = i => rounds[i][0]?.label || rounds[i][0]?.path || `part ${i + 1}`, room = ROOM - task.length - (given?.text.length || 0) - 500, faulty = parts.flatMap((p, i) => (p.wrong ? [`${parts.length > 1 ? name(i) + ': ' : ''}${p.wrong}`] : []));
+      if (fields && !parts.some(p => p.data)) throw new Error(`The model did not keep to the form, twice. ${faulty[0] || problem}`);
+      if (faulty.length) more.faulty = faulty;
+      if (proven) { const r = await this.prove(job, parts.flatMap(p => p.data?.findings || []), ask, think); whole = proof.text(r, this.projects.at(this.from.folder)?.folder); more.proof = { kept: r.kept.length, dropped: r.wrong.length + r.missing.length }; }
+      else if (parts.length > 1 && this.joins(wish)) {
+        const joined = fields ? form.together(fields, parts.flatMap(p => (p.data ? [p.data] : []))) : null, done = joined ? JSON.stringify(joined) : await this.join(job, parts.flatMap((p, i) => (p.wrong || p.text === '(no answer)' ? [] : [`## ${name(i)}\n${p.text}`])), wish.task, room, ask, fields);
+        if (done) { whole = done; more.joined = parts.length; } else if (!job.stopped) more.apart = true;
+      }
+      if (fields && !proven && !more.joined) whole = parts.length > 1 ? JSON.stringify(Object.fromEntries(parts.flatMap((p, i) => (p.data ? [[name(i), p.data]] : [])))) : parts[0].text;
+      if (job.left?.length) more.left = job.left;
+    }
+    const text = !edits ? whole : changes.length ? show(changes) : job.stopped ? '' : `No file was changed. ${out.join('\n\n')}`;
+    return { ...this.outcome(job, { text, changes, problem, swapped, missed: changes.length ? missed : [], saved: save_as && text ? this.shared.write(save_as, text) : null }), ...more };
+  }
+  // One answer out of the answers of all parts, in several rounds when they are long. null when that did not work out.
+  async join(job, list, task, room, ask, fields) {
+    const state = job.c.job; state.phase = 'Joining the parts'; this.store.save(job.c);
+    try {
+      for (let deep = 0; list.length > 1 && deep < 4; deep++) {
+        const groups = packed(list, room, t => t.length), next = []; if (groups.length === list.length) return null;
+        for (const g of groups) {
+          if (g.length === 1) { next.push(g[0]); continue; }
+          const reply = await ask(`This was the task:\n${task}\n\nThe material was too long to read at once, so the task was done for each part. These are the answers. Make one answer to the task out of them. Say everything once, keep every fact, name, number and place, and add nothing. Do not mention the parts${fields ? `. ${form.ask(fields)}` : ', unless it matters where something is'}.\n\n${g.join('\n\n')}`, [], false, { alone: 'join' });
+          if (reply.stopped || reply.error || reply.cut || !reply.content.trim()) return null;
+          const got = fields && form.take(reply.content, fields); if (got && !got.data) return null;
+          next.push(got ? JSON.stringify(got.data) : reply.content.trim());
+        }
+        list = next;
+      }
+      return list.length === 1 ? list[0] : null;
+    } finally { delete state.phase; }
+  }
+  // The second look at each finding. It goes on where it was after a cut-off.
+  async prove(job, all, ask, think) {
+    const { rec } = job, state = job.c.job, { held, missing, over } = proof.sift(all, job.sources), home = this.projects.at(this.from.folder)?.folder, seen = rec.proved ||= {}, kept = [], wrong = [];
+    for (const [i, f] of held.entries()) {
+      if (job.stopped) break;
+      if (!seen[f.key + f.problem] && !job.stalled) {
+        state.phase = `Checking finding ${i + 1} of ${held.length}`; this.store.save(job.c);
+        const reply = await ask(proof.doubt(f, proof.rel(f, home)), [], think, { alone: 'check', form: proof.VERDICT }), got = form.take(reply.content, proof.VERDICT);
+        if (got.data) { seen[f.key + f.problem] = got.data; this.keep(rec); }
+      }
+      const v = seen[f.key + f.problem]; (v?.verdict === 'wrong' ? wrong : kept).push({ ...f, verdict: v?.verdict });
+    }
+    delete state.phase; return { kept, wrong, missing, over };
   }
 
   // Only chats the user shared, and Claude's own jobs.
   sharedChats() { const s = new Store(this.root); return [...s.items.values()].filter(c => c.shared).sort((a, b) => b.updatedAt - a.updatedAt); }
 }
 
+// Puts things together in their order, as many as fit.
+const packed = (list, room, size) => list.reduce((out, x) => { const last = out.at(-1); if (last && last.reduce((n, y) => n + size(y), 0) + size(x) <= room) last.push(x); else out.push([x]); return out; }, []);
+const sizeOf = f => { const n = t => (t ? t.split('\n').length : 0); return { path: f.path, made: !!f.made, plus: f.blocks.reduce((s, b) => s + n(b.now), 0), minus: f.blocks.reduce((s, b) => s + n(b.old), 0), at: f.blocks.map(b => b.line).filter(Boolean).slice(0, 6) }; };
 const many = (list, f) => { if (list.length > 400) throw new Error(`More than 400 files fit ${f}. Pass a narrower pattern.`); return list; };
 
 // Which rules a job was given, for the screen and for Claude.
@@ -382,6 +496,6 @@ function pieces(f, room) {
     n += l.length + 1;
   });
   out.push([from, lines.length]);
-  return out.map(([a, b]) => ({ path: f.path, label: `${f.path}, lines ${a + 1} to ${b}`, text: lines.slice(a, b).join('\n').slice(0, room) }));
+  return out.map(([a, b]) => ({ path: f.path, label: f.lines ? `${f.label}, a part of it` : `${f.path}, lines ${a + 1} to ${b}`, text: lines.slice(a, b).join('\n').slice(0, room) }));
 }
 module.exports = { Jobs, pieces };

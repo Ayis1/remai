@@ -69,10 +69,11 @@ function removeButtonOf(p, cls) {
   return b;
 }
 
+const WENT = { used: 'used the result as it was', corrected: 'had to correct it', thrown_away: 'threw it away' };
 /* ---------- Pages ---------- */
 function jobRow(c, withProject) {
   const j = c.job, b = el('button', 'job ' + j.state), info = el('span', 'about'), end = el('span', 'end');
-  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
+  const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.verdict && j.verdict.how !== 'used' && { corrected: 'Corrected by Claude', thrown_away: 'Thrown away by Claude' }[j.verdict.how], j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
     if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
@@ -87,8 +88,9 @@ function jobRow(c, withProject) {
 }
 function totalsLine(jobs) {
   const sum = k => jobs.reduce((n, c) => n + (c.job[k] || 0), 0);
-  const box = el('dl', 'totals');
-  for (const [name, value] of [[jobs.length === 1 ? 'job from Claude' : 'jobs from Claude', fmt.n(jobs.length)], ['tokens read here, so Claude did not have to', fmt.n(sum('read'))], ['tokens written here', fmt.n(sum('wrote'))], ['time the model worked', fmt.s(sum('ms'))]])
+  const box = el('dl', 'totals'), counted = jobs.map(c => tokensSaved(c.job)).filter(n => n != null), all = counted.reduce((n, x) => n + x, 0), part = counted.length < jobs.length ? ` in ${fmt.n(counted.length)} of ${fmt.n(jobs.length)} jobs` : '';
+  box.title = 'An estimate: what Claude would have read and written itself, less what it wrote to ask, what it read of the answers, and what it had to do again';
+  for (const [name, value] of [[jobs.length === 1 ? 'job from Claude' : 'jobs from Claude', fmt.n(jobs.length)], counted.length ? [`tokens saved for Claude${part}, estimated`, `${all < 0 ? '−' : ''}${fmt.n(Math.abs(all))}`] : ['tokens read here', fmt.n(sum('read'))], counted.length ? ['tokens read and written here', fmt.n(sum('read') + sum('wrote'))] : ['tokens written here', fmt.n(sum('wrote'))], ['time the model worked', fmt.s(sum('ms'))]])
     box.append(el('dt', '', name), el('dd', '', value));
   return box;
 }
@@ -128,7 +130,7 @@ function drawPage() {
   if (W.problem) head.append(el('p', 'bad', W.problem));
   out.push(head);
   if (jobs.length) out.push(totalsLine(jobs));
-  if (project && !thread) out.push(pageTabs(project), ...askedChecks(project));
+  if (project && !thread) out.push(pageTabs(project), ...askedChecks(project), ...repeats(project));
 
   const running = jobs.filter(c => active(c.job)).sort((a, b) => (b.job.state === 'running') - (a.job.state === 'running') || a.job.startedAt - b.job.startedAt), past = jobs.filter(c => !active(c.job));
   if (project && !thread && W.tab === 'settings') out.push(settingsPart(project));
@@ -234,6 +236,21 @@ function checksPart(p) {
   return box;
 }
 
+/* ---------- Corrections that keep coming back ---------- */
+// They are looked up when the page is drawn, and the page is drawn again when there is something new.
+function repeats(p) {
+  remai.lessons(p.id).then(l => { const now = JSON.stringify(l); const had = (W.lessons ||= {})[p.id]; if (had?.now !== now) { W.lessons[p.id] = { now, l }; if (l.length || had?.l.length) { W.drawn = null; drawPage(); } } }).catch(e => console.error(e));
+  if (W.tab === 'settings') return [];
+  return (W.lessons?.[p.id]?.l || []).map(g => {
+    const card = el('div', 'may asked lesson'), key = g.ids[0], text = el('textarea'), row = el('div', 'answers'), yes = el('button', 'btn primary', 'Make it a rule'), no = el('button', 'chip', 'No rule');
+    text.value = W.drafts?.[key] ?? g.whys[0]; text.rows = 2; text.setAttribute('aria-label', 'The rule'); text.oninput = () => { W.drafts = { ...W.drafts, [key]: text.value }; };
+    const end = async (b, rule) => { working(b, 'Saving'); try { await remai.settleLesson(p.id, g.ids, rule); W.lessons[p.id] = null; W.drawn = null; drawPage(); } catch (e) { card.append(el('p', 'bad', clearError(e))); b.replaceWith(el('span')); } };
+    yes.onclick = () => text.value.trim() && end(yes, text.value.trim()); no.onclick = () => end(no, '');
+    row.append(yes, no); card.append(el('b', '', `Claude corrected the same thing ${g.ids.length} times`), el('small', '', g.whys.slice(0, 3).join(' ')), text, row, el('small', '', 'As a rule, every model in this project is told. Write it as what has to be done.'));
+    card.keep = 'lesson' + key; return card;
+  });
+}
+
 /* ---------- The rules of a project ---------- */
 const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude adds these.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
 const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.length ? `, for ${t.when.join(', ')}` : ''}`;
@@ -319,9 +336,13 @@ function jobCard(c) {
   facts.append(el('b', '', j.doing && j.question && !j.question.answer ? 'Waiting for an answer' : STATEWORD[j.state]), [j.tools === 'search' ? 'Searching' : KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} ${j.tools ? 'steps' : 'parts'}`, j.attempt > 1 && `attempt ${j.attempt}`, j.round > 1 && `${active(j) ? 'round' : 'rounds:'} ${j.round}`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done. It is taken up again when Claude is opened, if that is within a day.'));
+  if (j.after) { const from = S.list.find(x => x.id === j.after.id), row = el('p', 'from', 'Goes on from '); row.append(from ? link(j.after.title, () => open(from.id)) : j.after.title); card.append(row); }
+  if (j.git) card.append(el('p', '', `It read ${j.git}.`));
+  if (j.verdict) card.append(el('p', '', `Claude ${WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
+  { const n = tokensSaved(j); if (n != null && !active(j)) card.append(el('p', '', n >= 0 ? `About ${fmt.n(n)} tokens saved for Claude.` : `It cost Claude about ${fmt.n(-n)} tokens more than doing it itself.`)); }
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.steps) card.append(stepList(j.steps));
-  if (j.doing && !(j.question && !j.question.answer)) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
+  if ((j.doing || j.phase) && !(j.question && !j.question.answer)) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing || j.phase)); card.append(w); }
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
   if (j.doubts) card.append(el('p', 'why', 'Look at this yourself, it can make work seem done. ' + j.doubts.join(' ')));
   if (active(j)) {
