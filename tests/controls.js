@@ -1,0 +1,54 @@
+// How much a model thinks, picked in the chat; menus, dropdowns, the settings of a
+// model, and who did a web search. Usage: node tests/controls.js [path to RemAI.exe]
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { harness } = require('./harness');
+
+const sent = [], MODELS = { 'deep:9b': { values: [false, 'low', 'medium', 'xhigh'], default: 'medium' }, 'always:9b': { values: ['low', 'high'], default: 'high' }, 'plain:3b': { values: [false, true], default: true } };
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c; const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/tags') return json({ models: Object.keys(MODELS).map((name, i) => ({ name, size: (3 - i) * 1e9, digest: name, details: {} })) });
+  if (req.url === '/api/ps') return json({ models: [] });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'thinking', 'tools'], model_info: {}, thinking: MODELS[JSON.parse(body).model] });
+  if (req.url !== '/api/chat') return json({ version: 'test', done: true });
+  sent.push(JSON.parse(body)); res.write(JSON.stringify({ message: { role: 'assistant', content: 'Yes.' }, done: false }) + '\n');
+  res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e9 }) + '\n');
+});
+server.listen(0, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${server.address().port}`, dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'MMO'); fs.mkdirSync(home);
+  const h = harness({ REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir }); fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [home] }));
+  const { Projects } = require('../lib/projects'); new Projects(h.data).add(home, true);
+  h.run(async () => {
+    const page = await h.start(), { until } = h, last = () => sent.filter(b => b.messages.at(-1).role === 'user').at(-1), say = async t => { await h.ask(t); await h.finished(); return last().think; };
+    const use = async name => { await page.click('#new'); await page.keyboard.press('Control+m'); await page.locator('#models .pick', { hasText: name }).click(); await until(n => document.querySelector('#model-name').textContent === n, name); };
+    const level = () => page.textContent('#think-level'), choose = async t => { await page.click('#think'); await page.locator('#ctx button', { hasText: t }).click(); };
+    await use('deep:9b'); assert.equal(await level(), 'Medium'); assert.equal(await say('one'), 'medium');
+    await page.click('#think'); assert.deepEqual(await page.$$eval('#ctx button', l => l.map(b => b.innerText.trim())), ['Off', 'Low', 'Medium usual', 'Very high']);
+    const box = await page.evaluate(() => { const m = document.querySelector('#ctx').getBoundingClientRect(), t = document.querySelector('#think').getBoundingClientRect(); return [m.top >= 0, m.bottom <= innerHeight, m.bottom <= t.top || m.top >= t.bottom]; }); assert.deepEqual(box, [true, true, true]); await page.waitForTimeout(350); assert.ok(await page.locator('#think-more').isVisible()); assert.equal(await page.$eval('#think-more', n => getComputedStyle(n).rotate), '180deg'); await h.shot('80-thinking');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); assert.equal(await level(), 'Very high'); assert.equal(await page.getAttribute('#think', 'aria-expanded'), 'false'); assert.equal(await say('two'), 'xhigh');
+    await choose('Off'); assert.equal(await level(), ''); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'false'); assert.equal(await say('three'), false);
+    await use('always:9b'); assert.equal(await level(), 'Low', 'it cannot stop thinking'); assert.equal(await say('four'), 'low'); await page.click('#think'); assert.equal(await page.locator('#ctx button').count(), 2); await page.keyboard.press('Escape'); await choose('High'); assert.equal(await say('five'), 'high');
+    await use('plain:3b'); assert.ok(await page.locator('#think-more').isHidden()); assert.equal(await say('six'), true); await page.click('#think'); assert.ok(await page.locator('#ctx').isHidden()); assert.equal(await say('seven'), false); await page.click('#think');
+    await use('deep:9b'); assert.equal(await level(), 'Very high', 'remembered for each model');
+    h.step('how much it thinks is picked next to the message, with the levels the model has');
+
+    await page.locator('#list .project').click({ button: 'right' }); const lines = () => page.$$eval('#ctx button', l => l.map(b => { const r = document.createRange(); r.selectNodeContents(b); return Math.max(...[...r.getClientRects()].map(x => x.bottom)) - Math.min(...[...r.getClientRects()].map(x => x.top)) < 30 && b.scrollWidth <= b.clientWidth; }));
+    assert.deepEqual(await lines(), [true]); await h.shot('81-menu'); await page.click('#ctx button'); assert.match(await page.textContent('#ctx'), /Jobs are kept/); assert.deepEqual(await lines(), [true]); await page.keyboard.press('Escape');
+    h.step('the menu of a project keeps its words on one line');
+
+    await page.keyboard.press('Control+m'); await page.click('text=Get more models'); await page.locator('#shop .entry', { hasText: 'deep:9b' }).locator('text=Settings').click(); await page.waitForSelector('.tune'); assert.equal(await page.getAttribute('#model', 'aria-expanded'), 'false');
+    const fits = await page.evaluate(() => { const t = document.querySelector('.tune'), c = t.closest('.entry').getBoundingClientRect(); return [...t.querySelectorAll('b, small, input, select, textarea')].every(n => { const r = n.getBoundingClientRect(); return r.left >= c.left + 12 && r.right <= c.right - 12 && r.bottom <= c.bottom; }); }); assert.ok(fits, 'everything is inside the card of the model'); await h.shot('82-settings');
+    const pickMind = page.locator('.tune select').last(); await pickMind.click(); await page.waitForTimeout(400); assert.equal(await pickMind.evaluate(n => getComputedStyle(n, '::picker-icon').rotate), '225deg'); await h.shot('83-dropdown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await until(async () => (await remai.settings({})).tuning?.['deep:9b']?.context === 8192);
+    assert.deepEqual(await page.$$eval('.tune select', l => [...l[0].options].map(o => o.text)), ['Default, medium', 'Low', 'Medium', 'Very high']); await page.keyboard.press('Escape'); if (await page.locator('#shop').isVisible()) await page.keyboard.press('Escape');
+    h.step('the settings of a model stand in its card, and dropdowns open with their own chevron');
+
+    const by = t => page.evaluate(t => through(t), t); assert.equal((await by("x\n\n[Found with RemAI's own search: DuckDuckGo, GitHub]")).name, 'RemAI, DuckDuckGo, GitHub'); assert.equal((await by("x\n\n[Read with RemAI's own search]")).name, 'RemAI'); assert.equal(await by('[Found with Exa, the backup]\nmore of a page'), null);
+    const exa = await by('x\n\n[Found with Exa, the backup, because: RemAI itself: the search engine wants a break.]'); assert.equal(exa.name, 'Exa'); assert.ok(exa.backup); assert.match(exa.why, /wants a break/);
+    await page.locator('#list .item', { hasText: 'one' }).click(); await page.waitForSelector('.reply'); await page.evaluate(() => { for (const [i, r] of ["[Found with RemAI's own search: DuckDuckGo]", '[Found with Exa, the backup, because: Nothing was found.]'].entries()) { const n = el('div', 'step'); drawStep(n, { id: 's' + i, tool: 'web_search', status: 'done', ms: 1200, args: { query: 'weather in Copenhagen tomorrow' }, result: 'Title: x\n\n' + r }); $('thread').append(n); n.firstChild.open = i > 0; n.scrollIntoView(); } });
+    assert.deepEqual(await page.$$eval('.step .via', l => l.map(n => n.textContent)), ['RemAI, DuckDuckGo', 'Exa']); assert.ok(await page.locator('.step .via').last().isVisible()); await h.shot('84-search'); h.step('a web search says who did it');
+    assert.deepEqual(h.problems, []); await h.app.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

@@ -31,10 +31,10 @@ function tunePart(m) {
   const heat = el('input'), level = el('select'), extra = el('textarea'), bad = el('p', 'bad');
   const mind = el('select'); mind.append(new Option('Default, 16,384 tokens', ''), ...[8192, 32768, 65536, 131072].map(n => new Option(`${fmt.n(n)} tokens`, n))); mind.value = own.context || '';
   heat.inputMode = 'decimal'; heat.placeholder = 'Default'; heat.value = own.temperature ?? ''; extra.rows = 3; extra.value = own.extra || ''; extra.placeholder = 'Nothing extra';
-  level.append(new Option('Default', ''), new Option('Little', 'low'), new Option('Medium', 'medium'), new Option('Much', 'high')); level.value = own.think || '';
-  const save = async () => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; } catch (e) { bad.textContent = clearError(e); } };
+  level.append(new Option(m.usual ? `Default, ${levelName(m.usual).toLowerCase()}` : 'Default', ''), ...(m.levels || []).map(l => new Option(levelName(l), l))); level.value = own.think && m.levels?.length ? nearest(m, own.think) : '';
+  const save = async () => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); } catch (e) { bad.textContent = clearError(e); } };
   for (const x of [heat, level, extra, mind]) x.onchange = save;
-  box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.thinking ? [field('Thinking', 'How much, whenever thinking is on. Models without levels only know on and off.', level)] : []), field('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
+  box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.levels?.length ? [field('Thinking', 'How much, whenever thinking is on. In a chat, what you pick next to the message goes before this.', level)] : []), field('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
   return box;
 }
 // Which model does which kind of work best, from doing earlier jobs once more.
@@ -99,7 +99,7 @@ function drawShop() {
     const set = el('button', 'chip', M.tuned[m.name] ? 'Settings, changed' : 'Settings'); set.setAttribute('aria-expanded', M.tuning === m.name); set.onclick = () => { M.tuning = M.tuning === m.name ? null : m.name; drawShop(); };
     row.insertBefore(set, row.lastChild);
     if (M.tuning !== m.name) return row;
-    const both = el('div'); both.append(row, tunePart(m)); return both;
+    row.append(tunePart(m)); return row;
   }));
   if (S.models.length && M.trial) body.append(el('h3', '', 'Which model for what'), trialPart());
   if (S.pull) {

@@ -72,6 +72,7 @@ button:not(.chip):hover > .down { translate: 0 2px; } /* a chip rises itself, an
 .chip .i { width: 16px; height: 16px; }
 .chip:hover { translate: 0 -2px; border-color: var(--soft); box-shadow: var(--lift); }
 .chip:active { translate: 0 0; box-shadow: none; }
+.chip[aria-expanded=true] > .down { rotate: 180deg; } #think-level { opacity: .7; } #think-level:empty { display: none; } #think > .down { width: 14px; height: 14px; margin-right: -4px; }
 .chip[aria-pressed=true] { border-color: transparent; background: var(--text); color: var(--canvas); }
 kbd { display: inline-flex; gap: 4px; }
 kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); color: var(--soft); font: 350 12px/1 'Lexend Variable', sans-serif; }
@@ -415,6 +416,7 @@ button.text { padding: 0; color: var(--accent); font-size: 14px; font-weight: 50
 .menu > button:active { background: var(--line); }
 .menu > button:focus-visible { outline-offset: -3px; }
 .menu > button > .i:first-child { color: var(--soft); }
+.menu > button > span { white-space: nowrap; } #ctx { width: max-content; min-width: 210px; max-width: calc(100vw - 20px); white-space: nowrap; } .menu > button > .grow { flex: 1; }
 .menu .bad, .menu .bad > .i:first-child { color: var(--bad); }
 .menu small { color: var(--soft); font-size: 13px; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 12px; }
@@ -539,7 +541,7 @@ form.details.entry { padding: 18px; }
 @keyframes reveal { from { clip-path: circle(0 at var(--reveal-x) var(--reveal-y)); } to { clip-path: circle(150vmax at var(--reveal-x) var(--reveal-y)); } }
 
 /* Settings of one model */
-.details.tune { display: grid; gap: 14px; padding: 4px 0 18px; } .tune label { display: grid; gap: 4px; } .tune b { font-weight: 500; } .tune small { color: var(--soft); font-size: 13px; line-height: 1.45; } .tune .bad:empty { display: none; }
+.entry > .details.tune { flex: 1 0 100%; display: grid; gap: 0; margin-top: 4px; padding: 0; } .tune label { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 2px 24px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); } .tune label > :is(input, select) { grid-area: 1 / 2 / 3 / 3; } .tune label > textarea { grid-column: 1 / -1; margin-top: 8px; } .tune label:has(textarea) { border: 0; padding-bottom: 4px; } .tune label:has(textarea) > small { grid-column: 1 / -1; } .tune b { font-weight: 500; } .tune small { color: var(--soft); font-size: 13px; line-height: 1.45; } .tune .bad:empty { display: none; }
 
 .where { margin-top: 7px; height: 30px; max-width: 100%; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); color: var(--soft); font: inherit; font-size: 13px; }
 
@@ -615,3 +617,18 @@ form.details.entry { padding: 18px; }
 /* Work at set times */
 .times > .quiet, .now > .quiet { margin: 0 0 12px; font-size: 14px; } .times .entry { margin-bottom: 8px; } .times .entry .end { display: flex; align-items: center; gap: 4px; } .times .linked { padding: 0; color: var(--accent); } .times .linked:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .details .tick { display: flex; align-items: center; gap: 9px; } .details .tick input { width: auto; height: auto; box-shadow: none; accent-color: var(--accent); } .details .places { margin: 0; } .settings.tell { margin-top: 0; }
+
+/* Dropdowns: the list and the chevron are drawn by the browser, in the look of the app */
+select { appearance: base-select; display: flex; align-items: center; gap: 10px; min-height: 0; cursor: pointer; }
+select::picker-icon { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; }
+select:open::picker-icon { margin-top: 4px; rotate: 225deg; }
+select:hover::picker-icon { border-color: var(--text); }
+::picker(select) { appearance: base-select; margin: 6px 0; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--pop); opacity: 0; translate: 0 -6px; transition: opacity .15s, translate .15s, overlay .15s allow-discrete, display .15s allow-discrete; }
+select:open::picker(select) { opacity: 1; translate: 0 0; } @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
+option { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 4px 12px; border-radius: 10px; font-size: 14.5px; cursor: pointer; } option:is(:hover, :focus-visible) { outline: 0; background: var(--sunken); }
+option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
+/* What folds out, with the same chevron as everywhere */
+:is(.checked summary, .entry summary, .may.rules details summary) { display: flex; align-items: center; gap: 10px; list-style: none; } :is(.checked summary, .entry summary, .may.rules details summary)::after { content: ""; flex: none; width: 6px; height: 6px; margin: -4px 4px 0 0; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; } details[open] > summary:is(.checked summary, .entry summary, .may.rules details summary)::after { margin-top: 3px; rotate: 225deg; }
+/* Who searched */
+.step .via { flex: none; padding: 1px 9px; border-radius: 99px; background: var(--sunken); color: var(--soft); font-size: 12.5px; } .step .via.backup { color: var(--accent); } .step p.by { margin: 0 4px; font-size: 13.5px; }
+@media (max-width: 700px) { .tune label { grid-template-columns: 1fr; } .tune label > :is(input, select) { grid-area: auto; margin-top: 6px; } }

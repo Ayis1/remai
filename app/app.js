@@ -47,7 +47,7 @@ const S = {
   list: [],
   models: [],
   model: null,
-  think: true,
+  think: true, levels: {},
   web: false,
   project: false,
   plan: false,         // look and propose first, for the next message
@@ -252,7 +252,11 @@ async function submit() {
   $('input').value = ''; grow(); await send(text);
 }
 // How the next reply is made, as the buttons under the message say.
-const options = () => { const project = S.project && !$('project').hidden; return { model: S.model, think: S.think, web: S.web, project, plan: S.plan && project }; };
+// How much a model thinks: what was picked for it here, else what its settings say, else what it does by itself.
+const LEVEL = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Maximum' }, levelName = l => LEVEL[l] || l;
+const nearest = (m, want) => (m.levels.includes(want) ? want : want === 'low' ? m.levels[0] : want === 'high' ? m.levels.at(-1) : m.usual);
+const levelOf = m => (m?.levels?.length ? !S.think ? (m.always ? m.levels[0] : '') : nearest(m, S.levels[m.name] || S.defaults.tuning?.[m.name]?.think) : '');
+const options = () => { const project = S.project && !$('project').hidden; return { model: S.model, think: S.think && (levelOf(S.models.find(m => m.name === S.model)) || true), web: S.web, project, plan: S.plan && project }; };
 async function send(text) {
   const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
   try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
@@ -418,14 +422,14 @@ function chatMenu(c, row, anchor) {
   showMenu(row, anchor, rename, share, del);
 }
 // The small menu of a row in the sidebar.
+// It opens under what was clicked, or above it when there is no room.
 function showMenu(row, anchor, ...buttons) {
   const menu = $('ctx');
   menu.replaceChildren(...buttons);
   menu.hidden = false;
-  const r = (anchor.offsetParent ? anchor : row).getBoundingClientRect();
-  menu.style.width = '210px';
-  menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
-  menu.style.top = Math.min(r.bottom + 4, innerHeight - 160) + 'px';
+  const r = (anchor.offsetParent ? anchor : row).getBoundingClientRect(), high = menu.offsetHeight, wide = Math.max(menu.offsetWidth, 240); // a question may be longer than the button it replaces
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - wide - 10)) + 'px';
+  menu.style.top = (r.bottom + 4 + high > innerHeight - 8 ? Math.max(8, r.top - high - 8) : r.bottom + 4) + 'px';
 }
 
 /* ---------- Models ---------- */
@@ -506,7 +510,8 @@ function controls() {
   $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
-  $('think').setAttribute('aria-pressed', S.think);
+  const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker), some = !!thinker?.levels?.length;
+  $('think').setAttribute('aria-pressed', S.think || !!level); $('think-level').textContent = level && levelName(level); $('think-more').toggleAttribute('hidden', !some); if (some) $('think').setAttribute('aria-haspopup', 'true'); else { $('think').removeAttribute('aria-haspopup'); $('think').removeAttribute('aria-expanded'); }
   const tools = S.models.find(m => m.name === S.model)?.tools;
   $('web').hidden = !tools;
   $('web').setAttribute('aria-pressed', S.web);
@@ -527,7 +532,18 @@ $('input').onkeydown = e => {
 $('send').onclick = submit;
 $('new').onclick = () => newChat();
 $('search').oninput = drawList;
-$('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
+// A model that knows levels shows them. One that only knows on and off is switched.
+$('think').onclick = e => {
+  const m = S.models.find(m => m.name === S.model), set = (on, level) => { S.think = on; if (level) S.levels = { ...S.levels, [m.name]: level }; $('ctx').hidden = true; remai.settings({ think: S.think, levels: S.levels }); controls(); };
+  if (!m?.levels?.length) return set(!S.think);
+  e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
+  const now = levelOf(m), pick = (text, on, small, fn) => { const b = el('button'), words = el('span', 'grow', text); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(' ', el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = fn; return b; };
+  showMenu(null, $('think'), ...m.always ? [] : [pick('Off', !now, '', () => set(false))], ...m.levels.map(l => pick(levelName(l), l === now, l === m.usual ? 'usual' : '', () => set(true, l))));
+  $('think').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
+};
+new MutationObserver(() => { if ($('ctx').hidden && $('think').hasAttribute('aria-expanded')) $('think').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });
+new MutationObserver(() => $('model').setAttribute('aria-expanded', !$('models').hidden)).observe($('models'), { attributeFilter: ['hidden'] });
+$('ctx').onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$('ctx').querySelectorAll('button')]; if (step) { e.preventDefault(); all.at((all.indexOf(document.activeElement) + step) % all.length).focus(); } };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
 $('plan').onclick = () => { S.plan = !S.plan; controls(); };
 $('project').onclick = () => { S.project = !S.project; remai.settings({ project: S.project }); controls(); };

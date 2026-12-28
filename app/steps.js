@@ -54,6 +54,11 @@ const STEP = {
   note: ['rename', 'Hearing a note', 'Heard a note', ''],
   use_skill: ['book', 'Reading a skill', 'Read a skill', 'Read this skill']
 };
+// Who searched or read, from the last line of what came back. See run in lib/search.js.
+function through(result) {
+  const t = /\[(?:Found|Read) with ([^\n]+)\]\s*$/.exec(result || '')?.[1]; if (!t) return null; const own = /^RemAI's own search(?:: (.+))?$/.exec(t); if (own) return { name: own[1] ? `RemAI, ${own[1]}` : 'RemAI', why: '' };
+  const [, name, why] = /^(\w+), the backup(?:, because: (.+))?$/.exec(t) || []; return name ? { name, backup: true, why: why ? `The backup stepped in, because: ${why}` : 'The backup' } : null;
+}
 function drawStep(n, p) {
   const state = p.status + (p.ms || '') + (p.undone || '') + JSON.stringify(p.changes?.map(f => [f.kept, f.undone, ...f.blocks.map(b => [b.kept, b.undone])]));
   if (n.state === state) return;
@@ -64,11 +69,13 @@ function drawStep(n, p) {
   if (p.status === 'asking') { n.replaceChildren(askCard(p, own ? `${wish}?` : `${wish}: ${p.tool}?`, pic)); return; }
   const d = el('details');
   const label = el('summary');
+  const way = own && p.type !== 'connector' && /^(web_search|open_page)$/.test(p.tool) ? through(p.result) : null;
   const end = { failed: 'did not work', refused: 'blocked', denied: 'you said no', stopped: 'stopped' }[p.status];
-  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
+  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), ...way ? [Object.assign(el('span', 'via' + (way.backup ? ' backup' : ''), way.name), { title: way.why })] : [], el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
   label.title = what;
   d.className = p.status;
   d.append(label, el('h4', '', 'Asked for'), el('pre', '', JSON.stringify(p.args, null, 2)));
+  if (way) d.append(el('h4', '', p.tool === 'open_page' ? 'Read by' : 'Found by'), el('p', 'by', way.name + (way.why ? `. ${way.why}` : '')));
   if (p.result) d.append(el('h4', '', 'Came back'), el('pre', '', p.result));
   n.replaceChildren(d);
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));

@@ -1,7 +1,7 @@
 // Runs last, when both the chat and the panel are defined.
 (async () => {
   const prefs = await remai.settings();
-  S.think = prefs.think ?? true;
+  S.think = prefs.think ?? true; S.levels = prefs.levels || {};
   S.web = !!prefs.web; S.project = !!prefs.project;
   S.openThought = !!prefs.openThought;
   S.defaults = prefs; S.prompts = prefs.prompts || null;
