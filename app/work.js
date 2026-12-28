@@ -476,7 +476,7 @@ const here = text => { const s = el('span', '', text); s.setAttribute('aria-curr
 const FEW = 8, SHORT = 26;
 // act(path, block, to): keeps or takes back a file or one block in it.
 function commitView(files, key, act) {
-  const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), left = el('div', 'side'), stay = el('div', 'stay'), view = el('div', 'view');
+  const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), left = el('div', 'side'), view = el('div', 'view');
   const base = files.length > 1 ? shared(files.map(f => f.path.replaceAll('\\', '/').split('/').slice(0, -1))) : 0;
   const open = W.opened ||= new Set(), more = (text, name, then) => { const b = el('button', 'more', text); b.onclick = () => { open.add(name); then(); }; return b; };
   // Folds it again. The place where it stood stays in sight.
@@ -506,13 +506,11 @@ function commitView(files, key, act) {
   side.setAttribute('role', 'tablist'); side.setAttribute('aria-label', 'Changed files');
   side.onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...side.children].filter(b => !b.hidden), to = step && all[all.indexOf(document.activeElement) + step]; if (to) { e.preventDefault(); to.focus(); to.click(); } };
   const first = files.find(f => f.path === W.picked.get(key)) || files[0];
-  stay.append(side); left.append(stay);
+  left.append(side);
   const list = focus => {
-    const all = open.has(key), rest = [...side.children].slice(FEW); stay.querySelector('.more')?.remove(); for (const b of rest) b.hidden = !all && b.getAttribute('aria-selected') !== 'true';
-    if (files.length > FEW + 1) stay.append(all ? less('Show fewer files', key, () => list()) : more(`Show all ${files.length} files`, key, () => list(true))); if (focus) rest[0].focus();
+    const all = open.has(key), rest = [...side.children].slice(FEW); left.querySelector('.more')?.remove(); for (const b of rest) b.hidden = !all && b.getAttribute('aria-selected') !== 'true';
+    if (files.length > FEW + 1) { const b = all ? less('Show fewer files', key, () => list()) : more(`Show all ${files.length} files`, key, () => list(true)); b.append(icon('down')); b.setAttribute('aria-expanded', all); left.append(b); } if (focus) rest[0].focus();
   };
-  // A list higher than the window goes along until its end is in sight.
-  new ResizeObserver(() => { stay.style.top = Math.min(0, (stay.closest('#page, #scroll')?.clientHeight || Infinity) - stay.offsetHeight) + 'px'; }).observe(stay);
   box.append(...(files.length > 1 ? [left] : []), view);
   show(first); list();
   return box;
