@@ -408,7 +408,7 @@ progress::-webkit-progress-bar { background: var(--sunken); border-radius: 99px;
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
 
 /* Connectors and skills */
-dialog { width: 620px; max-width: calc(100vw - 48px); max-height: min(720px, calc(100vh - 72px)); padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--canvas); color: var(--text); box-shadow: var(--pop); overflow: hidden; }
+dialog { width: 680px; max-width: calc(100vw - 48px); max-height: min(720px, calc(100vh - 72px)); padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--canvas); color: var(--text); box-shadow: var(--pop); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog header { display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 10px 24px; }
@@ -471,6 +471,30 @@ dialog .entry { flex-wrap: wrap; }
 .add div { display: flex; gap: 8px; margin-top: 8px; }
 .add input { flex: 1; min-width: 0; height: 40px; }
 .add p { margin: 10px 4px 0; font-size: 14px; }
+
+.segment { display: flex; width: fit-content; margin: 2px 0 14px; padding: 3px; border-radius: 99px; background: var(--sunken); }
+.segment button { height: 34px; padding: 0 18px; border-radius: 99px; transition: background .2s; }
+.segment button:hover { background: var(--see); }
+.segment [aria-selected=true] { background: light-dark(#fff, #46464d); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+.segment.pages { margin: 0 24px 14px; }
+.quiet.good { color: light-dark(#0f7350, #5fcf9f); }
+dialog .entry b .role { margin-left: 8px; }
+.places { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.places [aria-pressed=true] { background: var(--text); color: var(--canvas); }
+.inline { display: flex; gap: 8px; margin-bottom: 12px; }
+.inline input, .details :is(input, textarea, select) { min-width: 0; width: 100%; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--canvas); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); outline: 0; font: inherit; font-size: 14.5px; }
+.inline input { background: var(--surface); } .details textarea { height: auto; padding: 10px 14px; line-height: 1.5; resize: vertical; }
+:is(.inline, .details) :is(input, textarea, select):focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.details { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 12px; font-size: 14px; } .entry > .details { padding-top: 12px; border-top: 1px solid var(--line); }
+.details p { margin: 0; } .details pre { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sunken); font: 12.5px/1.6 'Cascadia Code', Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.details label { display: grid; gap: 5px; } .details label small { margin-top: -3px; }
+.details .answers { margin-top: 2px; } .details .answers a { margin-left: 8px; color: var(--accent); }
+.details > .chip { align-self: flex-start; }
+.details fieldset { display: grid; gap: 8px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; } .details fieldset .chip { justify-self: start; }
+.request { display: flex; gap: 8px; } .request select { width: 104px; flex: none; }
+.inputs { display: grid; gap: 6px; } .inputs > div { display: grid; grid-template-columns: 1fr 1.1fr 1.6fr 36px; gap: 6px; }
+.add > input { margin-top: 8px; } .add .wait { min-height: 0; font-size: 14px; }
+form.details.entry { padding: 18px; }
 
 /* A new theme or accent opens in a circle from what was clicked */
 .theme-change * { transition: none !important; }

@@ -12,7 +12,9 @@ const { Shared } = require('./lib/shared');
 const { Projects } = require('./lib/projects');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
-const { Toolbox } = require('./lib/toolbox');
+const library = require('./lib/library');
+const { draft } = require('./lib/draft');
+const { Toolbox, badAddress } = require('./lib/toolbox');
 
 if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -134,6 +136,23 @@ app.whenReady().then(() => {
     const folder = process.env.REMAI_TEST_SKILL || (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] })).filePaths[0];
     return folder ? skills.add(folder) : null;
   });
+  // The library, and making your own
+  handle('findConnectors', q => library.connectors(q));
+  handle('addFound', (e, name, values) => connectors.add(Connectors.parse(name, JSON.stringify({ [name || e.name]: library.setup(e, values) }))));
+  handle('skillSources', () => library.SOURCES);
+  handle('findSkills', repo => library.skills(repo));
+  handle('fetchSkill', (repo, dir) => library.fetchSkill(repo, dir, folder => skills.add(folder)));
+  let drafting = null;
+  handle('draft', async ({ kind, wish, url, model }) => {
+    drafting?.abort(); const mine = drafting = new AbortController();
+    let page = '';
+    if (url) { const bad = badAddress(url); if (bad) throw new Error(bad); page = await search.run({ url, max: 24000 }, mine.signal).catch(() => { throw new Error('That page could not be read. Leave the address empty, or paste the important part above.'); }); }
+    return draft({ kind: kind === 'skill' ? 'skill' : 'connector', wish: String(wish), page }, { ollama, model, signal: mine.signal });
+  });
+  handle('stopDraft', () => drafting?.abort());
+  handle('makeSkill', s => skills.write(s));
+  handle('makeConnector', (d, key) => connectors.addMade(d, key));
+  handle('removeSkill', name => { const f = skills.remove(name); return f && shell.trashItem(f); });
   handle('searchKey', (id, key) => { search.key(id, String(key).trim()); });
   handle('searchAgain', id => search.wake(id));
   handle('openSkills', () => shell.openPath(skills.dir));

@@ -1,24 +1,26 @@
 // The window for connectors, skills and what is always allowed.
 const box = $('extras');
-$('open-extras').onclick = () => { X.found = null; box.showModal(); drawExtras(); };
+$('open-extras').onclick = () => { X.found = null; X.tab = 'yours'; L.done = K.done = ''; box.showModal(); drawExtras(); };
 box.onclick = e => { if (e.target === box) box.close(); };
-const X = { data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
+const X = { tab: 'yours', data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
 
 async function drawExtras() {
   const d = X.data = await remai.extras();
   S.connected = d.connectors.some(c => c.on);
   controls();
   if (!box.open) return;
-  const typing = document.activeElement?.dataset.keep;
+  const typing = document.activeElement?.dataset.keep, caret = typing ? document.activeElement.selectionStart : null;
   const top = box.querySelector('.scroll')?.scrollTop || 0;
   const head = el('header');
   const close = el('button', 'icon glass'); close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => box.close();
   head.append(el('h2', '', 'Connectors and skills'), close);
   const body = el('div', 'scroll');
-  body.append(...foldersPart(d), ...connectorsPart(d), ...skillsPart(d), ...searchPart(d), ...allowedPart(d));
-  box.replaceChildren(head, body);
-  body.scrollTop = top;
-  if (typing) box.querySelector(`[data-keep=${typing}]`)?.focus();
+  const tabs = segment('Pages', [['yours', 'Yours'], ['browse', 'Browse'], ['make', 'Make your own']], X.tab, id => { X.tab = id; X.moved = true; drawExtras(); }); tabs.classList.add('pages');
+  body.append(...(X.tab === 'browse' ? browsePart(d) : X.tab === 'make' ? makePart() : [...connectorsPart(d), ...skillsPart(d), ...foldersPart(d), ...searchPart(d), ...allowedPart(d)]));
+  box.replaceChildren(head, tabs, body);
+  body.scrollTop = X.moved ? 0 : top; X.moved = false;
+  const again = typing && box.querySelector(`[data-keep="${typing}"]`);
+  if (again) { again.focus(); if (caret != null) again.setSelectionRange(caret, caret); }
 }
 const act = (text, fn, cls = 'chip') => { const b = el('button', cls, text); b.onclick = async () => { b.disabled = true; try { await fn(); } finally { drawExtras(); } }; return b; };
 function toggle(on, label, fn) {
@@ -96,7 +98,7 @@ function skillsPart(d) {
     const row = el('div', 'entry'), info = el('div');
     const about = el('small', 'two', s.description); about.title = s.description;
     info.append(el('b', '', s.name), about);
-    row.append(info, toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
+    row.append(info, removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name)), toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
     out.push(row);
   }
   const line = el('div', 'answers');
