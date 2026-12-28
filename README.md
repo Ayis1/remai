@@ -48,6 +48,9 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Memory that fits the job**: a model keeps 16,384 tokens in mind. When the files of a job do not fit in that, but would in 32,768, the job gets that much by itself. Claude can ask for another size (`memory`). The job's page shows how much it had, and which part of the model was on the graphics card.
 - **Files are read once**: what every part of a job needs (`look_at`) stands first, so Ollama can reuse it for the next part.
 - **The graphics card is given back**: a job's model stays loaded for a minute, for the next job. It goes at once when nothing waits and a game or Unreal needs the card. The app does the same with the models it loaded.
+- **Which model for what**: the window with models can let each model do your earlier jobs once more, in a copy of the project as it was then, and 17 small fixed tasks. A check decides where there was one, otherwise the review model judges against the result Claude got. RemAI shows the scores and suggests a model for each kind of work. It gives way to everything else and can be stopped and continued.
+- **A smaller model first**: once the scores say it is good enough, you can let a quicker model try first on work with a check. When the check fails, the usual model starts over from the files as they were.
+- **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it, or you can turn it on for every goal when the scores show that it helps.
 - **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
@@ -80,6 +83,7 @@ For you, as a chat app:
 - Which corrections are alike is judged by the words Claude used for them.
 - What is summed up in longer work loses details. In `local_job`, files that do not fit are read in parts that do not see each other.
 - Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
+- Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
 - Pictures and PDF files cannot be given to a model.
 - Windows only, with Ollama as the only engine.
@@ -95,6 +99,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.
+- `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.
 - `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
 - `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).

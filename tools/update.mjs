@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const require = createRequire(import.meta.url), { Line } = require('../lib/line');
+const require = createRequire(import.meta.url), { Line, held } = require('../lib/line');
 const root = path.join(import.meta.dirname, '..'), name = 'RemAI-win32-x64', dist = path.join(root, 'dist');
 const home = path.join(fs.existsSync(path.join(dist, 'next', name)) ? path.join(dist, 'next') : dist, name); // where the shortcuts point
 const fresh = path.join(dist, 'new', name), old = path.join(dist, 'old', name);
@@ -53,4 +53,6 @@ async function update() {
 
 console.log('Waiting until no job or chat uses the model.');
 const end = await new Line(data).take({ at: 0 }); // before waiting jobs, which stay in line meanwhile
+// A comparison of models runs from the program that is swapped. What it has is kept, and it can go on afterwards.
+const trial = 'trial ' + path.resolve(data); if (await held(trial)) { console.log('Stopping the comparison of models. It can go on afterwards.'); fs.writeFileSync(path.join(data, 'trial.stop'), ''); for (let i = 0; i < 60 && await held(trial); i++) await nap(500); }
 try { await update(); } catch (e) { console.error(`Nothing was swapped. ${e.message}`); process.exitCode = 1; } finally { await end(); }
