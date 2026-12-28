@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>Nook</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="sidebar">
+  <div class="bar drag"><span class="brand"><svg viewBox="0 0 24 24"><path d="M4 21V11a8 8 0 0 1 16 0v10"/><path class="fill" d="M9 21v-5a3 3 0 0 1 6 0v5z"/></svg>Nook</span></div>
+  <button id="new" class="row-btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New chat<kbd>Ctrl N</kbd></button>
+  <label class="row-btn search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="search" type="text" placeholder="Search chats" spellcheck="false"></label>
+  <nav id="list" aria-label="Chats"></nav>
+</aside>
+<main>
+  <header class="bar drag">
+    <button id="toggle" class="icon" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M10 5v14"/></svg></button>
+    <h1 id="title"></h1>
+  </header>
+  <div id="scroll"><div id="thread" role="log"></div></div>
+  <div id="dock">
+    <h2 id="hello">What's on your mind?</h2>
+    <div id="notice" hidden></div>
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="Write a message" aria-label="Message"></textarea>
+      <div class="tools">
+        <button id="think" class="chip" aria-pressed="false" title="Let the model reason before it answers. Slower, better on hard questions."><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1-1 1.500V17h-5v-.5c0-.5-.4-1-1-1.500z"/></svg>Think</button>
+        <span class="grow"></span>
+        <button id="model" class="chip" aria-haspopup="true" aria-expanded="false"><span id="model-name">No model</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+        <button id="send" aria-label="Send"><svg class="go" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="halt" viewBox="0 0 24 24"><rect class="fill" x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+      </div>
+      <div id="models" class="menu" hidden></div>
+    </div>
+    <p id="foot">Runs on this PC. Nothing you type leaves it.</p>
+  </div>
+  <button id="down" class="icon" aria-label="Go to the latest message" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+</main>
+<div id="ctx" class="menu" hidden></div>
+<script src="../node_modules/marked/lib/marked.umd.js"></script>
+<script src="../node_modules/dompurify/dist/purify.min.js"></script>
+<script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
