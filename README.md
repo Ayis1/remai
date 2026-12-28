@@ -64,6 +64,11 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 For you, as a chat app:
 
 - Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
+- **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
+- **A plan first**: with Plan on, next to Project, the model looks around and proposes, and has no tool that could change something until you say go ahead.
+- **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message, and is an earlier version of that message after that.
+- **Your own shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment.
+- **Save a chat or a job** as Markdown to read, or as JSON with everything in it.
 - Find, download and remove models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. Of Hugging Face only versions that Ollama really accepts are shown. Such a model is tested for chat and tools after the download, and jobs use it only when it passed.
 - Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
 - A long result, such as a log, keeps its beginning and end, and the model can search the rest.
@@ -96,7 +101,8 @@ For you, as a chat app:
 - Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
 - Models on Hugging Face that are cut into several files cannot be loaded, because Ollama does not take them. The test of a new model is short: passing it does not make the model good.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
-- PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text on a large screenshot gets lost. Not yet in chats.
+- PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text on a large screenshot gets lost. In a chat, text files and pictures are all that can be attached.
+- Going back in a chat does not undo what connectors did, what commands did outside the project, or files somebody changed since. Switching between versions of a message leaves files alone.
 - Windows only, with Ollama as the only engine.
 
 Keep both lists true: every change that adds a feature or lifts a limit updates them in the same commit.
@@ -114,6 +120,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/line.js`: whose turn it is on the graphics card.
 - `app/queue.js`: the queue page. The order and the pause are in `queue.json`, which every program reads. `bridge/ask.js`: gives a job for the app.
 - `lib/partly.js`: undoing one file or one block of a change.
+- `app/compose.js`: attachments, shortcuts, plans and going back. `lib/export.js`: a chat as Markdown or JSON.
 - `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.
 - `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.

@@ -25,6 +25,7 @@
     <span class="grow"></span>
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
+      <button id="save" class="icon" title="Save this chat as a file" aria-label="Save this chat as a file"><svg class="i" viewBox="0 0 24 24"><path d="M12 4.500v10m0 0 4-4M12 14.500l-4-4M5 16.500v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg></button>
       <button id="peek" class="icon" aria-pressed="true" title="Show or hide the stats of this chat (Ctrl I)" aria-label="Show or hide the stats of this chat"><svg class="i pulse" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
     </div>
   </header>
@@ -34,16 +35,20 @@
     <h2 id="hello">What's on your mind?</h2>
     <div id="notice" hidden></div>
     <div id="composer">
+      <div id="held" hidden></div>
       <textarea id="input" rows="1" placeholder="Write a message" aria-label="Message"></textarea>
       <div class="tools">
+        <button id="attach" class="icon" title="Add files or pictures" aria-label="Add files or pictures"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="files" type="file" multiple hidden>
         <button id="think" class="chip" hidden aria-pressed="false" title="Let the model reason before it answers. Slower, better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg>Think</button>
         <button id="web" class="chip" hidden aria-pressed="false" title="Let the model search the web and read pages"><svg class="i globe" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/></svg>Web</button>
         <button id="project" class="chip" hidden aria-pressed="false" title="Let the model look things up in the folders you share"><svg class="i folder" viewBox="0 0 24 24"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Project</button>
+        <button id="plan" class="chip" hidden aria-pressed="false" title="Let the model look and make a plan first. It changes nothing until you say so."><svg class="i list" viewBox="0 0 24 24"><path d="M10.500 6.500H20M10.500 12H20M10.500 17.500H20M4 6.500l1.200 1.200L7.500 5.300M4 12l1.200 1.200 2.300-2.400M4 17.500l1.200 1.200 2.300-2.400"/></svg>Plan</button>
         <span class="grow"></span>
         <button id="model" class="chip" aria-haspopup="true" aria-expanded="false" title="Switch model (Ctrl M, or Ctrl 1 to 9)"><i id="ready"></i><span id="model-name">No model</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="send" class="btn primary" aria-label="Send"><svg class="i up go" viewBox="0 0 24 24"><path d="M12 19V5.500m0 0L6 11.500M12 5.500l6 6"/></svg><svg class="i halt" viewBox="0 0 24 24"><rect class="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500"/></svg></button>
       </div>
       <div id="models" class="menu" hidden></div>
+      <div id="slash" class="menu" hidden></div>
     </div>
     <p id="foot">Runs on this PC. Nothing you type leaves it.</p>
   </div>
@@ -57,6 +62,7 @@
 </aside>
 <div id="ctx" class="menu" hidden></div>
 <dialog id="shop" aria-label="Models"></dialog>
+<dialog id="prompts" aria-label="Your shortcuts"></dialog>
 <dialog id="extras" aria-label="Connectors and skills"></dialog>
 <script src="../node_modules/marked/lib/marked.umd.js"></script>
 <script src="../node_modules/dompurify/dist/purify.min.js"></script>
@@ -67,6 +73,7 @@
 <script src="alive.js"></script>
 <script src="steps.js"></script>
 <script src="extras.js"></script>
+<script src="compose.js"></script>
 <script src="library.js"></script>
 <script src="work.js"></script>
 <script src="queue.js"></script>

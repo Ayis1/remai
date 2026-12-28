@@ -50,6 +50,9 @@ const S = {
   think: true,
   web: false,
   project: false,
+  plan: false,         // look and propose first, for the next message
+  held: new Map(),     // files and pictures for the next message, chat by chat
+  prompts: null,       // your shortcuts, null for the ones it starts with
   place: 'work',       // the page on screen when there is no chat: 'work' or a project
   thread: null,        // the thread of that project, when only its work is shown
   shut: new Set(),     // projects whose threads are folded away in the sidebar
@@ -103,13 +106,15 @@ function replyNode(m, writing) {
   actions.append(iconButton('copy', 'Copy'), ...(fromClaude() ? [] : [iconButton('retry', 'Answer again with the chosen model')]), iconButton('look', 'Look behind this reply'), el('span'));
   const wait = el('div', 'wait');
   wait.append(alive(), el('span'), el('time'));
-  node.append(el('div', 'parts'), wait, el('div', 'note'), actions);
+  const ahead = el('div', 'ahead'), yes = el('button', 'btn primary', 'Go ahead'); yes.onclick = () => { S.plan = false; send('Go ahead with the plan.'); }; ahead.append(yes, el('small', '', 'Nothing was changed yet. Or write below what should be different.'));
+  node.append(el('div', 'parts'), wait, el('div', 'note'), ahead, actions);
   updateReply(node, m, writing);
   return node;
 }
 
 function updateReply(node, m, writing) {
-  const [parts, wait, note, actions] = node.children;
+  const [parts, wait, note, ahead, actions] = node.children;
+  ahead.hidden = writing || !m.plan || !m.content || m.error || m.stopped || m !== S.chat?.messages.at(-1) || !!S.chat.left;
   node.classList.toggle('live', !!writing);
   const st = m.stats;
   const list = partsOf(m);
@@ -159,7 +164,8 @@ function showChat() {
       nodes.push(node);
     }
   });
-  $('thread').replaceChildren(...nodes);
+  if (c?.left) nodes.push(leftNode(c.left));
+  $('thread').replaceChildren(...nodes); $('save').hidden = !c; drawHeld();
   toBottom();
   controls();
   inspect(c?.messages.findLast(m => m.role === 'assistant'));
@@ -178,7 +184,8 @@ function mineActions(m, i, row) {
     back.onclick = go(m.version - 1); next.onclick = go(m.version + 1);
     box.append(back, el('span', '', `${m.version + 1} / ${m.versions.length}`), next);
   }
-  box.append(copy, ...(fromClaude() ? [] : [edit]));
+  const back = iconButton('undo', 'Go back to before this message'); back.onclick = e => { e.stopPropagation(); goBack(i, m, row, back); };
+  box.append(copy, ...(fromClaude() ? [] : [edit, back]));
   return box;
 }
 function editMessage(m, i, row) {
@@ -188,12 +195,13 @@ function editMessage(m, i, row) {
   const undo = () => { row.classList.remove('editing'); row.replaceChildren(...old); };
   text.value = m.content; text.setAttribute('aria-label', 'Edit your message'); text.oninput = fit;
   cancel.type = 'button'; cancel.onclick = undo;
-  line.append(el('small', '', 'What came after it is kept as an earlier version.'), cancel, send);
+  const files = changedIn(S.chat.messages.slice(i)), too = el('input'), ask = el('label'); too.type = 'checkbox'; too.checked = true; ask.append(too, `Put back ${plural(files.length, 'file')} changed after it`); ask.title = files.join('\n');
+  line.append(files.length ? ask : el('small', '', 'What came after it is kept as an earlier version.'), cancel, send);
   form.append(text, line);
   form.onsubmit = async e => {
     e.preventDefault();
     if (!text.value.trim() || !S.model) return;
-    begin(await remai.edit({ id: S.id, index: i, text: text.value, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
+    const c = await remai.edit({ ...options(), id: S.id, index: i, text: text.value, files: files.length > 0 && too.checked }); notice(''); begin(c); stayed(c?.stay);
   };
   text.onkeydown = e => {
     if (e.key === 'Escape') { e.stopPropagation(); undo(); }
@@ -240,9 +248,15 @@ async function submit() {
   if (S.busy.has(S.id)) return remai.stop(S.id);
   const text = $('input').value;
   if (!text.trim()) return;
-  if (!S.model) return openModels();
-  $('input').value = ''; grow();
-  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
+  if (!S.model) return openModels(); if (attached().some(x => x.reading)) return;
+  $('input').value = ''; grow(); await send(text);
+}
+// How the next reply is made, as the buttons under the message say.
+const options = () => { const project = S.project && !$('project').hidden; return { model: S.model, think: S.think, web: S.web, project, plan: S.plan && project }; };
+async function send(text) {
+  const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
+  try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
+  catch (e) { S.held.set(id, held); if (S.id !== id) { S.drafts.set(id, text); return; } $('input').value = text; notice(clearError(e)); drawHeld(); grow(); controls(); }
 }
 function begin(chat) {
   if (!chat) return;
@@ -419,7 +433,7 @@ const gb = n => (n / 1e9).toFixed(1) + ' GB';
 async function refreshModels() {
   try { S.models = await remai.models(); } catch { S.models = []; }
   if (!S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
-  controls(); drawModels(); drawPage();
+  controls(); drawModels(); drawPage(); drawHeld();
 }
 
 function pick(name) {
@@ -429,7 +443,7 @@ function pick(name) {
   S.model = name;
   remai.settings({ model: name });
   $('notice').hidden = true;
-  controls(); drawPanel();
+  controls(); drawPanel(); drawHeld();
 }
 
 function openModels() {
@@ -482,7 +496,8 @@ async function download(name) {
 function controls() {
   const busy = S.busy.has(S.id);
   $('send').classList.toggle('stop', busy);
-  $('send').disabled = !busy && !$('input').value.trim();
+  $('send').disabled = !busy && (!$('input').value.trim() || attached().some(x => x.reading));
+  $('input').placeholder = attached().length ? 'What should the model do with it?' : 'Write a message, or / for a shortcut';
   $('send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
   $('model-name').textContent = S.model || 'Choose a model';
   $('ready').className = P.loading?.model === S.model ? 'loading' : S.models.find(m => m.name === S.model)?.loaded ? 'on' : '';
@@ -495,6 +510,7 @@ function controls() {
   $('web').setAttribute('aria-pressed', S.web);
   $('project').hidden = !tools || !X.data?.folders.length;
   $('project').setAttribute('aria-pressed', S.project);
+  $('plan').hidden = $('project').hidden || !S.project; $('plan').setAttribute('aria-pressed', S.plan);
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
   $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. It searches the web from this PC, and asks Exa when that is not enough.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
@@ -511,6 +527,7 @@ $('new').onclick = () => newChat();
 $('search').oninput = drawList;
 $('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
+$('plan').onclick = () => { S.plan = !S.plan; controls(); };
 $('project').onclick = () => { S.project = !S.project; remai.settings({ project: S.project }); controls(); };
 // The list opens to the side with more room, and scrolls when even that is too little.
 function fitModels() {
@@ -544,7 +561,7 @@ $('thread').onclick = async e => {
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
   if (b.dataset.act === 'look') { showPanel(true); inspect(node.message); }
-  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
+  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ ...options(), id: S.id, ...(node.message.plan ? { plan: true, project: true } : {}) }));
   if (b.dataset.answer) { b.closest('.ask').inert = true; remai.decide(b.dataset.step, b.dataset.answer); }
 };
 
@@ -555,6 +572,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') {
+    if (document.querySelector('dialog[open]')) return;
     if (!$('models').hidden || !$('ctx').hidden) { $('models').hidden = $('ctx').hidden = true; controls(); }
     else if (S.busy.has(S.id) && !fromClaude()) remai.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }

@@ -4,7 +4,7 @@
   S.think = prefs.think ?? true;
   S.web = !!prefs.web; S.project = !!prefs.project;
   S.openThought = !!prefs.openThought;
-  S.defaults = prefs;
+  S.defaults = prefs; S.prompts = prefs.prompts || null;
   S.shut = new Set(prefs.shut || []);
   S.model = prefs.model || prefs.jobModel || null;
   P.views = prefs.views || {};

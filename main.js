@@ -28,6 +28,8 @@ const catalog = require('./lib/catalog');
 const library = require('./lib/library');
 const edits = require('./lib/edits');
 const { review } = require('./lib/partly');
+const exported = require('./lib/export');
+const { decode } = require('./lib/files');
 const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
@@ -172,6 +174,8 @@ app.whenReady().then(() => {
   handle('send', req => (closed(req.id) ? null : chats.send(req)));
   handle('retry', req => (closed(req.id) ? null : chats.retry(req)));
   handle('edit', req => (closed(req.id) ? null : chats.edit(req)));
+  handle('back', req => (closed(req.id) ? null : chats.back(req)));
+  handle('forward', req => (closed(req.id) ? null : chats.forward(req)));
   handle('version', req => (theirs(req.id) ? null : chats.version(req)));
   handle('stop', id => (theirs(id) ? store.askStop(id) : chats.stop(id)));
   handle('share', (id, on) => { if (!theirs(id)) store.share(id, on); });
@@ -183,6 +187,18 @@ app.whenReady().then(() => {
   handle('openNotes', () => shell.openPath(shared.notes));
   handle('prepare', model => chats.prepare(model));
   handle('picture', file => { const d = pictures.load(store.root, String(file)); return d && 'data:image/jpeg;base64,' + d; });
+  // Something the user put into a message: a picture is made smaller, and a text is read as it is.
+  handle('attach', async (name, bytes) => {
+    name = path.basename(String(name)); const b = Buffer.from(bytes);
+    if (pictures.isPicture(name) || pictures.real(b)) { if (!pictures.real(b)) throw new Error(`${name} is not really a picture.`); if (b.length > 40e6) throw new Error(`${name} is too big.`); return { name, data: (await search.web.browser.ask({ kind: 'picture', data: b.toString('base64') })).data }; }
+    if (b.length > 4e6) throw new Error(`${name} is too big.`); const { text } = decode(b); if (text.includes('\0')) throw new Error(`${name} is not a text or a picture, so the models cannot read it.`);
+    if (!text.trim()) throw new Error(`${name} is empty.`); return { name, path: name, text };
+  });
+  handle('save', async (id, kind) => {
+    const c = store.get(id); if (!c) return null; const ext = kind === 'json' ? 'json' : 'md', name = `${exported.nameFor(c)}.${ext}`;
+    const file = process.env.REMAI_TEST_SAVE ? path.join(process.env.REMAI_TEST_SAVE, name) : (await dialog.showSaveDialog(win, { title: 'Save this chat', defaultPath: path.join(app.getPath('documents'), name), filters: [ext === 'md' ? { name: 'Markdown', extensions: ['md'] } : { name: 'JSON', extensions: ['json'] }] })).filePath;
+    if (!file) return null; fs.writeFileSync(file, ext === 'md' ? exported.markdown(c) : exported.json(store.root, c)); return path.basename(file);
+  });
   handle('trace', id => chats.trace(id));
   handle('details', async model => ({ ...await ollama.details(model), context: chats.memory(model) }));
   handle('totals', () => store.totals);
