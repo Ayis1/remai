@@ -7,6 +7,7 @@ const { Ollama } = require('../lib/ollama');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
 const { Projects, inside } = require('../lib/projects');
+const unreal = require('../lib/unreal');
 const { Edits, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const ROOM = 36000; // characters of input that leave space for an answer in the model's memory
@@ -47,7 +48,7 @@ class Jobs {
     return turn;
   }
 
-  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, new_files = [] }) {
+  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, check, new_files = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind) || names[0];
@@ -77,16 +78,19 @@ class Jobs {
       if (!read.length && !fresh.length) throw new Error('Pass the files to change.');
       edits = new Edits(read.map(f => ({ ...f, path: allowed(f.path) })), fresh);
     }
+    const game = check ? unreal.find((this.projects.at(this.from.folder) || {}).folder || this.from.folder) : null;
+    if (check && !game) throw new Error('This project is not an Unreal project, so it cannot be built here. Leave check out.');
     const c = this.store.create((title || task).split('\n')[0].slice(0, 60)), at = this.place(thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
       job: { state: 'waiting', kind, thread: at.thread, task, model, ...(change ? { change: true } : {}), files: read.length, parts: rounds.length, finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     const file = path.join(this.store.dir, c.id + '.json'), stopFile = path.join(this.store.dir, c.id + '.stop');
-    const job = { c, edits, names, rounds, file, stopFile, stopped: false, stalled: false, since: Date.now(), count: -1 };
+    const job = { c, edits, game, names, rounds, file, stopFile, halt: new AbortController(), stopped: false, stalled: false, since: Date.now(), count: -1 };
     this.store.save(c);
     let tick = 0;
     job.beat = setInterval(() => {
-      if (fs.existsSync(stopFile) || !fs.existsSync(file)) { job.stopped = true; this.chats.stop(c.id); return; }
+      if (fs.existsSync(stopFile) || !fs.existsSync(file)) { job.stopped = true; job.halt.abort(); this.chats.stop(c.id); return; }
       const live = this.chats.running.get(c.id);
+      if (state(c).doing) { c.beat = Date.now(); if (++tick % 5 === 0) this.store.save(c); return; } // a build has its own pace
       if (!live || live.trace.tokens.length !== job.count) { job.count = live ? live.trace.tokens.length : -1; job.since = Date.now(); }
       else if (Date.now() - job.since > STALL) { job.stalled = true; this.chats.stop(c.id); }
       c.beat = Date.now();
@@ -96,7 +100,7 @@ class Jobs {
     return job;
   }
 
-  async work(job, { task, think = false, save_as }, progress) {
+  async work(job, { task, think = false, save_as, check }, progress) {
     const { c, names, rounds } = job, state = c.job, out = [];
     let problem = '', swapped = '', changes = [];
     if (job.edits && [...job.edits.files.values()].some(f => f.before == null)) task += `\n\nNew files you may make: ${[...job.edits.files.values()].filter(f => f.before == null).map(f => f.path).join(', ')}`;
@@ -106,7 +110,7 @@ class Jobs {
       for (const [i, part] of rounds.entries()) {
         if (job.stopped) break;
         progress(i, rounds.length, part.map(f => path.basename(f.path)).join(', '));
-        const ask = (m, text = task) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think, web: false, files: part, alone: true }); });
+        const ask = (m, text = task, thinking = think) => new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, text, model: m, think: thinking, web: false, files: part, alone: true }); });
         let reply = await ask(state.model);
         const small = this.defaultModel() || names[0];
         if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
@@ -118,6 +122,12 @@ class Jobs {
         state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
         if (reply.stopped) { job.stopped = true; break; }
         if (reply.error) { problem = reply.error; break; }
+        // It can think until its memory is full and have no room left to answer.
+        if (think && reply.cut && !reply.content.trim() && !reply.error) {
+          reply = await ask(state.model, task, false);
+          state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
+          if (reply.stopped) { if (!job.stalled) job.stopped = true; break; }
+        }
         if (job.edits) {
           let wrong = job.edits.take(reply.content);
           if (wrong.length) { // one more try, with what did not fit
@@ -133,8 +143,22 @@ class Jobs {
         state.finished = out.length;
       }
       if (job.edits && !problem && !job.stopped) {
-        changes = job.edits.write(path.join(this.root, 'undo', c.id + '.json'));
-        state.changes = changes;
+        const keep = path.join(this.root, 'undo', c.id + '.json');
+        state.changes = changes = job.edits.write(keep);
+        // Build and test what it made, and let the model repair its own mistakes twice.
+        for (let n = 0; check && changes.length && !job.stopped; n++) {
+          state.doing = check === 'test' ? 'Building and testing' : 'Building'; this.store.save(c); job.since = Date.now();
+          const how = { signal: job.halt.signal, line: l => { job.since = Date.now(); if (l.trim()) progress(n, 3, l.trim().slice(0, 160)); } };
+          let r; try { r = await unreal.build(job.game, how); if (r.ok && check === 'test') r = await unreal.test(job.game, '', how); } finally { delete state.doing; }
+          state.check = { ok: r.ok, text: r.text.slice(0, 4000), fixes: n };
+          if (r.ok || n === 2 || job.stopped) break;
+          job.since = Date.now(); job.count = -1;
+          const files = [...job.edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now }));
+          const reply = await new Promise(ok => { this.done.set(c.id, ok); this.chats.send({ id: c.id, model: state.model, think, web: false, files, alone: true, text: `${task}\n\nThe files already have your changes, but this came back:\n${r.text.slice(0, 5000)}\n\nRepair it. Write only the blocks that are still needed.` }); });
+          state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
+          if (reply.stopped || reply.error || job.edits.take(reply.content).length) break;
+          state.changes = changes = job.edits.write(keep);
+        }
       }
     } catch (e) { problem = e.message; throw e; }
     finally {
@@ -148,13 +172,14 @@ class Jobs {
     }
     if (problem && (job.edits || !out.length)) throw new Error(problem);
     const text = !job.edits ? out.join('\n\n') : changes.length ? show(changes) : job.stopped ? '' : `No file was changed. ${out.join('\n\n')}`, saved = save_as && text ? this.shared.write(save_as, text) : null;
-    return { id: c.id, text, model: state.model, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text, model: state.model, check: state.check, rounds: rounds.length, finished: out.length, stopped: job.stopped, problem, swapped, read: state.read, wrote: state.wrote, ms: state.ms, saved, place: [c.projectName, state.thread].filter(Boolean).join(' > ') };
   }
 
   // Only chats the user shared, and Claude's own jobs.
   sharedChats() { const s = new Store(this.root); return [...s.items.values()].filter(c => c.shared).sort((a, b) => b.updatedAt - a.updatedAt); }
 }
 
+const state = c => c.job;
 // Cuts a long file at line ends.
 function pieces(f, room) {
   if (f.text.length <= room) return [f];

@@ -19,6 +19,7 @@ It shows what the model is doing: live speed, all of its thinking, every token w
 - `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
 - `lib/library.js`, `lib/draft.js`, `lib/made.js`, `bridge/made.js`, `app/library.js`: finding connectors (official MCP registry) and skills (GitHub), and making your own. A home-made connector is a list of web requests kept as data, not a program.
+- `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
 
 A model stays in graphics memory for 5 minutes after the last message, and is unloaded when RemAI closes.
@@ -39,7 +40,19 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 - Skill scripts are never run. Connector settings and sign-ins are encrypted for this Windows account.
 - A connector that is a program runs with your rights. RemAI cannot limit what that program itself does.
 
+- `edit_file` changes files in a chat that has Project on. It asks first, follows the rules of `lib/edits.js`, and can be undone. After reading the web it asks again, even if always allowed.
+
 Tests: `tests/library.js` covers the library. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+
+## Working in Unreal
+
+Connectors and skills > Browse > For this PC adds the Unreal connector, and the connectors Claude has on this PC.
+
+- `build`, `run_tests`, `playtest`, `play` and `read_log` use the project's own `Tools/*.bat` when it has them, else the engine's. Only those fixed commands run, never one the model wrote.
+- `open_editor` starts the editor with Epic's own connector (the Unreal MCP plugin, part of 5.9) on port 8791. `editor_toolsets`, `editor_describe` and `editor_call` pass through to it. Its answers are shortened, because the full list of tools alone would fill a local model.
+- An editor the user opened: type `ModelContextProtocol.StartServer 8791` in its console.
+
+`tests/unreal.js` uses stand-ins. `tests/real-unreal.js` talks to a real editor.
 
 ## Working with Claude
 
@@ -48,7 +61,7 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
     claude mcp add remai -- node C:\Users\johan\Documents\Projects\remai\bridge\server.js
 
 - `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. `kind` (general, code, audit) picks the model you set for that work in the model menu, and `thread` groups related jobs. Each job is a chat in RemAI that can be watched, stopped and continued. Jobs have no tools and no web.
-- `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes fit or none are written, CRLF is kept, and a file someone else changed meanwhile is left alone. The earlier text is kept in `undo`, so the job page can put it back. A project can switch it off.
+- `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes fit or none are written, CRLF is kept, and a file someone else changed meanwhile is left alone. The earlier text is kept in `undo`, so the job page can put it back. A project can switch it off. With `check` (`build` or `test`) it builds or tests afterwards and lets the model repair its own work, twice at most.
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
 - `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which the Project button lets the local model read.
 

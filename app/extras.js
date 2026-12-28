@@ -4,10 +4,17 @@ $('open-extras').onclick = () => { X.found = null; X.tab = 'yours'; L.done = K.d
 box.onclick = e => { if (e.target === box) box.close(); };
 const X = { tab: 'yours', data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
 
+// Shows at once what is known, and again when the app has answered with something new.
 async function drawExtras() {
-  const d = X.data = await remai.extras();
-  S.connected = d.connectors.some(c => c.on);
-  controls();
+  paintExtras();
+  const turn = X.turn = (X.turn || 0) + 1, fresh = await remai.extras();
+  if (turn !== X.turn) return;
+  const news = JSON.stringify(fresh) !== JSON.stringify(X.data);
+  X.data = fresh; S.connected = fresh.connectors.some(c => c.on); controls();
+  if (news) paintExtras();
+}
+function paintExtras() {
+  const d = X.data;
   if (!box.open) return;
   const typing = document.activeElement?.dataset.keep, caret = typing ? document.activeElement.selectionStart : null;
   const top = box.querySelector('.scroll')?.scrollTop || 0;
@@ -16,7 +23,7 @@ async function drawExtras() {
   head.append(el('h2', '', 'Connectors and skills'), close);
   const body = el('div', 'scroll');
   const tabs = segment('Pages', [['yours', 'Yours'], ['browse', 'Browse'], ['make', 'Make your own']], X.tab, id => { X.tab = id; X.moved = true; drawExtras(); }); tabs.classList.add('pages');
-  body.append(...(X.tab === 'browse' ? browsePart(d) : X.tab === 'make' ? makePart() : [...connectorsPart(d), ...skillsPart(d), ...foldersPart(d), ...searchPart(d), ...allowedPart(d)]));
+  body.append(...(!d ? [loadingCards('Reading your connectors')] : X.tab === 'browse' ? browsePart(d) : X.tab === 'make' ? makePart() : [...connectorsPart(d), ...skillsPart(d), ...foldersPart(d), ...searchPart(d), ...allowedPart(d)]));
   box.replaceChildren(head, tabs, body);
   body.scrollTop = X.moved ? 0 : top; X.moved = false;
   const again = typing && box.querySelector(`[data-keep="${typing}"]`);
@@ -113,7 +120,7 @@ function skillsPart(d) {
 }
 
 function foldersPart(d) {
-  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude can also change files, unless you switch that off on the page of the project. A chat of your own only reads. The Project button in a chat lets your model use them.')];
+  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude can also change files, unless you switch that off on the page of the project. A chat of your own asks you before it changes one. The Project button in a chat lets your model use them.')];
   for (const f of d.folders) {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', f.split(/[\\/]/).pop()), el('small', '', f));

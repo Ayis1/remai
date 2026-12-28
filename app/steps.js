@@ -45,10 +45,11 @@ const STEP = {
   find_files: ['folder', 'Listing files', 'Listed files', 'List files'],
   search_files: ['search', 'Searching the project', 'Searched the project', 'Search the project'],
   read_file: ['folder', 'Reading a file', 'Read a file', 'Read a file'],
+  edit_file: ['rename', 'Changing a file', 'Changed a file', 'Change this file'],
   use_skill: ['book', 'Reading a skill', 'Read a skill', 'Read this skill']
 };
 function drawStep(n, p) {
-  const state = p.status + (p.ms || '');
+  const state = p.status + (p.ms || '') + (p.undone || '');
   if (n.state === state) return;
   n.state = state;
   const own = p.type !== 'connector' && STEP[p.tool];
@@ -64,6 +65,7 @@ function drawStep(n, p) {
   d.append(label, el('h4', '', 'Asked for'), el('pre', '', JSON.stringify(p.args, null, 2)));
   if (p.result) d.append(el('h4', '', 'Came back'), el('pre', '', p.result));
   n.replaceChildren(d);
+  if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); })));
 }
 
 // Nothing here is shortened: what is shown is exactly what would be sent.

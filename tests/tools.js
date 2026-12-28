@@ -111,8 +111,8 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(/blocked/.test(steps[0]) && /blocked/.test(steps[1]) && /no such tool/.test(steps[2]), steps.join('|')); assert.equal(web.length, 0);
     step('this PC and unknown tools are out of reach');
     await fresh(); await ask('FOREVER\nCALL web_search {"query":"again"}'); steps = await ends();
-    assert.equal(steps.length, 10); assert.match(await page.locator('.md.text').last().textContent(), /All done/);
-    step('a model that keeps going is stopped after ten rounds');
+    assert.equal(steps.length, 25); assert.match(await page.locator('.md.text').last().textContent(), /All done/);
+    step('a model that keeps going is stopped after 25 rounds');
 
     // Connectors
     await page.click('#open-extras');

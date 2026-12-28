@@ -40,21 +40,22 @@ function browsePart(d) {
   const out = [segment('What to browse', [['connectors', 'Connectors'], ['skills', 'Skills']], L.kind, id => { L.kind = id; L.open = null; L.done = L.problem = ''; L.looking = false; L.turn++; drawExtras(); })];
   if (L.done) out.push(el('p', 'quiet good', L.done));
   if (L.kind === 'connectors') {
-    if (!L.list && !L.looking) { findConnectors(); }
-    const field = el('label', 'field' + (L.looking ? ' looking' : '')), input = keep(el('input'), 'find', () => L.q, v => { L.q = v.trim(); L.looking = true; field.classList.add('looking'); field.firstChild.replaceWith(alive()); clearTimeout(findWait); findWait = setTimeout(findConnectors, 350); });
+    if (!L.list && !L.looking) { L.looking = true; setTimeout(findConnectors); }
+    if (!L.near) { L.near = { unreal: [], claude: [] }; remai.nearby().then(n => { L.near = n; paintExtras(); }); }
+    const field = el('label', 'field' + (L.looking ? ' looking' : '')), input = keep(el('input'), 'find', () => L.q, v => { L.q = v.trim(); L.looking = true; L.turn++; clearTimeout(findWait); findWait = setTimeout(findConnectors, 350); paintExtras(); });
     input.placeholder = 'Search, for example postgres or calendar'; input.setAttribute('aria-label', 'Search connectors'); input.spellcheck = false;
-    field.append(L.looking ? alive() : icon('search'), input); out.push(field);
+    field.append(L.looking ? alive() : icon('search'), input); out.push(field, ...nearbyPart(d));
     if (L.looking) out.push(loadingCards(L.q ? `Looking for ${L.q} in the MCP registry` : 'Fetching the list'));
     else if (L.down) out.push(emptyState('globe', 'The library could not be reached', L.down, [['Try again', 'retry', findConnectors]]));
     else if (!L.list?.length) out.push(emptyState('search', `No connector found for “${L.q}”`, 'Try a shorter or different word. It may also exist as a skill, or you can make a connector yourself.', [
       ['Look in skills', 'book', () => { L.kind = 'skills'; L.sq = L.q; L.repo = 'all'; findSkills(); findRepos(); }], ['Make your own', 'plus', () => { X.tab = 'make'; K.kind = 'connector'; K.wish = L.q; X.moved = true; drawExtras(); }]]));
     else { out.push(el('p', 'quiet', L.q ? 'From the official MCP registry. Anyone can publish there, so look at who made it.' : 'Run by the services themselves. Search to find thousands more.'), ...L.list.map(e => foundConnector(e, d))); }
   } else {
-    if (!L.skills && !L.looking) findSkills();
+    if (!L.skills && !L.looking) { L.looking = true; setTimeout(findSkills); }
     const look = v => /\/|github\.com/.test(v);
     const field = el('label', 'field'), input = keep(el('input'), 'skill', () => L.sq, v => {
-      L.sq = v.trim(); L.repos = null; clearTimeout(findWait);
-      findWait = setTimeout(() => { if (look(L.sq)) lookIn(L.sq); else findRepos(); }, look(L.sq) ? 900 : 500); drawExtras();
+      L.sq = v.trim(); L.repos = null; L.repoTurn = (L.repoTurn || 0) + 1; clearTimeout(findWait);
+      findWait = setTimeout(() => { if (look(L.sq)) lookIn(L.sq); else findRepos(); }, look(L.sq) ? 900 : 500); paintExtras();
     });
     input.placeholder = 'Search skills, or paste a GitHub address'; input.setAttribute('aria-label', 'Search skills'); input.spellcheck = false;
     field.append(L.looking || L.sq && !L.repos ? alive() : icon('search'), input);
@@ -75,6 +76,19 @@ function browsePart(d) {
   }
   if (L.problem && !L.open) out.push(el('p', 'bad', L.problem));
   return out;
+}
+// What fits this PC: the connector for an Unreal project, and what Claude already uses here.
+function nearbyPart(d) {
+  const low = L.q.toLowerCase(), row = (title, id, about, lines, have, add) => {
+    const e = el('div', 'entry'), info = el('div'), b = el('button', have ? 'btn plain' : 'btn primary', have ? 'Added' : 'Add'); b.disabled = have || !!L.busy;
+    if (L.busy === id) working(b, 'Connecting');
+    b.onclick = async () => { L.busy = id; L.problem = L.done = ''; paintExtras(); try { await add(); L.done = `${title} is added. How it connected stands under Yours.`; } catch (err) { L.problem = said(err); } L.busy = ''; drawExtras(); };
+    info.append(el('b', '', title), el('small', '', about), ...lines.map(t => el('small', '', t))); e.append(info, b); return e;
+  };
+  const rows = [];
+  if (L.near.unreal.length && 'unreal engine editor'.includes(low)) rows.push(row('Unreal Engine', 'own:unreal', `Opens ${L.near.unreal.join(' and ')} in the editor and works in it, and builds, tests and plays it.`, ['Comes with RemAI, uses the connector Epic ships with Unreal 5.9'], d.connectors.some(c => c.name === 'unreal'), () => remai.addOwn('unreal')));
+  for (const c of L.near.claude) if (c.name.toLowerCase().includes(low)) rows.push(row(c.name, 'claude:' + c.name, 'Claude uses this on your PC. It is added with the same setup' + (c.secrets.length ? `, including ${c.secrets.join(', ')}.` : '.'), [c.where], d.connectors.some(x => x.name === c.name), () => remai.addFromClaude(c.name)));
+  return rows.length ? [el('h3', '', 'For this PC'), ...rows, el('h3', '', 'From the internet')] : [];
 }
 function foundSkill(s, d) {
   const row = el('div', 'entry'), info = el('div'), about = el('small', 'two', s.about), have = d.skills.some(x => x.name === s.name); about.title = s.about;

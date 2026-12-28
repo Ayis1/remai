@@ -27,12 +27,14 @@ function projectRows() {
   for (const p of W.projects) {
     const jobs = S.list.filter(c => c.job?.project === p.id), threads = threadsOf(jobs), shut = S.shut.has(p.id);
     const row = el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : ''));
-    const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder; b.onclick = () => go(p.id);
+    const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder;
+    const flip = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
+    b.onclick = () => { if (threads.length) flip(); go(p.id); }; // the whole pill folds, and its page opens
     row.append(b);
     if (threads.length) {
       const fold = iconButton('down', shut ? `Show the threads of ${p.name}` : `Hide the threads of ${p.name}`);
       fold.classList.add('fold'); fold.setAttribute('aria-expanded', !shut);
-      fold.onclick = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
+      fold.onclick = flip;
       row.append(fold);
     }
     out.push(row);
@@ -190,17 +192,19 @@ function jobCard(c) {
   facts.append(el('b', '', STATEWORD[j.state]), [KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} parts`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note) card.append(el('p', 'why', j.note));
-  if (j.changes) card.append(changesPart(c.id, j));
+  if (j.doing) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
+  if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
+  if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }));
   return card;
 }
 // What the job did to the files, line by line, and the way back.
-function changesPart(id, j) {
+function changesPart(j, undo) {
   const box = el('section', 'changes'), top = el('div', 'answers'), count = f => f.blocks.reduce((n, b) => [n[0] + (b.now ? b.now.split('\n').length : 0), n[1] + (b.old ? b.old.split('\n').length : 0)], [0, 0]);
   if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
   top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed`));
   if (!j.undone) top.append(pageButton('Undo these changes', 'retry', async e => {
     working(e.currentTarget, 'Undoing');
-    try { await remai.undoJob(id); await refreshList(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
+    try { await undo(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
   }));
   box.append(top);
   for (const f of j.changes) {

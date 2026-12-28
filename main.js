@@ -14,6 +14,7 @@ const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
 const edits = require('./lib/edits');
+const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
 
@@ -79,7 +80,7 @@ app.whenReady().then(() => {
   projects = new Projects(app.getPath('userData'));
   if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search }), emit);
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit);
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
@@ -137,6 +138,16 @@ app.whenReady().then(() => {
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
   handle('toggleConnector', (name, on) => connectors.toggle(name, on));
+  handle('nearby', () => ({ unreal: projects.list().map(p => unreal.find(p.folder)).filter(Boolean).map(p => p.name),
+    claude: Object.entries(projects.claudeServers()).map(([name, c]) => ({ name, where: c.url || [c.command, ...(c.args || [])].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })) }));
+  handle('addOwn', name => connectors.addOwn(String(name)));
+  handle('addFromClaude', name => { const c = projects.claudeServers()[name]; if (!c) throw new Error('Claude no longer has that connector.'); return connectors.addFromClaude(name, c); });
+  handle('undoEdit', (id, step) => {
+    const c = store.get(id), part = c?.messages.flatMap(m => m.parts || []).find(p => p.id === step);
+    if (!part?.changes || part.undone || chats.running.has(id)) return;
+    edits.undo(path.join(store.root, 'undo', step + '.json'));
+    part.undone = Date.now(); store.save(c);
+  });
   handle('connect', name => connectors.connect(name, true));
   handle('forget', key => store.settings({ allowed: (store.settings().allowed || []).filter(k => k !== key) }));
   handle('toggleSkill', (name, on) => { const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });

@@ -65,7 +65,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(r, /Kept in RemAI under game > Fix the "jump"/);
     await page.click('#home'); await until(() => /Fruit.*game › Fix the "jump" · Auditing · tool:1b · 2 files.*1,000 tokens read/.test(document.querySelector('#page').textContent));
     await page.click('#list .project'); await until(() => /Fix the "jump".*1 job · 1,000 tokens read.*Fruit/.test(document.querySelector('.workthread').textContent));
-    await page.click('#home'); await page.click('#list .sub >> text=Fix the "jump"');
+    await page.click('#home'); await page.click('#list .project button >> nth=0'); await page.click('#home'); await page.click('#list .sub >> text=Fix the "jump"');
     await until(() => document.querySelector('#page h2')?.textContent === 'Fix the "jump"' && /Work›game.*Fruit/.test(document.querySelector('#page').textContent) && document.querySelector('.sub.on') && !document.querySelector('.project.on'));
     await page.click('.fold'); assert.equal(await page.locator('.sub').count(), 0); await page.click('.fold');
     await page.click('.job'); await until(() => document.querySelector('.reply'));
