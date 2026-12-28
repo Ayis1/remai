@@ -283,8 +283,9 @@ remai.onEvent(e => {
 });
 
 // Claude's connector wrote to a chat while this window was open.
+const theirs = new Set(); // chats the connector is writing in
 function outsideChange(e) {
-  S.busy[e.working ? 'add' : 'delete'](e.chat.id);
+  for (const set of [S.busy, theirs]) set[e.working ? 'add' : 'delete'](e.chat.id);
   if (S.id === e.chat.id && S.chat) {
     const same = live && e.chat.messages.length === S.chat.messages.length, last = e.chat.messages.at(-1);
     S.chat = e.chat;
@@ -301,8 +302,14 @@ function outsideChange(e) {
   }
   refreshList();
 }
+// A connector that was closed halfway says nothing any more, so its silence has to be noticed here.
+setInterval(() => { if (theirs.size) refreshList(); }, 3000);
 async function refreshList() {
   S.list = await remai.list(); S.loaded = true;
+  for (const c of S.list) if (theirs.has(c.id) && !c.working) {
+    theirs.delete(c.id); S.busy.delete(c.id);
+    if (S.id === c.id && S.chat) { live = null; showChat(); }
+  }
   if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
   drawList(); drawPage(); refreshJobCard();
   const n = S.list.filter(c => c.job && active(c.job)).length;

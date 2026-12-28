@@ -163,6 +163,15 @@ server.listen(0, '127.0.0.1', () => {
     replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
     await page.click('#list .project'); await page.click('.may .switch'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
     step('a change that does not fit, or is out of bounds, writes nothing');
+
+    // Closed halfway: the file stays as it was, and nobody says so
+    const dirOf = path.join(h.data, 'conversations'), some = fs.readdirSync(dirOf).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dirOf, f), 'utf8'))).find(c => c.job && c.title === 'Rename one');
+    const { stats, ...half } = some.messages.at(-1), gone = { ...some, id: require('crypto').randomUUID(), title: 'Closed halfway', updatedAt: Date.now(), beat: Date.now() - 24000, job: { ...some.job, state: 'running', changes: undefined }, messages: [some.messages[0], { ...half, content: '', parts: [], at: Date.now() - 24000 }] };
+    fs.writeFileSync(path.join(dirOf, gone.id + '.json'), JSON.stringify(gone));
+    await page.click('#home'); await page.click('.job >> text=Closed halfway'); await until(() => document.querySelector('.reply.live') && /Working/.test(document.querySelector('.jobcard').textContent));
+    await until(() => !document.querySelector('.reply.live') && /Broke off.*closed or restarted/.test(document.querySelector('.jobcard').textContent), null, 15000);
+    assert.equal(await page.locator('#thread .wait:visible').count(), 0); await h.shot('31-broke-off');
+    step('a job that was closed halfway says so, also on its open page');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);
