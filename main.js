@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu, dialog, safeStora
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
+const pictures = require('./lib/pictures');
 const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Line, held } = require('./lib/line');
@@ -168,6 +169,7 @@ app.whenReady().then(() => {
   handle('removeFolder', f => shared.setFolders(shared.folders().filter(x => x !== f)));
   handle('openNotes', () => shell.openPath(shared.notes));
   handle('prepare', model => chats.prepare(model));
+  handle('picture', file => { const d = pictures.load(store.root, String(file)); return d && 'data:image/jpeg;base64,' + d; });
   handle('trace', id => chats.trace(id));
   handle('details', async model => ({ ...await ollama.details(model), context: chats.memory(model) }));
   handle('totals', () => store.totals);

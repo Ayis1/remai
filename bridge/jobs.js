@@ -10,6 +10,8 @@ const { Store } = require('../lib/store');
 const { Ollama, CONTEXT } = require('../lib/ollama');
 const { tuning } = require('../lib/tuning');
 const { card, wanted } = require('../lib/idle');
+const pictures = require('../lib/pictures');
+const { Browser } = require('../lib/browser');
 const { barred, handy } = require('../lib/probe');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
@@ -85,7 +87,7 @@ class Jobs {
     const { wish, cost, edits, rounds, model, files, given } = await this.weigh(asked);
     const c = this.store.create((wish.title || wish.task).split('\n')[0].slice(0, 60)), at = this.place(wish.thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), ...(wish.tools === 'web' ? {} : { again: again(wish, at.project?.folder) }), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), ...(wish.tools === 'web' || wish.pictures ? {} : { again: again(wish, at.project?.folder) }), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
     this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, cost, sent: JSON.stringify(asked).length, askedAt: Date.now(), tries: 0, parts: [] });
@@ -98,15 +100,24 @@ class Jobs {
     const wish = this.goesOn({ ...asked });
     if (wish.form) wish.form = form.shape(wish.form);
     if (wish.git) { const p = this.projects.add(this.from.folder); if (!p) throw new Error('A git change belongs to a project, and Claude is not working in one now.'); wish.git = git.which(p.folder, wish.git); }
-    await this.smallFirst(wish);
+    await this.sees(wish); await this.smallFirst(wish);
     const ready = await (wish.tools ? prepareWork(this, wish) : this.prepare(wish));
     return { ...ready, wish, cost: this.cost(wish, ready) };
+  }
+  // Pictures stand among the files or by themselves. The model has to be one that sees.
+  async sees(wish) {
+    const all = [...wish.pictures || [], ...(wish.files || []).filter(pictures.isPicture)]; delete wish.pictures; if (!all.length) return;
+    if (wish.tools === 'web') throw new Error('Pictures stay out of questions for the web.');
+    wish.files = (wish.files || []).filter(f => !pictures.isPicture(f)); wish.pictures = pictures.check(this.shared, [...new Set(all)]);
+    const models = (await this.ollama.models().catch(() => [])).filter(m => m.sees && !barred(this.root, m.name) && (!wish.tools || m.tools)).map(m => m.name), usual = wish.model || this.defaultModel(wish.kind || 'general');
+    if (!models.length) throw new Error('No installed model can see pictures.'); if (wish.model && !models.includes(wish.model)) throw new Error(`${wish.model} cannot see pictures. These can: ${models.join(', ')}.`);
+    if (!models.includes(usual)) wish.model = [this.defaultModel('general'), this.defaultModel('audit')].find(m => models.includes(m)) || models[0];
   }
   // The user lets a smaller model try first. Only where a check says whether it worked, because then the usual one can take over.
   async smallFirst(wish) {
     const kind = wish.kind || 'general', { first, planWith } = this.settings(), small = first?.[kind], usual = this.defaultModel(kind);
     if (wish.tools === 'work' && !wish.plan_with && planWith && planWith !== (wish.model || usual) && (await this.ollama.models().catch(() => [])).some(m => m.name === planWith && m.tools)) wish.plan_with = planWith;
-    if (!small || wish.model || small === usual || !(wish.plan?.length ? wish.plan.every(s => s.check || wish.check) : wish.check)) return;
+    if (!small || wish.model || wish.pictures || small === usual || !(wish.plan?.length ? wish.plan.every(s => s.check || wish.check) : wish.check)) return;
     const have = (await this.ollama.models().catch(() => [])).filter(m => !barred(this.root, m.name) && (!wish.tools || (m.tools && handy(this.root, m.name)))).map(m => m.name);
     if (have.includes(small) && have.includes(usual)) Object.assign(wish, { model: small, up: usual });
   }
@@ -120,7 +131,7 @@ class Jobs {
     const o = old.wish, named = (l = []) => l.map(f => (r.change ? f.replace(/:\d+-\d+(,\d+-\d+)*$/, '') : f)), made = (o.new_files || []).filter(f => { try { this.shared.resolve(path.resolve(this.from.folder, f)); return true; } catch { return false; } });
     const what = [r.said, r.text].filter(Boolean).join('\n\n') || 'Nothing.';
     return { ...wish, continues: undefined, after: { id: old.id, title: old.title }, kind: wish.kind || o.kind, thread: wish.thread || c?.job?.thread,
-      ...(wish.files || wish.git ? {} : { files: [...named(o.files), ...(o.tools ? [] : made)], ...(o.git && !wish.change && !wish.tools ? { git: o.git.live || `${o.git.from}..${o.git.to}` } : {}) }), ...(wish.look_at || !o.look_at || wish.tools ? {} : { look_at: o.look_at }),
+      ...(wish.files || wish.git ? {} : { files: [...named(o.files), ...(o.tools ? [] : made)], ...(o.git && !wish.change && !wish.tools ? { git: o.git.live || `${o.git.from}..${o.git.to}` } : {}) }), ...(o.pictures && !wish.pictures && wish.tools !== 'web' ? { pictures: o.pictures } : {}), ...(wish.look_at || !o.look_at || wish.tools ? {} : { look_at: o.look_at }),
       earlier: `${o.earlier ? bothEnds(o.earlier, 3000) + '\n\n' : ''}You were asked this before:\n${bothEnds(o.task, 3000)}\n\n${r.change ? 'You changed this' : 'You answered'}:\n${bothEnds(what, 8000)}\n\nThe files are shown as they are now.` };
   }
   // About how much it reads and how long it takes, from the jobs before it. seconds is null when nothing says so.
@@ -219,6 +230,7 @@ class Jobs {
     const job = { c, rec }; let end;
     this.guard(job); this.chats.line = { take: o => this.turn(job, o), yields: () => (this.rank > 1 ? !!this.line.first() : this.line.chatWaits()) };
     try {
+      if (rec.wish.pictures) { const b = new Browser(); try { job.images = await pictures.open(b, rec.wish.pictures, job.halt.signal); } finally { b.close(); } }
       if (rec.wish.tools) {
         job.turn = await this.turn(job, { signal: job.halt.signal });
         const ready = await prepareWork(this, rec.wish), work = new Work(this, job, ready); this.chats.context = ready.context;
@@ -264,7 +276,7 @@ class Jobs {
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
-  async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, new_files = [], look_at = [], topics = [] }) {
+  async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, new_files = [], look_at = [], topics = [], pictures: seen = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name).filter(n => n === model || !barred(this.root, n));
     model = model || this.defaultModel(kind, names) || names[0];
@@ -280,7 +292,7 @@ class Jobs {
     const diff = range ? this.change(range, story) : null; if (diff) read.push(...diff.files.map(f => ({ ...f, parts: [f] })));
     const rules = this.rules(), given = rules ? rules.give([...read, ...beside].map(f => f.path).concat(new_files.map(f => path.resolve(fs.realpathSync(rules.project.folder), f))), topics) : null;
     if (topics.length && !rules) throw new Error('Topics belong to a project, and Claude is not working in one now.');
-    const lost = task.length + earlier.length + (fields ? JSON.stringify(fields).length : 0) + (proven ? 1500 : 0) + (given?.text.length || 0) + beside.reduce((n, f) => n + f.text.length, 0);
+    const lost = seen.length * pictures.WORTH + task.length + earlier.length + (fields ? JSON.stringify(fields).length : 0) + (proven ? 1500 : 0) + (given?.text.length || 0) + beside.reduce((n, f) => n + f.text.length, 0);
     const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + f.text.length, 0), biggest = each ? Math.max(0, ...shown.map(f => f.text.length)) : size;
     const context = await this.memory(model, memory, lost + Math.max(4000, biggest)), room = roomOf(context) - lost;
     if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
@@ -382,7 +394,7 @@ class Jobs {
     Object.assign(state, told(given));
     const ask = async (text, files, thinking = think, how = {}) => {
       const also = state.heard?.length ? `\n\nSaid later by the one who gave this task, and it goes before what is above:\n${state.heard.join('\n')}` : '';
-      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text: text + also, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: how.alone || true, form: 'form' in how ? how.form : fields }); });
+      const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text: text + also, model: state.model, think: thinking, limit: think_limit, web: false, files, images: how.alone ? undefined : job.images, alone: how.alone || true, form: 'form' in how ? how.form : fields }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
       if (!state.memory) state.memory = await this.held(state.model);
       if (reply.enough) state.enough = true;

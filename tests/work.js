@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
   const json = o => res.end(JSON.stringify(o));
   if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }, { name: 'mute:1b', size: 1e9, digest: 'b', details: {} }] });
   if (req.url === '/api/ps') return json({ models: [] });
-  if (req.url === '/api/show') return json({ capabilities: JSON.parse(body).model === 'tool:1b' ? ['completion', 'tools'] : ['completion'], model_info: {} });
+  if (req.url === '/api/show') return json({ capabilities: JSON.parse(body).model === 'tool:1b' ? ['completion', 'tools', 'vision'] : ['completion'], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
   bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left to say' }; let gone = false; res.on('close', () => { gone = true; });
   const out = o => gone || res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: 'x', logprob: 0 }], done: false }) + '\n');
@@ -66,6 +66,14 @@ server.listen(0, '127.0.0.1', async () => {
   assert.match(bodies.at(-1).messages.at(-1).content, /That answer does not hold\. You never opened these addresses: http.*\/web\/b\. You opened these: http.*\/web\/a\./s); assert.match(results(3)[0], /did not come from a search/); assert.match(results(3)[2], /cooldown is 3 seconds/);
   script = [say(`It is so (${web}/z).`), say(`It is so (${web}/z).`)]; assert.match(await call('local_web', { task: 'Is it?', title: 'Is it' }), /NEVER OPENED THESE ADDRESSES.*\/web\/z.*It opened no page/s);
   console.log('ok - a question for the web is answered from pages it opened, and nothing of the project goes along');
+
+  put('shot.png', require('./fake/picture').png(3000, 1500)); put('fake.png', 'text'); bodies.length = 0; script = [say('A red square.')];
+  r = await call('local_job', { task: 'What is on it?', kind: 'general', title: 'Look', files: ['shot.png', 'other.txt'] }); assert.match(r, /A red square/); const jpeg = Buffer.from(bodies[0].messages.at(-1).images[0], 'base64');
+  assert.ok(jpeg[0] === 0xff && jpeg[1] === 0xd8); assert.deepEqual([...require('./fake/picture').size(jpeg)], [2048, 1024]); assert.match(bodies[0].messages.at(-1).content, /<file path=.*other\.txt/); assert.equal(fs.readdirSync(path.join(data, 'pictures')).length, 1);
+  assert.match(await call('local_job', { task: 'x', kind: 'general', title: 'x', pictures: ['fake.png'] }), /^ERROR fake\.png is not really a picture/); assert.match(await call('local_job', { task: 'x', kind: 'general', title: 'x', pictures: ['shot.png'], model: 'mute:1b' }), /^ERROR mute:1b cannot see pictures\. These can: tool:1b/);
+  script = [use('read_file', { path: 'src/sum.js' }), say('In src/sum.js:1.')]; bodies.length = 0; await call('local_search', { task: 'Where does this come from?', title: 'From', pictures: ['shot.png'] }); assert.equal(bodies.at(-1).messages[1].images.length, 1, 'a search sees it too'); fs.rmSync(at('shot.png')); fs.rmSync(at('fake.png'));
+  const kept = fs.readdirSync(path.join(data, 'traces')).map(f => fs.readFileSync(path.join(data, 'traces', f), 'utf8')).join(''); assert.match(kept, /\(a picture, \d+ kB\)/); assert.ok(!kept.includes(bodies.at(-1).messages[1].images[0].slice(0, 200)));
+  console.log('ok - a job sees pictures, made smaller, and a model that cannot see is not given any');
 
   assert.match(await work({}), /^ERROR "node test\/sum\.js" is not allowed here yet/); const { Projects } = require('../lib/projects'), known = new Projects(data), id = known.list()[0].id; for (const f of ['sum', 'less']) known.setCheck(id, `node test/${f}.js`, 'yes', 'you');
   put('other.txt', 'one\ntwo\nmine\n');

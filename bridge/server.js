@@ -21,7 +21,7 @@ const n = v => Math.round(v).toLocaleString('en-US');
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
 function instructions() {
   const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
-    'Good for: reading and summarising long files or logs, a first review, drafts (local_job); finding where or how something works (local_search); looking something up on the web, with sources (local_web); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
+    'Good for: reading and summarising long files or logs, describing screenshots, a first review, drafts (local_job); finding where or how something works (local_search); looking something up on the web, with sources (local_web); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
     'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went.',
     'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'];
   try {
@@ -45,6 +45,7 @@ const tool = (name, config, fn) => server.registerTool(name, config, async (args
   catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
 });
 
+const SEES = { type: 'array', items: { type: 'string' }, maxItems: 6, description: 'Pictures to look at, such as a screenshot of a game, an interface or an error: png, jpg, webp, gif or bmp' };
 tool('local_job', {
   title: 'Give a job to the local model',
   description: 'Hand grunt work to a small model on the user\'s PC, to save tokens: summarising or searching long files, extracting lists, drafting docs or test data. Pass file paths, not file contents: the PC reads them, so they cost you nothing. The model has no tools and no memory of this conversation, so say exactly what you want and how long the answer may be. It makes mistakes: check anything that matters, and do not use it for final decisions.',
@@ -52,6 +53,7 @@ tool('local_job', {
     task: { type: 'string', description: 'Complete instructions, including the wanted format and length' },
     files: { type: 'array', items: { type: 'string' }, description: 'Paths or patterns such as Source/**/*.cpp inside the shared folders' },
     look_at: { type: 'array', items: { type: 'string' }, description: 'Files every part of the job needs beside its own, such as a header or a style guide. The model reads them once' },
+    pictures: SEES,
     git: { type: 'string', description: 'A git change to read: staged, uncommitted, a commit, a branch, or two with .. between them. RemAI collects the changed lines and the code around them' },
     each: { type: 'boolean', description: 'Do the task for every file separately, with an answer for each' },
     join: { type: 'boolean', description: 'Files that do not fit together are read in parts, and one last step makes one answer out of them. false: give the answer of each part. With each, true joins those as well' },
@@ -76,6 +78,7 @@ tool('local_edit', {
     task: { type: 'string', description: 'Exactly what to change, and what must stay as it is' },
     files: { type: 'array', items: { type: 'string' }, description: 'Files or patterns that may be changed. To show the model only the lines it needs: a.cpp:10-40,80-95' },
     look_at: { type: 'array', items: { type: 'string' }, description: 'Files or lines it needs to read but may not change, written the same way' },
+    pictures: SEES,
     new_files: { type: 'array', items: { type: 'string' }, description: 'Paths of files it may create' },
     each: { type: 'boolean', description: 'Do the task for every file separately' },
     continues: GOES, show: SHOWS, only_cost: COST,
@@ -91,8 +94,8 @@ tool('local_edit', {
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
 
-const SHARED = { continues: GOES, show: SHOWS, only_cost: COST, thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, memory: MEMORY, model: { type: 'string', description: 'Only when the user names a model for this job' } };
-const { topics: _topics, ...OPEN } = SHARED;
+const SHARED = { pictures: SEES, continues: GOES, show: SHOWS, only_cost: COST, thread: { type: 'string', description: 'As in local_job' }, title: { type: 'string', description: 'What this does, in a few plain words. The user sees it in RemAI' }, topics: TOPICS, wait: WAIT, think: THINK, think_limit: LIMIT, memory: MEMORY, model: { type: 'string', description: 'Only when the user names a model for this job' } };
+const { topics: _topics, pictures: _pictures, ...OPEN } = SHARED;
 const STARTS = { type: 'array', items: { type: 'string' }, description: 'Files to start with, when you know them' };
 const MAY = { type: 'array', items: { type: 'string' }, description: 'The only files it may change, such as src/shop/ or *.css. Without it any ordinary file of the project' };
 tool('local_search', {

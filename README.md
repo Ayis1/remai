@@ -28,6 +28,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Reviews with proof**: every finding quotes its line, RemAI checks that the line is there, and the model then tries to disprove each finding. Only what holds comes back, with a note of what was dropped.
 - **One answer from a long job**: files that do not fit together are read in parts, and a last step joins the answers.
 - **Answers in a fixed form** (`form`): Claude gives a JSON schema and gets valid data.
+- **Pictures** (`pictures`): a job, a change, a search or a goal can be given screenshots of a game, an interface or an error. A model that cannot see is not used for it.
 - **Many jobs in one call** (`local_jobs`), sorted by model, so models are loaded less often.
 - **Ready-made jobs** (`ready_job`): commit messages, reviews, changelogs, log summaries, tests and comments. In Claude Code they are also commands, such as `/mcp__remai__review`.
 - **How good it was, and what it saved**: Claude says whether a result was used, corrected or thrown away. The page of a project shows an honest estimate: what Claude would have read and written, less what it sent, read and did again.
@@ -64,7 +65,7 @@ For you, as a chat app:
 - Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
 - A long result, such as a log, keeps its beginning and end, and the model can search the rest.
 - RemAI's own web search: it searches and reads pages in a hidden browser, without your logins and without a key. Wikipedia, GitHub and Stack Overflow are asked directly when the question is one for them. When that finds nothing useful, or a site says no, Exa and then Tavily step in, and the answer says so. The backup can be switched off.
-- Web search and reading pages, folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
+- Folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
 - An Unreal connector that builds, tests, playtests and reads the log.
 
 ## What it cannot do yet
@@ -90,7 +91,7 @@ For you, as a chat app:
 - Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
 - Models on Hugging Face that are cut into several files cannot be loaded, because Ollama does not take them. The test of a new model is short: passing it does not make the model good.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
-- Pictures and PDF files cannot be given to a model.
+- PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text on a large screenshot gets lost. Not yet in chats.
 - Windows only, with Ollama as the only engine.
 
 Keep both lists true: every change that adds a feature or lifts a limit updates them in the same commit.
@@ -102,6 +103,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
 - `lib/web.js`: RemAI's own search: pace, memory of what was found, whether it fits. `lib/browser.js`, `reader.js`: the hidden browser, a second RemAI without a window. `lib/filter.js`: the only way out for it, public addresses only. `lib/scout.js`: the tools of a job for the web.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
+- `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.

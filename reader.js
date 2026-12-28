@@ -31,7 +31,17 @@ const RESULTS = `(() => ({
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
 let count = 0, way;
-async function visit({ url, kind }) {
+// Makes a picture smaller. The bytes are opened in the sandbox of an empty page, never in this program itself.
+async function shrink({ data }) {
+  const s = session.fromPartition('page-' + ++count, { cache: false }); await s.setProxy({ proxyRules: 'http=127.0.0.1:1;https=127.0.0.1:1', proxyBypassRules: '<-loopback>' });
+  const w = new BrowserWindow({ show: false, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false } }), c = w.webContents;
+  try {
+    await c.loadURL('about:blank');
+    const out = await Promise.race([c.executeJavaScriptInIsolatedWorld(7, [{ code: `(async () => { const raw = Uint8Array.from(atob('${data.replace(/[^\w+/=]/g, '')}'), c => c.charCodeAt(0)); let b; try { b = await createImageBitmap(new Blob([raw])); } catch { return null; } const k = Math.min(1, 2048 / Math.max(b.width, b.height)), a = document.createElement('canvas'); a.width = Math.max(1, Math.round(b.width * k)); a.height = Math.max(1, Math.round(b.height * k)); const x = a.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, a.width, a.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, a.width, a.height); return a.toDataURL('image/jpeg', 0.92).split(',')[1]; })()` }]), nap(20000)]);
+    if (!out) throw new Error('The picture could not be opened.'); return { data: out };
+  } finally { w.destroy(); }
+}
+async function visit(m) { if (m.kind === 'picture') return shrink(m); const { url, kind } = m;
   const s = session.fromPartition('page-' + ++count, { cache: false }); // in memory, and new for every page
   await s.setProxy({ proxyRules: `http=127.0.0.1:${way.port};https=127.0.0.1:${way.port}`, proxyBypassRules: '<-loopback>' });
   let file = false; s.on('will-download', e => { file = true; e.preventDefault(); });

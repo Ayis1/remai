@@ -77,7 +77,7 @@ class Work {
   async ask(text, desk) {
     const { jobs, job, state } = this; jobs.chats.toolbox = desk;
     const once = async () => {
-      const reply = await new Promise(ok => { jobs.done = ok; jobs.chats.send({ id: job.c.id, text, model: state.model, think: this.wish.think || false, limit: this.wish.think_limit, alone: true }); });
+      const reply = await new Promise(ok => { jobs.done = ok; jobs.chats.send({ id: job.c.id, text, model: state.model, think: this.wish.think || false, limit: this.wish.think_limit, images: job.images, alone: true }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
       if (!state.memory) state.memory = await jobs.held(state.model);
       if (reply.enough) state.enough = true;
