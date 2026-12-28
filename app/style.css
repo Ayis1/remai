@@ -611,3 +611,7 @@ form.details.entry { padding: 18px; }
 .ahead { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; } .ahead small { color: var(--soft); font-size: 13.5px; } .ahead .btn { flex: none; height: 38px; }
 .leftover { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 26px 0 0; padding: 12px 12px 12px 18px; border-radius: 18px; background: var(--sunken); color: var(--soft); font-size: 14px; } .leftover .chip { flex: none; background: var(--surface); color: var(--text); }
 .mine [data-act=undo] { opacity: 0; } .rewrite label { display: flex; flex: 1; align-items: center; gap: 8px; color: var(--soft); font-size: 13.5px; } .rewrite input { accent-color: var(--accent); }
+
+/* Work at set times */
+.times > .quiet, .now > .quiet { margin: 0 0 12px; font-size: 14px; } .times .entry { margin-bottom: 8px; } .times .entry .end { display: flex; align-items: center; gap: 4px; } .times .linked { padding: 0; color: var(--accent); } .times .linked:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .details .tick { display: flex; align-items: center; gap: 9px; } .details .tick input { width: auto; height: auto; box-shadow: none; accent-color: var(--accent); } .details .places { margin: 0; } .settings.tell { margin-top: 0; }

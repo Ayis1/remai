@@ -58,6 +58,8 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
 - **The queue**: a page with what runs, what waits and what did not work. You can change the order, pause all jobs and let them go on, stop a job, or try one again in the same words. Paused, a running job stops after its next step, and your own chats go on.
+- **Work at set times**: a review of what is new, a question or a goal, on the days and at the time you choose, for example at night. Windows starts it, so the app can be closed, and it can wake the PC. The next Claude session in that project is told that it is there.
+- **Tidy up after a change**: when you name the project's own formatter (Prettier, clang-format and so on), it runs on what a model changed, before the check. Only what it does around the changed lines is kept.
 - **Each change by itself**: on a job and in a chat you keep or undo a change file by file and block by block, and put it back again. In a file somebody changed since, only that place is touched, and only when it is still as the job left it. Claude is told what you undid.
 - **Shared chats and notes** in both directions.
 
@@ -70,6 +72,7 @@ For you, as a chat app:
 - **Your own shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment.
 - **Save a chat or a job** as Markdown to read, or as JSON with everything in it.
 - Find, download and remove models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. Of Hugging Face only versions that Ollama really accepts are shown. Such a model is tested for chat and tools after the download, and jobs use it only when it passed.
+- **Messages from Windows** while RemAI is open but not in front: when a job or chat waits for you, when something did not work, and when something long is done. Each kind can be switched off.
 - Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
 - A long result, such as a log, keeps its beginning and end, and the model can search the rest.
 - RemAI's own web search: it searches and reads pages in a hidden browser, without your logins and without a key. Wikipedia, GitHub and Stack Overflow are asked directly when the question is one for them. When that finds nothing useful, or a site says no, Exa and then Tavily step in, and the answer says so. The backup can be switched off.
@@ -82,6 +85,9 @@ For you, as a chat app:
 - One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
 - A job that was cut off, by a restart of Windows for example, is taken up again only when a Claude session starts or asks for it, within a day and three tries at most.
 - Models are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced.
+- Work at set times needs the PC on or asleep, and you signed in to Windows. What was missed starts when the PC is back. Setting it up can fail where Windows does not let you make tasks, and then RemAI says so.
+- Messages from Windows come only while RemAI is open.
+- The formatter runs with your rights. When it fails, takes more than a minute, or only makes sense for the whole file, the code stays as the model wrote it, and the job says when it failed.
 - After a cut-off during a build or test, the change stays but nobody has checked it.
 - `local_job` and `local_edit` see only the files they were given. Searches and goals can look around in the project. Only `local_web` has the web, and it does not see the project.
 - RemAI's own search never gets around a site that asks for a human, a login or a pause. It does not read PDF files; the backup can. Whether results fit a question is judged by the words in them.
@@ -119,6 +125,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.
 - `app/queue.js`: the queue page. The order and the pause are in `queue.json`, which every program reads. `bridge/ask.js`: gives a job for the app.
+- `lib/times.js`, `timed.js`: work at set times, kept in `times.json`, with an entry in Windows' task scheduler under `RemAI`. `lib/tell.js`: when Windows shows a message. `lib/tidy.js`: the formatter.
 - `lib/partly.js`: undoing one file or one block of a change.
 - `app/compose.js`: attachments, shortcuts, plans and going back. `lib/export.js`: a chat as Markdown or JSON.
 - `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.

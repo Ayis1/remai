@@ -103,7 +103,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || S.place === 'queue' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([Q, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const settle = (out, wide) => {
@@ -205,7 +205,7 @@ function settingsPart(p) {
   box.append(modelsPart(p),
     commandsRow(p, row),
     row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
-    checksPart(p), rulesPart(p),
+    checksPart(p), formatPart(p), rulesPart(p),
     row('This project in RemAI', p.linked ? 'Claude can send work from this folder.' : 'Claude cannot send work from here yet.', removeButtonOf(p)));
   box.keep = JSON.stringify(['settings', p, S.models.map(m => m.name)]);
   return box;
@@ -249,6 +249,19 @@ function checksPart(p) {
   const add = el('input'); add.placeholder = 'Add a command'; add.setAttribute('aria-label', add.placeholder); add.spellcheck = false; add.onkeydown = e => { if (e.key === 'Enter' && add.value.trim()) set(add.value, 'yes'); };
   const row = el('div', 'answers'); inner.append(add, row);
   remai.likelyChecks(p.id).then(all => { for (const c of all) if (!list.some(x => x.command === c)) { const b = el('button', 'chip', `Allow ${c}`); b.onclick = () => set(c, 'yes'); row.append(b); } }).catch(() => {});
+  return box;
+}
+
+// The project's own formatter, for what a model changed.
+function formatPart(p) {
+  const box = el('details', 'may rules format'), label = el('summary'), inner = el('div', 'inner'), had = p.format, form = el('form', 'details'), line = el('input'), files = el('input'), row = el('div', 'answers'), save = el('button', 'btn primary', 'Save');
+  label.append(el('b', '', 'Tidy up after a change'), el('small', '', had ? `${had.command.replace(' {files}', '')}, for ${had.files.join(' ')}` : 'Run the formatter of this project on what a model changed')); box.append(label, inner); box.open = W.format === p.id; keepOpen(box, label, on => { W.format = on ? p.id : null; });
+  const set = async f => { W.format = p.id; try { await remai.setFormat(p.id, f); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } }, named = (text, n) => { const l = el('label'); l.append(el('span', '', text), n); return l; };
+  line.value = had?.command || ''; line.placeholder = 'npx prettier --write {files}'; files.value = had?.files.join(' ') || ''; files.placeholder = '*.js *.ts'; line.spellcheck = files.spellcheck = false; row.append(save);
+  if (had) { const off = el('button', 'chip', 'Do not tidy'); off.type = 'button'; off.onclick = () => set(null); row.append(off); }
+  form.append(named('Command', line), named('For these files', files), row); form.onsubmit = e => { e.preventDefault(); if (line.value.trim()) set({ command: line.value, files: files.value.split(/[\s,]+/) }); };
+  inner.append(el('small', '', 'It runs before the check, with your rights. Only what it does around the changed lines is kept, so a file that was never formatted does not change all over.'), form);
+  if (!had) remai.likelyFormats(p.id).then(all => { for (const f of all) { const b = el('button', 'chip'); b.type = 'button'; b.title = f.command; b.textContent = `Use ${f.command.replace('npx --no-install ', '').split(' ')[0]}`; b.onclick = () => set(f); row.append(b); } }).catch(() => {});
   return box;
 }
 
@@ -353,6 +366,7 @@ function jobCard(c) {
   card.append(path, facts);
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done. It is taken up again when Claude is opened, if that is within a day.'));
   if (j.after) { const from = S.list.find(x => x.id === j.after.id), row = el('p', 'from', 'Goes on from '); row.append(from ? link(j.after.title, () => open(from.id)) : j.after.title); card.append(row); }
+  if (j.tidy) card.append(el('p', '', j.tidy.problem ? `The formatter did not work: ${j.tidy.problem}` : j.tidy.files ? `The formatter tidied ${plural(j.tidy.files, 'file')}.` : 'The formatter found nothing to tidy.'));
   if (j.git) card.append(el('p', '', `It read ${j.git}.`));
   if (j.verdict) card.append(el('p', '', `Claude ${WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
   { const n = tokensSaved(j); if (n != null && !active(j)) card.append(el('p', '', n >= 0 ? `About ${fmt.n(n)} tokens saved for Claude.` : `It cost Claude about ${fmt.n(-n)} tokens more than doing it itself.`)); }

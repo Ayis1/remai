@@ -27,6 +27,7 @@ const git = require('../lib/change');
 const proof = require('../lib/proof');
 const { lessons } = require('../lib/lessons');
 const { taken } = require('../lib/partly');
+const { tidy } = require('../lib/tidy');
 const { Edits, undo, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const roomOf = context => 36000 * context / 16384; // characters of input that leave space for an answer in the model's memory
@@ -362,6 +363,11 @@ class Jobs {
     if (project && !mine) this.projects.setCheck(project.id, check, 'asked', 'claude');
     throw new Error(`"${check}" is not allowed here yet, and nothing was changed. The user can allow it in RemAI, on the page of ${project?.name || 'the project'} under Checks. Ask them, or leave check out and check the work yourself.${others}`);
   }
+  // The formatter of the project, when it has one. put(file) hears what it made of each. Returns whether it changed something.
+  async tidied(job, files, put, folder) {
+    const p = this.projects.at(this.from.folder), state = job.c.job; if (!p?.format) return false; state.doing = 'Tidying the code'; this.store.save(job.c);
+    try { const r = await tidy(files, folder || fs.realpathSync(p.folder), p.format, job.halt.signal); r.done.forEach(put); state.tidy = r.problem ? { problem: r.problem } : { files: Math.max(state.tidy?.files || 0, r.done.length) }; return r.done.length > 0; } finally { delete state.doing; job.since = Date.now(); job.count = -1; }
+  }
   // Runs the check and keeps everything it said, so nothing is lost when only a part is shown.
   async checked(job, doing) {
     const { c } = job, state = c.job; state.doing = doing; this.store.save(c); job.since = Date.now();
@@ -452,8 +458,11 @@ class Jobs {
     }
     if (edits && !job.stopped) {
       const kept = path.join(this.root, 'undo', c.id + '.json');
-      const write = () => { state.changes = changes = rec.changes = edits.write(kept); if (!changes.length) delete rec.changes; this.keep(rec); };
-      write();
+      const write = async () => {
+        changes = edits.write(kept); if (changes.length && await this.tidied(job, edits.written(), f => edits.tidied(f.path, f.after))) changes = edits.write(kept);
+        state.changes = rec.changes = changes; if (!changes.length) delete rec.changes; this.keep(rec);
+      };
+      await write();
       // Build and test what it made, and let the model repair its own mistakes twice.
       for (let n = 0; check && changes.length && !job.stopped; n++) {
         const r = await this.checked(job, check === 'test' ? 'Building and testing' : check === 'build' ? 'Building' : `Running ${check}`), before = rec.before;
@@ -468,7 +477,7 @@ class Jobs {
         const reply = await ask(`${task}\n\nThe files already have your changes, but this came back:\n${bothEnds(r.text, 6000)}\n\n${before && !before.ok ? `Before your changes it said this, so some of it may not be yours:\n${before.text}\n\n` : ''}Repair the code so that it does what the task asks. Do not get around the check. Write only the blocks that are still needed.`, [...edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now })));
         if (reply.stopped || reply.error) break;
         edits.take(reply.content); if (!edits.taken.length) break;
-        write();
+        await write();
       }
       const odd = checks.doubts(edits.changed()); if (odd.length) state.doubts = odd; else delete state.doubts;
       if (missed.length && !changes.length) problem ||= `The model's changes did not fit, so no file was changed. ${missed[0].why}`;

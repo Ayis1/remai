@@ -231,6 +231,7 @@ class Work {
         terminal: this.terminal(), commands: step.check ? [step.check] : [], check: () => run(`Running ${step.check}`) });
       const reply = await this.ask(this.brief(step, last), desk); if (job.stopped) return {};
       const said = reply.content.trim(), open = !said || reply.cut || /^\W*NOT DONE\b/mi.test(said); one.said = said.slice(0, 1500);
+      await this.neat(); if (job.stopped) return {};
       if (said) w.notes.push(`Round ${w.round}: ${bothEnds(said, 1200)}`);
       if (verify) {
         const r = await run(slow ? step.check === 'test' ? 'Building and testing' : 'Building' : `Running ${step.check}`); if (job.stopped) return {};
@@ -248,6 +249,11 @@ class Work {
     }
     const end = this.bringHome(step, one); this.clear();
     return { said: one.said, check, ...end };
+  }
+  // The formatter, on what this round left behind.
+  async neat() {
+    const list = [...this.files].filter(([, f]) => f.after != null && !same(f.before, f.after)).map(([rel, f]) => ({ path: path.join(this.folder(), rel), rel, ...f }));
+    if (list.length && await this.jobs.tidied(this.job, list, d => { this.files.get(list.find(f => f.path === d.path).rel).after = d.after; }, this.folder())) this.store();
   }
   // Another model looks first and says how it would do it. Its plan is advice, so without one the work goes on.
   async think(step) {

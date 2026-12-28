@@ -5,6 +5,7 @@ const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
 const { StdioServerTransport } = require('@modelcontextprotocol/server/stdio');
 const { Jobs } = require('./jobs');
 const { READY, ready } = require('../lib/ready');
+const { unread } = require('../lib/times');
 
 const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
@@ -30,6 +31,8 @@ function instructions() {
     if (p) {
       const rules = jobs.rules(), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
       if (yes.length) out.push(`Checks the user allows: ${yes.join(', ')}.`);
+      const news = unread(jobs.records(), id => { const c = jobs.store.load(id); jobs.store.items.delete(id); return c; }, jobs.from.folder);
+      if (news.length) out.splice(1, 0, `Done here at a time the user set, and not read yet: ${news.map(r => `${r.title.slice(0, 60)}, job ${r.id.slice(0, 8)}${r.error ? ', which failed' : ''}`).join('; ')}. Tell the user in a sentence that it is there, and read it with follow_job when they want it or it matters for what they ask.`);
       if (p.edit === false) out.push('The user switched off local_edit in this project.');
       if (rules && !rules.items.length) out.push('This project has no rules for the local models yet. Before the first job here, draft them with project_rules.');
       else if (rules?.stale().length) out.push('The project rules need a look: call project_rules.');

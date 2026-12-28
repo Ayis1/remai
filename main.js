@@ -1,7 +1,8 @@
 // Window, IPC and app lifetime. Chat logic lives in lib/.
 // The hidden browser that reads pages is this same program, started without a window.
 if (process.argv.some(a => a.startsWith('--reader='))) { require('./reader'); return; }
-const { app, BrowserWindow, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
+if (process.argv.some(a => a.startsWith('--at='))) { require('./timed'); return; } // Windows starts it for work at a set time
+const { app, BrowserWindow, Notification, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
@@ -28,8 +29,11 @@ const catalog = require('./lib/catalog');
 const library = require('./lib/library');
 const edits = require('./lib/edits');
 const { review } = require('./lib/partly');
+const { likely: likelyFormats } = require('./lib/tidy');
 const exported = require('./lib/export');
 const { decode } = require('./lib/files');
+const { Times } = require('./lib/times');
+const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
@@ -92,7 +96,15 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'));
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
   ollama = new Ollama();
-  const emit = event => { if (win && !win.isDestroyed()) win.webContents.send('event', event); };
+  const front = id => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send({ type: 'show', id }); }, notes = new Set();
+  // Windows shows messages only of programs with a shortcut in the Start menu that carries their two ids.
+  const TOAST = '{6E0C6B0E-6C0B-4F0B-9C0D-52454D414901}'; app.setToastActivatorCLSID?.(TOAST);
+  if (app.isPackaged && !process.env.REMAI_DATA) try { const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'RemAI.lnk'), had = shell.readShortcutLink(link); if ((had.appUserModelId !== 'local.remai' || had.toastActivatorClsid !== TOAST) && path.resolve(had.target).toLowerCase() === process.execPath.toLowerCase()) shell.writeShortcutLink(link, 'update', { ...had, appUserModelId: 'local.remai', toastActivatorClsid: TOAST }); } catch { /* there is no shortcut */ }
+  const tell = new Tell({ wants: () => store.settings().tell, looking: () => !process.env.REMAI_DATA && !!win && !win.isDestroyed() && win.isFocused(),
+    show: m => { if (process.env.REMAI_DATA) return send({ type: 'told', ...m }); if (!Notification.isSupported()) return; const n = new Notification({ title: m.title, body: m.body, icon: path.join(__dirname, 'app', 'icon.ico') }); notes.add(n); n.on('click', () => { notes.delete(n); front(m.id); }); n.on('close', () => notes.delete(n)); n.show(); } });
+  tell.start(store.items.values());
+  const send = event => { if (win && !win.isDestroyed()) win.webContents.send('event', event); };
+  const emit = event => { send(event); if (event.type === 'done') { const c = store.get(event.id); if (c) tell.reply(c, event.reply); } else if (event.type === 'step') { const c = store.get(event.id); if (c) tell.step(c, event.part); } };
   const openUrl = url => (process.env.REMAI_DATA ? emit({ type: 'open-url', url }) : shell.openExternal(url)); // tests sign in by themselves
   skills = new Skills(app.getPath('userData'));
   connectors = new Connectors(app.getPath('userData'), {
@@ -105,7 +117,7 @@ app.whenReady().then(() => {
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
   const line = new Line(app.getPath('userData'));
   chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit, { take: o => line.together(o), busy: () => line.busy() }, STALL);
-  store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
+  store.watch(id => chats.running.has(id), chat => { send({ type: 'outside', chat, working: Store.working(chat) }); tell.job(chat, [...store.items.values()].some(c => c.id !== chat.id && /^(waiting|running)$/.test(c.job?.state) && Store.working(c))); });
 
   machine = new Machine(chats.emit);
   // A game or Unreal gets the card back from a model that nobody is using.
@@ -145,6 +157,8 @@ app.whenReady().then(() => {
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
   handle('setCommands', (id, level) => projects.setCommands(id, level));
+  handle('setFormat', (id, format) => projects.setFormat(id, format));
+  handle('likelyFormats', id => { const p = projects.list().find(p => p.id === id); return p ? likelyFormats(p.folder) : []; });
   handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
   handle('undoJob', id => {
     const c = store.get(id);
@@ -162,6 +176,11 @@ app.whenReady().then(() => {
   handle('moveJob', (id, before) => line.move(id, before));
   // Jobs are given by a program of its own, because the app itself runs none.
   const ask = o => new Promise((ok, no) => execFile(process.execPath, [path.join(__dirname, 'bridge', 'ask.js'), JSON.stringify(o)], { windowsHide: true, timeout: 60000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', REMAI_DATA: store.root } }, (e, out) => { let r; try { r = JSON.parse(out.trim().split('\n').at(-1)); } catch { return no(new Error('The job could not be given. Try again.')); } if (r.error) no(new Error(r.error)); else ok(r.id); }));
+  const times = new Times(store.root, { program: [process.execPath, ...(app.isPackaged ? [] : [app.getAppPath()])], ...(process.env.REMAI_DATA ? { system: { put: async (id, xml) => fs.writeFileSync(path.join(store.root, `task-${id}.xml`), xml), drop: async id => fs.rmSync(path.join(store.root, `task-${id}.xml`), { force: true }) } } : {}) });
+  handle('times', () => times.list());
+  handle('saveTime', t => times.save(t, projects.list()));
+  handle('removeTime', id => times.remove(String(id)));
+  handle('runTime', id => ask({ at: String(id) }));
   handle('retryJob', id => { if (!theirs(id)) return ask({ retry: String(id) }); });
   handle('sayToJob', (id, text) => { if (theirs(id)) store.say(id, text, 'you'); });
   handle('applyJob', id => { if (!theirs(id)) apply({ root: store.root, store }, id); });

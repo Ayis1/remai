@@ -1,0 +1,61 @@
+// Work at set times and Windows messages. No model; the app part opens the app.
+// On GitHub it also asks the real task scheduler. Usage: node tests/times.js [path to RemAI.exe]
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { execFileSync, spawn } = require('child_process');
+const { harness } = require('./harness');
+const { Tell } = require('../lib/tell');
+const { Times, task, windows } = require('../lib/times');
+
+const nap = ms => new Promise(r => setTimeout(r, ms)), asked = [];
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c; const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }] });
+  if (req.url === '/api/ps') return json({ models: [] });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
+  if (req.url !== '/api/chat') return json({ version: 'test', done: true });
+  const b = JSON.parse(body); asked.push(b.messages.at(-1).content);
+  res.write(JSON.stringify({ message: { role: 'assistant', content: b.format ? '{"findings":[]}' : 'It is in a.js:1.' }, done: false }) + '\n');
+  res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 100, eval_count: 30, eval_duration: 1e9 }) + '\n');
+});
+
+server.listen(0, '127.0.0.1', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), url = `http://127.0.0.1:${server.address().port}`, env = { REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir }; fs.mkdirSync(home); Object.assign(process.env, env);
+  const h = harness(env), root = h.data, git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { cwd: home, encoding: 'utf8' }).trim();
+  h.run(async () => {
+    const said = []; let front = false; const tell = new Tell({ looking: () => front, wants: () => ({}), show: m => said.push(`${m.title} | ${m.body} | ${m.id}`) }), job = (id, state, more = {}, chat = {}) => ({ id, title: 'Job ' + id, updatedAt: Date.now(), ...chat, job: { state, startedAt: Date.now() - 1000, ...more } }), old = { startedAt: Date.now() - 3e5 };
+    tell.start([job('z', 'done')]); tell.job(job('z', 'done')); tell.job(job('a', 'running')); tell.job(job('a', 'done')); assert.deepEqual(said, [], 'short work is not worth a message');
+    tell.job(job('b', 'running', old), true); tell.job(job('b', 'done', old), true); assert.equal(said.length, 0); tell.job(job('c', 'waiting')); tell.job(job('c', 'done')); assert.match(said.pop(), /^2 jobs are done \| Job b, Job c \| c$/); tell.job(job('d', 'running')); tell.job(job('d', 'failed', { note: 'no\nroom' }), true); assert.match(said.pop(), /did not work \| Job d: no room/);
+    const q = { doing: 'Waiting', question: { text: 'Which one?' } }; tell.job(job('e', 'running', q)); tell.job(job('e', 'running', q)); assert.equal(said.length, 1); assert.match(said.pop(), /has a question \| Job e: Which one\?/); front = true; tell.job(job('f', 'failed')); assert.equal(said.length, 0);
+    h.step('Windows messages: what needs the user, what failed, and long work together at the end');
+
+    fs.writeFileSync(path.join(home, 'a.js'), 'one\n'); git('init', '-q'); git('add', '.'); git('commit', '-qm', 'one'); fs.writeFileSync(path.join(root, 'shared.json'), JSON.stringify({ folders: [home] }));
+    const { Projects } = require('../lib/projects'), projects = new Projects(root), p = projects.add(home, true), xml = task({ title: 'A & "b"', at: '03:05', days: [1, 5], wake: true }, ['C:\\Program Files\\x.exe', 'C:\\my app\\', '--at=1'], new Date(2026, 0, 2));
+    assert.match(xml, /<StartBoundary>2026-01-02T03:05:00</); assert.match(xml, /<Monday \/><Friday \/>/); assert.match(xml, /A &#38; &#34;b&#34;/); assert.match(xml, /<Command>C:\\Program Files\\x\.exe<\/Command><Arguments>&#34;C:\\my app\\\\&#34; --at=1</); assert.match(xml, /<WakeToRun>true/);
+    if (process.env.CI) { // a real entry, only on a machine that is thrown away afterwards
+      const id = 'test-' + process.pid, file = path.join(dir, 'ran.txt'); await windows.put(id, task({ title: 'Test', at: '03:05', days: [1] }, [process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(file).replaceAll('"', "'")}, 'yes')`])); execFileSync('schtasks', ['/run', '/tn', `\\RemAI\\${id}`]); for (let i = 0; i < 100 && !fs.existsSync(file); i++) await nap(100); assert.ok(fs.existsSync(file), 'Windows ran it'); await windows.drop(id); await windows.drop(id); assert.throws(() => execFileSync('schtasks', ['/query', '/tn', `\\RemAI\\${id}`], { stdio: 'ignore' })); h.step('the task scheduler of Windows takes it, runs it and forgets it');
+    }
+
+    const page = await h.start(), { until } = h; await page.click('#queue'); await page.click('.times >> text=Add'); await page.click('.times >> text=Save'); await until(() => /Review of what is new/.test(document.querySelector('.times .entry b')?.textContent || '')); await h.shot('70-times');
+    const times = new Times(root), [t] = times.list(), entry = fs.readFileSync(path.join(root, `task-${t.id}.xml`), 'utf8'); assert.match(entry, new RegExp(`--at=${t.id}`)); assert.match(entry, /<Sunday \/>.*<Saturday \/>/);
+    // The way Windows starts it, without a window
+    const at = id => new Promise(ok => { const packed = process.argv[2], c = spawn(packed ? path.resolve(packed) : require('electron'), [...(packed ? [] : [path.join(__dirname, '..')]), '--at=' + id], { env: { ...process.env, ...env, REMAI_DATA: root }, windowsHide: true, stdio: 'ignore' }); c.on('exit', ok); });
+    await at(t.id); assert.equal(times.get(t.id).last?.nothing, true, JSON.stringify(times.get(t.id).last));
+    await until(() => /Nothing was new|look at it|Did not start/.test(document.querySelector('.times .entry').textContent)); const { Jobs } = require('../bridge/jobs'), jobs = new Jobs(root, { folder: home });
+    fs.writeFileSync(path.join(home, 'a.js'), 'two\n'); git('commit', '-qam', 'two'); await at(t.id); let last = times.get(t.id).last; assert.ok(last.job, JSON.stringify(last)); const rec = jobs.record(last.job); assert.ok(rec.over && !rec.error, 'it stayed until the job was over'); assert.equal(rec.wish.proof, true); assert.ok(asked.some(a => /one[^]*two|a\.js/.test(a))); assert.equal(jobs.store.load(last.job).job.thread, 'At set times'); assert.notEqual(last.from, last.to);
+    await at(t.id); last = times.get(t.id).last; assert.equal(last.nothing, true, 'nothing new, so no job'); await until(() => /Nothing was new/.test(document.querySelector('.times .entry').textContent));
+    h.step('a review at a set time looks at what is new since the last one');
+
+    await page.click('[aria-label^="Change Review"]'); await page.selectOption('.times select >> nth=0', 'ask'); await page.click('.times >> text=Save'); await until(() => /Write the question/.test(document.querySelector('.times .bad').textContent)); await page.fill('.times textarea', 'Where is one?'); await page.fill('.times input[type=time]', '04:30'); await page.click('.times .places >> text=Sat'); await page.click('.times .places >> text=Sun'); await h.shot('71-form', 'light'); await page.click('.times >> text=Save'); await until(() => /Monday to Friday at 04:30/.test(document.querySelector('.times .entry').textContent)); assert.match(fs.readFileSync(path.join(root, `task-${t.id}.xml`), 'utf8'), /T04:30:00/);
+    await page.click('.times >> text=Do it now'); await until(() => /Done, look at it/.test(document.querySelector('.times .entry').textContent), null, 20000);
+    const { Client } = require('@modelcontextprotocol/client'), { StdioClientTransport } = require('@modelcontextprotocol/client/stdio'), claude = async () => { const c = new Client({ name: 'claude', version: '1' }); await c.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...process.env, ...env, REMAI_DATA: root, CLAUDE_PROJECT_DIR: home } })); return c; };
+    let c = await claude(), words = c.getInstructions(); assert.match(words, /Done here at a time the user set, and not read yet: .*job [0-9a-f]{8}/); for (const [, id] of words.matchAll(/job ([0-9a-f]{8})/g)) await c.callTool({ name: 'follow_job', arguments: { job: id } }); await c.close(); c = await claude(); assert.ok(!/time the user set/.test(c.getInstructions()), 'only what was not read'); await c.close();
+    await page.click('[aria-label^="Remove"]'); await page.click('.times >> text=Remove?'); await until(() => !document.querySelector('.times .entry')); assert.ok(!fs.existsSync(path.join(root, `task-${t.id}.xml`))); assert.equal(times.list().length, 0);
+    await page.click('[data-k=telldone]'); await until(() => document.querySelector('[data-k=telldone]').getAttribute('aria-checked') === 'false'); assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'settings.json'), 'utf8')).tell.done, false);
+    h.step('set times are changed, run at once and removed, and Claude hears what was done');
+    assert.deepEqual(h.problems, []); await h.app.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

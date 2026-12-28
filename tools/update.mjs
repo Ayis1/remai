@@ -18,10 +18,10 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdi
 const run = (file, ...args) => execFileSync(process.execPath, [file, ...args], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
 const { PSModulePath, ...env } = process.env;
 // The windows of this copy of RemAI, not of a test copy somewhere else.
-const running = () => new Promise(ok => execFile('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='RemAI.exe'\" | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.ExecutablePath)\" }"], { env, windowsHide: true }, (e, out) => {
+const running = () => new Promise(ok => execFile('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='RemAI.exe'\" | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.ExecutablePath)|$($_.CommandLine)\" }"], { env, windowsHide: true }, (e, out) => {
   if (e) return ok(null);
   const all = out.trim().split(/\r?\n/).map(l => l.split('|')).filter(p => p[2]?.toLowerCase() === path.join(home, 'RemAI.exe').toLowerCase());
-  ok(all.filter(p => !all.some(q => q[0] === p[1])).map(p => p[0]));
+  ok(all.filter(p => !all.some(q => q[0] === p[1])).map(p => ({ pid: p[0], quiet: /--at=|--reader=|[\\/]bridge[\\/]\w+\.js/.test(p.slice(3).join('|')) })));
 }));
 // Virus scanners hold on to new files for a moment.
 const move = async (from, to) => { for (let i = 1; ; i++) try { fs.mkdirSync(path.dirname(to), { recursive: true }); return fs.renameSync(from, to); } catch (e) { if (i === 20) throw e; await nap(500); } };
@@ -37,12 +37,14 @@ async function update() {
   fs.rmSync(path.dirname(fresh), { recursive: true, force: true }); run('tools/build.mjs', path.join('dist', 'new'));
   if (!fs.existsSync(path.join(fresh, 'RemAI.exe'))) throw new Error('The build made no RemAI.exe.');
 
-  const open = await running(); if (!open) throw new Error('Windows did not say whether RemAI is open.');
-  if (open.length) {
-    console.log('Closing RemAI.'); for (const pid of open) try { execFileSync('taskkill', ['/pid', pid], { stdio: 'ignore' }); } catch { /* checked below */ }
+  // Without a window: jobs the app gave, and what keeps the PC awake for them. They wait for this, are closed, and go on where they were.
+  const all = await running(), quiet = (all || []).filter(p => p.quiet), open = (all || []).filter(p => !p.quiet); if (!all) throw new Error('Windows did not say whether RemAI is open.');
+  if (all.length) {
+    console.log('Closing RemAI.'); for (const { pid } of quiet) try { execFileSync('taskkill', ['/f', '/pid', pid], { stdio: 'ignore' }); } catch { /* checked below */ }
+    for (const { pid } of open) try { execFileSync('taskkill', ['/pid', pid], { stdio: 'ignore' }); } catch { /* checked below */ }
     for (let i = 0; ; i++) { const left = await running(); if (left && !left.length) break; if (i === 15) throw new Error('RemAI did not close. Close it and run this again.'); await nap(500); }
   }
-  const start = () => { if (open.length) spawn(path.join(home, 'RemAI.exe'), [], { detached: true, stdio: 'ignore' }).unref(); };
+  const start = () => { if (quiet.length) spawn(path.join(home, 'RemAI.exe'), ['--at=jobs'], { detached: true, stdio: 'ignore' }).unref(); if (open.length) spawn(path.join(home, 'RemAI.exe'), [], { detached: true, stdio: 'ignore' }).unref(); };
   try {
     fs.rmSync(path.dirname(old), { recursive: true, force: true });
     if (fs.existsSync(home)) await move(home, old);

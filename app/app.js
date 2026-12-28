@@ -267,6 +267,8 @@ function begin(chat) {
 }
 
 remai.onEvent(e => {
+  if (e.type === 'show') { if (S.id !== e.id) open(e.id); return; }
+  if (e.type === 'told') return;
   if (e.type === 'probed') { lookAtProbes(); return; }
   if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
   if (e.type === 'loading') {
@@ -325,7 +327,7 @@ function outsideChange(e) {
   refreshList();
 }
 // A connector that was closed halfway says nothing any more, so its silence has to be noticed here.
-setInterval(() => { if (theirs.size) refreshList(); }, 3000);
+setInterval(() => { if (theirs.size || (S.place === 'queue' && !document.hidden)) refreshList(); }, 3000);
 async function refreshList() {
   [S.list] = await Promise.all([remai.list(), loadQueue()]); S.loaded = true;
   for (const c of S.list) if (theirs.has(c.id) && !c.working) {
