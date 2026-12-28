@@ -162,7 +162,7 @@ class Work {
     let last = w.last || null, reason = '';
     for (;;) {
       if (Date.now() - w.from > hours) { reason = `It worked for ${wish.max_hours || 10} hours, which is the limit.`; break; }
-      if (w.round >= most) { reason = `It worked ${most} rounds, which is the limit.`; }
+      if (w.round >= most) { reason = `It worked ${most} ${most === 1 ? 'round' : 'rounds'}, which is the limit.`; }
       else if (w.still >= STILL) reason = `The last ${STILL} rounds brought nothing new.`;
       if (reason) {
         w.tried.push({ note: w.notes.at(-1) || '', check: last ? last.text.slice(0, 600) : '', file: this.keepAttempt() });
@@ -244,12 +244,13 @@ class Work {
       back = copy.bring(this.home, list, w.place.branch);
       if (back.clash) { this.waits(back.why, step); copy.remove(this.home, w.place.dir); return { problem: `The work is finished, but it was not put into the project. ${back.why}` }; }
       copy.remove(this.home, w.place.dir); this.landed(back.files); back.dirty = mixed;
+      const met = back.files.filter(f => f.mixed).map(f => path.basename(f.path)); if (met.length) one.note = `Somebody else changed ${met.join(', ')} meanwhile, in other places. Both changes are in it, and ${step.check ? 'the check did not run on the two together' : 'nobody checked the two together'}.`;
     } else { back = { files: list.map(f => ({ path: path.join(this.home, f.rel), before: f.before, after: f.after })), dirty: paths.filter(p => (w.place.dirty || []).some(d => d.toLowerCase() === p.toLowerCase())) }; this.landed(back.files, false); }
     if (wants) this.commit(step, one, back);
     return {};
   }
   commit(step, one, back) {
-    const { w } = this, say = t => { one.note = t; };
+    const { w } = this, say = t => { one.note = [one.note, t].filter(Boolean).join(' '); };
     if (!copy.topOf(this.home)) return say('It was not committed, because the project is not a git repository.');
     const other = back.files.filter(f => !same(fs.readFileSync(f.path), f.after)); if (other.length) return say(`It was not committed, because somebody else changed ${other.map(f => path.basename(f.path)).join(', ')} meanwhile.`);
     if (back.dirty.length) return say(`It was not committed, because ${back.dirty.map(f => path.basename(f)).join(', ')} already had changes that were not committed.`);

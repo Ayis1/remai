@@ -68,7 +68,7 @@ server.listen(0, '127.0.0.1', async () => {
   const good = edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = (a, b) => a + b;'), plan = [{ title: 'Add', goal: 'sum adds', check: 'node test/sum.js', fails_first: true }, { title: 'Take away', goal: 'less takes away', check: 'node test/less.js' }, { title: 'Third', goal: 'something else', check: 'node test/less.js' }];
   put('other.txt', 'mine\n');
   r = await work({ check: undefined, task: 'A calculator', plan, max_rounds: 1 }, good, say('Added.'), edit('src/less.js', '() => 0', 'x'), edit('src/less.js', 'exports.less = () => 0;', 'exports.less = (a, b) => a - b;'), say('Took away.'), edit('src/less.js', 'exports.less = (a, b) => a - b;', 'exports.less = 5;'), say('Broke it.'));
-  assert.match(r, /^NOT FINISHED\. Step 3 of 3, "Third", did not work: It worked 1 rounds.*1\. Add: done, commit \w{7}\n2\. Take away: done, commit \w{7}\n3\. Third: did not work.*NOT IN THE PROJECT: src\/less\.js.*2 of 3 steps/s);
+  assert.match(r, /^NOT FINISHED\. Step 3 of 3, "Third", did not work: It worked 1 round,.*1\. Add: done, commit \w{7}\n2\. Take away: done, commit \w{7}\n3\. Third: did not work.*NOT IN THE PROJECT: src\/less\.js.*2 of 3 steps/s);
   assert.deepEqual(git('log', '--format=%s').trim().split('\n'), ['Take away', 'Add', 'Sum', 'first']); assert.equal(text('src/less.js'), 'exports.less = (a, b) => a - b;\n'); assert.equal(git('status', '--porcelain').trim(), 'M other.txt'); assert.match(bodies[2].messages[1].content, /step 2 of 3.*Already done: Add.*A calculator.*less takes away/s);
   assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /less\.js/); assert.equal(text('src/less.js'), 'exports.less = 5;\n'); git('reset', '-q', '--hard', 'HEAD~3');
   console.log('ok - a plan goes step by step, commits only its own files, and stops where it fails');
@@ -76,6 +76,8 @@ server.listen(0, '127.0.0.1', async () => {
   let waiting = work({}, use('read_file', { path: 'src/sum.js' }), say('', { slow: 15 }), good, say('Done.')); await until(() => bodies.length === 2, 'it works'); put('src/sum.js', 'exports.sum = () => 5;\n'); r = await waiting;
   assert.match(r, /NOT FINISHED\. The work is finished, but it was not put into the project\. src\/sum\.js was changed by someone else.*NOT IN THE PROJECT.*No file of the project was changed/s); assert.equal(text('src/sum.js'), 'exports.sum = () => 5;\n');
   assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /^ERROR It still does not fit/); back(); assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /sum\.js/); assert.match(text('src/sum.js'), /a \+ b/); back();
+  put('src/sum.js', '// top\n\n\n\nexports.sum = () => 0;\n'); git('commit', '-qam', 'room'); waiting = work({}, use('read_file', { path: 'src/sum.js' }), { ...good, slow: 15 }, say('Done.')); await until(() => bodies.length === 2, 'it works'); put('src/sum.js', '// mine\n\n\n\nexports.sum = () => 0;\n'); r = await waiting;
+  assert.match(r, /^Done\..*Somebody else changed sum\.js meanwhile, in other places\. Both changes are in it, and the check did not run/s); assert.match(text('src/sum.js'), /^\/\/ mine\n[^]*a \+ b;\n$/); git('reset', '-q', '--hard', 'HEAD~1');
   console.log('ok - work that does not fit waits, and nothing is overwritten');
 
   r = await work({ attempts: 2 }, edit('src/sum.js', '() => 0', '() => 7'), edit('src/sum.js', 'exports.sum = () => 0;', 'exports.sum = () => 7;'), say('Seven.'), say('Still.'), say('Still.'), say('Still.'), good, say('Right now.'));
