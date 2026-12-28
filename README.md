@@ -4,9 +4,42 @@ The place where work that Claude hands to this PC is done and followed, by model
 It shows what the model is doing: live speed, all of its thinking, every token with its odds, and the exact request.
 
 - `npm start` runs it from source. `npm run build` makes `dist/RemAI-win32-x64/RemAI.exe`, which the shortcuts open. Close RemAI before building.
-- `npm test` checks the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
+- `npm test` runs all tests at the same time, about a minute, and `npm test ui bridge` only those. GitHub runs them too after every push (`.github/workflows/test.yml`). They check the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
 - Data is in `%APPDATA%\RemAI`: `conversations`, `traces` (one recording per reply), `totals.json`.
 - Keys: Enter sends, Shift+Enter adds a line, Esc stops, Ctrl+N new chat, Ctrl+K search, Ctrl+B sidebar, Ctrl+I panel, Ctrl+M models, Ctrl+1 to 9 switches model.
+
+## What it can do
+
+For Claude, which uses RemAI as a harness for the models on this PC:
+
+- **Jobs** (`local_job`): read, summarise, review or draft from files Claude only names, so their text costs Claude nothing.
+- **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back, and you can undo them.
+- **Build, test and repair**, for Unreal projects: the model gets the errors and may repair its work twice.
+- **A model per kind of work** (everyday, coding, auditing), per project or as a default.
+- **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
+- **Shared chats and notes** in both directions.
+
+For you, as a chat app:
+
+- Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
+- Find, download and remove models from ollama.com.
+- Web search and reading pages, folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
+- An Unreal connector that builds, tests, playtests and reads the log.
+
+## What it cannot do yet
+
+- The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
+- One job runs at a time in each Claude session, and sessions do not wait for each other.
+- A job stops when the Claude session that asked for it closes.
+- A job has no tools: it sees only the files it was given, and no web.
+- One file that does not work out discards the changes to all files of that job.
+- Checking and repairing works only in Unreal projects.
+- A model keeps 16,384 tokens in mind. In a longer chat the oldest messages are dropped. Longer files are read in parts that do not see each other.
+- With thinking on, a model can use up its memory before it answers. RemAI then asks again without thinking.
+- Pictures and PDF files cannot be given to a model.
+- Windows only, with Ollama as the only engine.
+
+Keep both lists true: every change that adds a feature or lifts a limit updates them in the same commit.
 
 ## Layout
 

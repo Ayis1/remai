@@ -1,0 +1,18 @@
+// Runs the tests, each as a program of its own, and shows only what went wrong.
+// Usage: node tests/all.js [names] [--one-by-one]
+const { spawn } = require('child_process');
+const path = require('path');
+
+const ALL = ['edits', 'judge', 'library', 'tools', 'unreal', 'bridge', 'ui'];
+const args = process.argv.slice(2), named = args.filter(a => !a.startsWith('--')), slow = args.includes('--one-by-one');
+const unknown = named.filter(n => !ALL.includes(n)); if (unknown.length) { console.error(`There is no test called ${unknown.join(', ')}. There are: ${ALL.join(', ')}`); process.exit(1); }
+const run = name => new Promise(done => {
+  const from = Date.now(), child = spawn(process.execPath, [path.join(__dirname, name + '.js')], { windowsHide: true });
+  let out = ''; for (const s of [child.stdout, child.stderr]) s.on('data', d => { out += d; });
+  child.on('close', code => { console.log(`${code ? 'FAILED' : 'ok'} ${name}, ${Math.round((Date.now() - from) / 1000)} s${code ? '\n' + out.slice(-6000) : ''}`); done(code); });
+});
+(async () => {
+  const list = named.length ? named : ALL, codes = [];
+  if (slow) for (const n of list) codes.push(await run(n)); else codes.push(...await Promise.all(list.map(run)));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+})();
