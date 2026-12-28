@@ -12,7 +12,8 @@
   <div class="bar drag"><span class="brand">RemAI</span></div>
   <button id="new" class="row"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
   <label class="field"><svg class="i search" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg><input id="search" type="text" placeholder="Search" aria-label="Search work and chats" spellcheck="false"></label>
-  <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude<span id="count" hidden></span></button>
+  <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude</button>
+  <button id="queue" class="row"><svg class="i line" viewBox="0 0 24 24"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.01M4.500 12v.01M4.500 17.500v.01"/></svg>Queue<span id="paused" class="role" hidden>Paused</span><span id="count" hidden></span></button>
   <nav id="list" aria-label="Claude's projects and your chats"></nav>
   <button id="open-extras" class="row"><svg class="i plug" viewBox="0 0 24 24"><path d="M9 3.500v4M15 3.500v4M6.500 7.500h11v4a5.500 5.500 0 0 1-11 0zM12 17v3.500"/></svg>Connectors and skills</button>
 </aside>
@@ -68,6 +69,7 @@
 <script src="extras.js"></script>
 <script src="library.js"></script>
 <script src="work.js"></script>
+<script src="queue.js"></script>
 <script src="models.js"></script>
 <script src="network.js"></script>
 <script src="inspect.js"></script>

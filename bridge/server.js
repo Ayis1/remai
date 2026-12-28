@@ -218,7 +218,7 @@ const about = id => {
   const where = [l.parts > 1 && l.step && `"${l.step}"`, l.round > 1 && `round ${l.round}`, l.attempt > 1 && `attempt ${l.attempt}`].filter(Boolean).join(', ');
   if (l.question?.user) return `Job ${short(id)} waits for the user, who has to say yes or no in RemAI, on the page of the job.\n${l.question.text}\nYou cannot answer this. Tell the user. Without an answer it goes on without that after half an hour.`;
   if (l.question) return `Job ${short(id)} waits for an answer. It asks:\n${l.question.text}${l.question.options?.length ? `\n${l.question.options.map(o => '- ' + o).join('\n')}` : ''}\nAnswer with follow_job and say, or ask the user. Without an answer it goes on by itself after half an hour.`;
-  return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? 'waiting for its turn on the graphics card' : 'working')}${l.parts > 1 ? `, ${l.tools ? 'step' : 'part'} ${l.part} of ${l.parts}` : ''}${where ? ` (${where})` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
+  return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? (jobs.line.paused ? 'waiting, because the user paused all jobs in RemAI' : 'waiting for its turn on the graphics card') : 'working')}${l.parts > 1 ? `, ${l.tools ? 'step' : 'part'} ${l.part} of ${l.parts}` : ''}${where ? ` (${where})` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
 };
 // Other programs, such as a build loop, stop their work by closing the connection. Claude's jobs go on.
 const claude = () => /^(claude|local-agent)/i.test(server.server.getClientVersion()?.name || '');
@@ -226,7 +226,7 @@ const mine = new Set(); // unfinished jobs of a program that is not Claude
 let closing = false;
 
 const time = s => (s == null ? 'nobody knows how long, because there were no such jobs yet' : s < 90 ? `about ${n(s)} s` : `about ${n(s / 60)} minutes`);
-const price = c => `${c.read ? `It reads about ${n(c.read)} tokens${c.parts > 1 ? ` in ${c.parts} parts` : ''}` : c.parts > 1 ? `It has ${c.parts} steps` : 'It looks around by itself'} with ${c.model}, ${time(c.seconds)}. ${c.before ? `Before it ${c.before === 1 ? 'is 1 job' : `are ${c.before} jobs`}, ${time(c.wait)}` : 'Nothing is waiting before it'}.`;
+const price = c => `${c.read ? `It reads about ${n(c.read)} tokens${c.parts > 1 ? ` in ${c.parts} parts` : ''}` : c.parts > 1 ? `It has ${c.parts} steps` : 'It looks around by itself'} with ${c.model}, ${time(c.seconds)}. ${c.before ? `Before it ${c.before === 1 ? 'is 1 job' : `are ${c.before} jobs`}, ${time(c.wait)}` : 'Nothing is waiting before it'}.${jobs.line.paused ? ' The user paused all jobs in RemAI, so nothing starts until they let it go on.' : ''}`;
 async function run(a, ctx) {
   if (a.only_cost) return `Not started. ${price((await jobs.weigh(a)).cost)}`;
   const keep = claude(), id = await jobs.submit(a, keep);
@@ -242,7 +242,7 @@ async function follow(id, ctx, { stops = false, patience = PATIENCE, show, from,
   // Closing the connection cancels calls as well, and that is not a wish to stop.
   if (stops) signal?.addEventListener('abort', () => setTimeout(() => { if (!closing) jobs.stop(id).catch(() => {}); }, 300), { once: true });
   const r = await jobs.wait(id, { progress, patience, signal });
-  if (r) { const text = told(r, { show, from, room }); jobs.charge(id, text.length); return text; }
+  if (r) { const text = [told(r, { show, from, room }), jobs.takenBack(id)].filter(Boolean).join('\n'); jobs.charge(id, text.length); return text; }
   if (jobs.look(id).question) return about(id);
   return `${about(id)}\nIt goes on. Wait for it with follow_job, or do something else first.`;
 }

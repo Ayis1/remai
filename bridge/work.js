@@ -15,6 +15,7 @@ const { Scout } = require('../lib/scout');
 const { Search } = require('../lib/search');
 const { mapOf } = require('../lib/map');
 const { blocks } = require('../lib/diff');
+const { settled } = require('../lib/partly');
 const { show } = require('../lib/edits');
 const { bothEnds, writeJson, decode } = require('../lib/files');
 const { print } = require('../lib/circles');
@@ -214,7 +215,8 @@ class Work {
     if (wish.plan_with && !w.idea && !w.round) w.idea = await this.think(step);
     const up = () => wish.up && state.model !== wish.up;
     for (;;) {
-      if (Date.now() - w.from > hours) { reason = `It worked for ${wish.max_hours || 10} hours, which is the limit.`; break; }
+      w.slept = (w.slept || 0) + jobs.line.slept; jobs.line.slept = 0; // while the user had the line paused, the clock stood still
+      if (Date.now() - w.from - w.slept > hours) { reason = `It worked for ${wish.max_hours || 10} hours, which is the limit.`; break; }
       if (w.round >= most) { reason = `It worked ${most} ${most === 1 ? 'round' : 'rounds'}, which is the limit.`; }
       else if (up() && last && !last.ok && (w.round >= SMALL || w.still > 1)) reason = `${state.model} did not get there in ${w.round} rounds.`;
       else if (w.still >= STILL) reason = `The last ${STILL} rounds brought nothing new.`;
@@ -344,7 +346,7 @@ class Work {
 function apply({ root, store }, id) {
   const file = path.join(root, 'work', id + '.waits.json'); let kept; try { kept = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error('This job has no work that waits.'); }
   const r = copy.bring(kept.home, kept.files.map(f => ({ rel: f.rel, before: raw(f.before), after: raw(f.after) }))); if (r.clash) throw new Error(`It still does not fit, and nothing was written. ${r.why}`);
-  const undo = path.join(root, 'undo', id + '.json'); let had = []; try { had = JSON.parse(fs.readFileSync(undo, 'utf8')).files; } catch { /* the first */ }
+  const undo = path.join(root, 'undo', id + '.json'); let had = []; try { had = JSON.parse(fs.readFileSync(undo, 'utf8')).files.map(settled); } catch { /* the first */ }
   const all = new Map(had.map(f => [f.path, f])); for (const f of r.files) { const old = all.get(f.path); all.set(f.path, { path: f.path, bytes: true, before: old ? old.before : b64(f.before), after: b64(f.after), ...(old && old.after !== b64(f.before) ? { mixed: true } : {}) }); }
   fs.mkdirSync(path.dirname(undo), { recursive: true }); writeJson(undo, { files: [...all.values()] }); fs.rmSync(file, { force: true });
   const c = store.load(id); if (c) { c.job.changes = [...all.values()].map(f => ({ path: f.path, made: f.before == null, blocks: blocks(textOf(raw(f.before)), textOf(raw(f.after))) })); delete c.job.waits; delete c.job.undone; store.save(c); }

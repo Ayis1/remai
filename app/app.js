@@ -24,6 +24,12 @@ const ICONS = {
   down: 'm6 9.5 6 6 6-6',
   edit: 'M4.5 19.5l1-4.200L16 4.800a1.500 1.500 0 0 1 2.100 0l1.100 1.100a1.500 1.500 0 0 1 0 2.100L8.700 18.500zM14 7l3 3',
   before: 'm14.5 6-6 6 6 6',
+  up: 'm6 14.5 6-6 6 6',
+  first: 'M6 5h12M12 20V9.500M7 14l5-5 5 5',
+  pause: 'M8.500 6v12M15.500 6v12',
+  play: 'M8 5.500v13l10.500-6.500z',
+  undo: 'M8.500 5 4.500 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-4',
+  tray: 'M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20',
   after: 'm9.5 6 6 6-6 6',
   rename: 'M4.5 7.5V5h15v2.500M12 5v14M9 19h6',
   trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5'
@@ -307,7 +313,7 @@ function outsideChange(e) {
 // A connector that was closed halfway says nothing any more, so its silence has to be noticed here.
 setInterval(() => { if (theirs.size) refreshList(); }, 3000);
 async function refreshList() {
-  S.list = await remai.list(); S.loaded = true;
+  [S.list] = await Promise.all([remai.list(), loadQueue()]); S.loaded = true;
   for (const c of S.list) if (theirs.has(c.id) && !c.working) {
     theirs.delete(c.id); S.busy.delete(c.id);
     if (S.id === c.id && S.chat) { live = null; showChat(); }
@@ -328,7 +334,7 @@ function group(time) {
 function drawList() {
   if ($('list').querySelector('.item input')) return; // a rename is being typed
   const q = $('search').value.trim().toLowerCase();
-  $('home').classList.toggle('on', S.place === 'work');
+  $('home').classList.toggle('on', S.place === 'work'); $('queue').classList.toggle('on', S.place === 'queue');
   // Jobs live in their projects. A search finds everything.
   const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job));
   const out = [];

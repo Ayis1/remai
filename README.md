@@ -57,6 +57,8 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
+- **The queue**: a page with what runs, what waits and what did not work. You can change the order, pause all jobs and let them go on, stop a job, or try one again in the same words. Paused, a running job stops after its next step, and your own chats go on.
+- **Each change by itself**: on a job and in a chat you keep or undo a change file by file and block by block, and put it back again. In a file somebody changed since, only that place is touched, and only when it is still as the job left it. Claude is told what you undid.
 - **Shared chats and notes** in both directions.
 
 For you, as a chat app:
@@ -87,6 +89,7 @@ For you, as a chat app:
 - A check runs with your rights, together with the code the model just wrote. Nothing fences it in.
 - A review with proof drops false alarms, but it cannot find what the first look missed.
 - Savings are an estimate, with 3.5 characters to a token. Jobs from before this was counted are left out of it.
+- A job that was given before this version, or more than two weeks ago, cannot be tried again from the app.
 - Which corrections are alike is judged by the words Claude used for them.
 - What is summed up in longer work loses details. In `local_job`, files that do not fit are read in parts that do not see each other.
 - Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
@@ -109,6 +112,8 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.
+- `app/queue.js`: the queue page. The order and the pause are in `queue.json`, which every program reads. `bridge/ask.js`: gives a job for the app.
+- `lib/partly.js`: undoing one file or one block of a change.
 - `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.
 - `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.

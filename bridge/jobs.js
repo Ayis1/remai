@@ -26,6 +26,7 @@ const form = require('../lib/form');
 const git = require('../lib/change');
 const proof = require('../lib/proof');
 const { lessons } = require('../lib/lessons');
+const { taken } = require('../lib/partly');
 const { Edits, undo, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const roomOf = context => 36000 * context / 16384; // characters of input that leave space for an answer in the model's memory
@@ -90,11 +91,19 @@ class Jobs {
       job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits || wish.tools === 'work' ? { change: true } : {}), ...(wish.tools ? { tools: wish.tools } : {}), files, parts: rounds.length, ...told(given), ...(wish.after ? { after: wish.after } : {}), ...(wish.tools === 'web' || wish.pictures ? {} : { again: again(wish, at.project?.folder) }), ...(wish.git ? { git: wish.git.title } : {}), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
-    this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, cost, sent: JSON.stringify(asked).length, askedAt: Date.now(), tries: 0, parts: [] });
+    this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, cost, sent: JSON.stringify(asked).length, asked, askedAt: Date.now(), tries: 0, parts: [] });
     this.start(c.id);
     this.store.items.delete(c.id);
     return c.id;
   }
+  // A job that did not work is asked for once more, in the same words and with the files as they are now.
+  async retry(id) {
+    const rec = this.record(id), c = this.store.load(id); this.store.items.delete(id); if (!rec?.asked) throw new Error('What this job was asked is not kept any more. Ask Claude to give it again.'); if (!rec.over && await this.alive(id)) throw new Error('This job is still running.');
+    this.from = rec.from; const fresh = await this.submit({ ...rec.asked, thread: c?.job?.thread || rec.asked.thread });
+    if (!rec.over) this.close(rec, 'stopped'); const old = this.store.load(id); if (old?.job) { old.job.retried = fresh; this.store.save(old); this.store.items.delete(id); } return fresh;
+  }
+  // What the user took back of a change afterwards, for Claude.
+  takenBack(id) { const j = this.store.load(id)?.job; this.store.items.delete(id); const list = j?.undone ? ['everything'] : taken(j?.changes); return list.length ? `THE USER UNDID A PART OF THIS IN REMAI: ${list.join('; ')}` : ''; }
   // Everything that can be said about a job before it starts, and everything that can be refused.
   async weigh(asked) {
     const wish = this.goesOn({ ...asked });

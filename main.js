@@ -12,7 +12,7 @@ const { Line, held } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
 const { Idle } = require('./lib/idle');
 const trial = require('./lib/trial');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const hugging = require('./lib/hugging');
 const probes = require('./lib/probe');
 const { Connectors } = require('./lib/connectors');
@@ -27,6 +27,7 @@ const { Skills, homeOf } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
 const edits = require('./lib/edits');
+const { review } = require('./lib/partly');
 const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress } = require('./lib/toolbox');
@@ -149,6 +150,17 @@ app.whenReady().then(() => {
     edits.undo(path.join(store.root, 'undo', c.id + '.json'));
     c.job.undone = Date.now(); store.save(c);
   });
+  // One file of a change, or one block in it. step: a change made in a chat.
+  handle('review', (id, step, file, block, to) => {
+    const c = store.get(id), holder = step ? c?.messages.flatMap(m => m.parts || []).find(p => p.id === step) : c?.job; if (!holder?.changes || holder.undone || theirs(id) || chats.running.has(id) || !['kept', 'undone', 'back'].includes(to)) return null;
+    review(path.join(store.root, 'undo', (step || c.id) + '.json'), holder.changes, file, block ?? null, to); store.save(c); return holder.changes;
+  });
+  handle('queue', () => ({ paused: line.paused, order: line.waiting().filter(t => t.rank > 0).map(t => t.id) }));
+  handle('pauseQueue', on => line.pause(on));
+  handle('moveJob', (id, before) => line.move(id, before));
+  // Jobs are given by a program of its own, because the app itself runs none.
+  const ask = o => new Promise((ok, no) => execFile(process.execPath, [path.join(__dirname, 'bridge', 'ask.js'), JSON.stringify(o)], { windowsHide: true, timeout: 60000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', REMAI_DATA: store.root } }, (e, out) => { let r; try { r = JSON.parse(out.trim().split('\n').at(-1)); } catch { return no(new Error('The job could not be given. Try again.')); } if (r.error) no(new Error(r.error)); else ok(r.id); }));
+  handle('retryJob', id => { if (!theirs(id)) return ask({ retry: String(id) }); });
   handle('sayToJob', (id, text) => { if (theirs(id)) store.say(id, text, 'you'); });
   handle('applyJob', id => { if (!theirs(id)) apply({ root: store.root, store }, id); });
   handle('removeProject', id => projects.remove(id));

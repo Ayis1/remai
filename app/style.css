@@ -587,3 +587,16 @@ form.details.entry { padding: 18px; }
 @media (max-width: 900px) { #panel { position: absolute; inset: 0 0 0 auto; z-index: 4; background: var(--canvas); box-shadow: var(--pop); } .no-panel #panel { display: none; } main .bar { padding-right: 324px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 .sites, .trial .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; } .trial .planner { color: var(--soft); font-size: 14px; } .trial table { width: 100%; margin: 10px 0 0; border-collapse: collapse; font-size: 14px; } .trial th { color: var(--soft); font-weight: 400; } .trial th, .trial td { padding: 6px 0; border-top: 1px solid var(--line); text-align: left; } .trial thead th { border-top: 0; } .trial :is(th, td):not(:first-child) { width: 7.5em; text-align: right; } .trial .offer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 12px 0 0; font-size: 14px; }
+
+/* The queue */
+.headline { display: flex; align-items: center; justify-content: space-between; gap: 12px; } #page .headline + .quiet { margin-top: 5px; font-size: 14px; }
+#paused { margin-left: 2px; } .may.standing { margin-top: 18px; }
+.queued { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; padding-right: 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); } .queued:has(.job.running) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.now .queued .job { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; background: none; } .queued .chip { flex: none; } .queued .icon { width: 32px; height: 32px; } .queued .icon:disabled { opacity: .3; pointer-events: none; }
+
+/* Keeping or undoing a change, file by file and block by block */
+.small { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; color: var(--soft); font: 400 12.5px/1 'Lexend Variable', sans-serif; transition: .15s; } .small:hover { background: var(--sunken); color: var(--text); } .small .i { width: 14px; height: 14px; } .small:disabled { opacity: .4; }
+.commit .marks { display: flex; align-items: center; gap: 2px; margin: -4px -6px -4px auto; padding-left: 4px; } .commit header:has(.marks) { align-items: center; } .commit em, .fine { color: var(--soft); font: 400 12.5px/1 'Lexend Variable', sans-serif; } .commit em { margin: 0 4px; } .commit .fine, .fine { color: light-dark(#0f7350, #5fcf9f); }
+.commit pre i { display: flex !important; align-items: center; gap: 4px; min-height: 34px; } .commit pre i > :first-child { margin-left: 8px; } .commit pre .gone { opacity: .45; text-decoration: line-through !important; }
+.commit .names .i { width: 14px; height: 14px; color: light-dark(#0f7350, #5fcf9f); } .commit .names button > small { flex: none; } .commit .view > .bad { margin: 0; padding: 9px 14px; }
+.changes .answers > b { flex: 1; }
