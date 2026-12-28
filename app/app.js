@@ -45,6 +45,8 @@ const S = {
   web: false,
   project: false,
   place: 'work',       // the page on screen when there is no chat: 'work' or a project
+  thread: null,        // the thread of that project, when only its work is shown
+  shut: new Set(),     // projects whose threads are folded away in the sidebar
   into: null,          // the project a new chat will belong to
   asking: new Set(),   // conversations waiting for a yes or no
   openThought: false,
@@ -323,10 +325,7 @@ function drawList() {
     if (!W.projects.length) out.push(el('p', '', 'Add a folder Claude works in.'));
     if (items.length) out.push(el('h3', 'gap', 'Your chats'));
   }
-  let last;
   for (const c of items) {
-    const g = group(c.updatedAt);
-    if (g !== last) out.push(el('h3', '', last = g));
     const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : ''));
     const b = el('button', '', c.title);
     if (c.shared && !c.job) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
@@ -336,7 +335,7 @@ function drawList() {
     more.classList.add('more');
     more.onclick = e => { e.stopPropagation(); chatMenu(c, row, more); };
     row.oncontextmenu = e => { e.preventDefault(); chatMenu(c, row, more); };
-    row.append(b, more);
+    row.append(b, el('time', '', when(c.updatedAt)), more);
     out.push(row);
   }
   if (!items.length && q) out.push(el('p', '', 'Nothing matches.'));

@@ -63,6 +63,9 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(r, /Kept in RemAI under game > Fix the "jump"/);
     await page.click('#home'); await until(() => /Fruit.*game › Fix the "jump" · Auditing · tool:1b · 2 files.*1,000 tokens read/.test(document.querySelector('#page').textContent));
     await page.click('#list .project'); await until(() => /Fix the "jump".*1 job · 1,000 tokens read.*Fruit/.test(document.querySelector('.workthread').textContent));
+    await page.click('#home'); await page.click('#list .sub >> text=Fix the "jump"');
+    await until(() => document.querySelector('#page h2')?.textContent === 'Fix the "jump"' && /Work›game.*Fruit/.test(document.querySelector('#page').textContent) && document.querySelector('.sub.on') && !document.querySelector('.project.on'));
+    await page.click('.fold'); assert.equal(await page.locator('.sub').count(), 0); await page.click('.fold');
     await page.click('.job'); await until(() => document.querySelector('.reply'));
     assert.match(await page.textContent('.user'), /Claudea\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
     await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
@@ -83,6 +86,8 @@ server.listen(0, '127.0.0.1', () => {
     r = await use('local_job', { task: 'One by one', kind: 'general', title: 'Each', thread: 'Second thing', files: ['src/*.cpp'], each: true });
     assert.match(r, /## .*a\.cpp\nw0.*## .*b\.cpp\nw0.*2 of 2 parts/s);
     assert.ok(!/apple/.test(JSON.stringify(sent.at(-1).messages)), 'parts do not see each other');
+    await until(() => document.querySelectorAll('.sub').length === 2); await page.click('#list .sub >> text=Second thing');
+    await until(() => document.querySelector('#page h2').textContent === 'Second thing' && document.querySelectorAll('.job').length === 1); await h.shot('25-thread');
     r = await use('local_job', { kind: 'general', title: 't', task: 'Sum up', files: ['big.txt'] }); assert.match(r, /lines 1 to \d+.*3 of 3 parts/s);
     step('one job for many or long files');
     for (const f of ['.env', '../outside.txt', path.join(dir, 'outside.txt'), 'C:/Windows/win.ini']) { const e = await use('local_job', { kind: 'general', title: 't', task: 'x', files: [f] }); assert.match(e, /^ERROR/); assert.ok(!/hush|not yours/.test(e)); }

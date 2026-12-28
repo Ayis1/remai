@@ -10,29 +10,41 @@ const when = t => { const d = new Date(t), days = group(t); return days === 'Tod
 
 async function loadProjects() { W.projects = await remai.projects(); drawList(); drawPage(); }
 
-// place: 'work', or the id of a project.
+// place: 'work', or the id of a project. With a thread, only the work of that thread.
 async function go(place, thread) {
   S.drafts.set(S.id, $('input').value);
-  Object.assign(S, { id: null, chat: null, place, into: null });
+  Object.assign(S, { id: null, chat: null, place, thread: thread || null, into: null });
   live = null; W.drawn = W.note = ''; W.adding = null; W.problem = '';
   showChat(); drawList(); drawPage();
   $('page').scrollTop = 0;
-  if (thread) [...document.querySelectorAll('.workthread')].find(n => n.dataset.name === thread)?.scrollIntoView({ block: 'start' });
   loadProjects();
 }
 
 /* ---------- Sidebar ---------- */
+const THREADS = 6; // shown under a project before "All threads"
 function projectRows() {
-  const out = [];
+  const out = [], now = S.chat && S.list.find(c => c.id === S.id)?.job;
   for (const p of W.projects) {
-    const jobs = S.list.filter(c => c.job?.project === p.id), here = S.place === p.id || S.chat && (S.list.find(c => c.id === S.id)?.job?.project ?? S.chat.project) === p.id;
-    const row = el('div', 'item project' + (S.place === p.id ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : ''));
+    const jobs = S.list.filter(c => c.job?.project === p.id), threads = threadsOf(jobs), shut = S.shut.has(p.id);
+    const row = el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : ''));
     const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder; b.onclick = () => go(p.id);
-    row.append(b); out.push(row);
-    if (here) for (const t of threadsOf(jobs).slice(0, 6)) {
-      const sub = el('div', 'item sub' + (S.chat?.job?.thread === t.name ? ' on' : '')), tb = el('button', '', t.name);
-      tb.title = t.name; tb.onclick = () => go(p.id, t.name); sub.append(tb); out.push(sub);
+    row.append(b);
+    if (threads.length) {
+      const fold = iconButton('down', shut ? `Show the threads of ${p.name}` : `Hide the threads of ${p.name}`);
+      fold.classList.add('fold'); fold.setAttribute('aria-expanded', !shut);
+      fold.onclick = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
+      row.append(fold);
     }
+    out.push(row);
+    if (shut || !threads.length) continue;
+    const box = el('div', 'threads');
+    const add = (name, on, fn, title = name) => { const sub = el('div', 'item sub' + (on ? ' on' : '')), t = el('button', '', name); t.title = title; t.onclick = fn; sub.append(t); box.append(sub); return sub; };
+    for (const t of threads.slice(0, THREADS)) {
+      const sub = add(t.name, S.place === p.id && S.thread === t.name || now?.project === p.id && now.thread === t.name, () => go(p.id, t.name));
+      if (t.jobs.some(c => active(c.job))) sub.classList.add('busy');
+    }
+    if (threads.length > THREADS) add(`All ${threads.length} threads`, false, () => go(p.id));
+    out.push(box);
   }
   return out;
 }
@@ -71,15 +83,20 @@ function drawPage() {
   const page = $('page');
   if (page.hidden) return;
   const project = W.projects.find(p => p.id === S.place);
-  const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place));
-  const chats = project ? S.list.filter(c => !c.job && c.project === project.id) : [];
+  const thread = project && S.thread;
+  const jobs = S.list.filter(c => c.job && (S.place === 'work' || c.job.project === S.place) && (!thread || c.job.thread === thread));
+  const chats = project && !thread ? S.list.filter(c => !c.job && c.project === project.id) : [];
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([S.place, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([S.place, S.thread, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, chats, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const old = page.scrollTop, out = [];
   const head = el('header'), tools = el('div', 'answers');
-  if (project) {
+  if (thread) {
+    const path = el('div', 'path'), link = (text, fn) => { const b = el('button', '', text); b.onclick = fn; return b; };
+    path.append(link('Work', () => go('work')), '›', link(project.name, () => go(project.id)));
+    head.append(path, el('h2', '', thread));
+  } else if (project) {
     const name = el('h2', '', project.name);
     head.append(name, el('p', 'quiet', project.folder));
     tools.append(pageButton('New chat in this project', 'plus', () => newChat(project.id)));
@@ -105,11 +122,12 @@ function drawPage() {
 
   const running = jobs.filter(c => active(c.job)).reverse(), past = jobs.filter(c => !active(c.job));
   if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
-  if (project) {
+  if (project && !thread) {
     for (const t of threadsOf(jobs)) {
       const s = el('details', 'workthread'), label = el('summary'), done = t.jobs.filter(c => !active(c.job));
       s.dataset.name = t.name; s.open = !W.folded.has(project.id + t.name);
-      label.append(icon('down'), el('b', '', t.name), el('small', '', `${plural(t.jobs.length, 'job')} · ${fmt.n(t.jobs.reduce((n, c) => n + c.job.read, 0))} tokens read · ${when(t.jobs[0].updatedAt)}`));
+      const name = el('b', '', t.name); name.title = 'Open this thread'; name.onclick = e => { e.preventDefault(); e.stopPropagation(); go(project.id, t.name); };
+      label.append(icon('down'), name, el('small', '', `${plural(t.jobs.length, 'job')} · ${fmt.n(t.jobs.reduce((n, c) => n + c.job.read, 0))} tokens read · ${when(t.jobs[0].updatedAt)}`));
       label.onclick = () => W.folded[s.open ? 'add' : 'delete'](project.id + t.name);
       s.append(label, ...done.map(c => jobRow(c)));
       out.push(s);
@@ -121,7 +139,7 @@ function drawPage() {
     for (const c of past.slice(0, 200)) {
       const g = group(c.updatedAt);
       if (g !== last) { const s = el('section'); s.append(el('h3', '', last = g)); out.push(s); }
-      out.at(-1).append(jobRow(c, true));
+      out.at(-1).append(jobRow(c, !project));
     }
     if (W.adding) out.splice(1, 0, addCard());
   }
