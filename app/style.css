@@ -573,7 +573,7 @@ form.details.entry { padding: 18px; }
 .settings > .may { max-width: none; margin: 0; padding: 15px 18px; border: 0; border-radius: 0; background: none; } .settings > .may + .may { border-top: 1px solid var(--line); }
 .settings > details.may { padding: 0; } .settings > details > summary { position: relative; padding: 15px 48px 15px 18px; transition: background .15s; } .settings > details > summary:hover { background: var(--see); }
 .settings > details > summary small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.settings > details > summary::after { content: ""; position: absolute; right: 22px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .2s, margin .2s; } .settings > details[open] > summary::after { rotate: 225deg; margin-top: -1px; }
+.settings > details > summary::after { content: ""; position: absolute; right: 22px; top: 50%; box-sizing: border-box; width: 6px; height: 6px; margin-top: -5px; border: solid var(--soft); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .2s, margin .2s; } .settings > details[open] > summary::after { rotate: 225deg; margin-top: -1px; }
 .settings > details > .inner { padding: 0 18px 18px; } .settings .picks { margin-top: 12px; }
 .may.asked { max-width: none; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } .may.asked code, .may.asked small { display: block; overflow-wrap: anywhere; }
 
@@ -620,15 +620,15 @@ form.details.entry { padding: 18px; }
 
 /* Dropdowns: the list and the chevron are drawn by the browser, in the look of the app */
 select { appearance: base-select; display: flex; align-items: center; gap: 10px; min-height: 0; cursor: pointer; }
-select::picker-icon { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; }
-select:open::picker-icon { margin-top: 4px; rotate: 225deg; }
+select::picker-icon { content: ""; box-sizing: border-box; flex: none; width: 6px; height: 6px; margin: -3px 3px 0 auto; border: solid var(--soft); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; }
+select:open::picker-icon { margin-top: 3px; rotate: 225deg; }
 select:hover::picker-icon { border-color: var(--text); }
 ::picker(select) { appearance: base-select; margin: 6px 0; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--pop); opacity: 0; translate: 0 -6px; transition: opacity .15s, translate .15s, overlay .15s allow-discrete, display .15s allow-discrete; }
 select:open::picker(select) { opacity: 1; translate: 0 0; } @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
 option { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 4px 12px; border-radius: 10px; font-size: 14.5px; cursor: pointer; } option:is(:hover, :focus-visible) { outline: 0; background: var(--sunken); }
 option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 /* What folds out, with the same chevron as everywhere */
-:is(.checked summary, .entry summary, .may.rules details summary) { display: flex; align-items: center; gap: 10px; list-style: none; } :is(.checked summary, .entry summary, .may.rules details summary)::after { content: ""; flex: none; width: 6px; height: 6px; margin: -4px 4px 0 0; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; } details[open] > summary:is(.checked summary, .entry summary, .may.rules details summary)::after { margin-top: 3px; rotate: 225deg; }
+:is(.checked summary, .entry summary, .may.rules details summary) { display: flex; align-items: center; gap: 10px; list-style: none; } :is(.checked summary, .entry summary, .may.rules details summary)::after { content: ""; flex: none; box-sizing: border-box; width: 6px; height: 6px; margin: -3px 3px 0 0; border: solid var(--soft); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .25s var(--bounce), margin .25s; } details[open] > summary:is(.checked summary, .entry summary, .may.rules details summary)::after { margin-top: 3px; rotate: 225deg; }
 /* Who searched */
 .step .via { flex: none; padding: 1px 9px; border-radius: 99px; background: var(--sunken); color: var(--soft); font-size: 12.5px; } .step .via.backup { color: var(--accent); } .step p.by { margin: 0 4px; font-size: 13.5px; }
 @media (max-width: 700px) { .tune label { grid-template-columns: 1fr; } .tune label > :is(input, select) { grid-area: auto; margin-top: 6px; } }

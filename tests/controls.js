@@ -7,6 +7,7 @@ const path = require('path');
 const assert = require('assert');
 const { harness } = require('./harness');
 
+let wordy = 0; // how many tokens a model thinks that may think
 const sent = [], MODELS = { 'deep:9b': { values: [false, 'low', 'medium', 'xhigh'], default: 'medium' }, 'always:9b': { values: ['low', 'high'], default: 'high' }, 'plain:3b': { values: [false, true], default: true } };
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c; const json = o => res.end(JSON.stringify(o));
@@ -14,7 +15,8 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/ps') return json({ models: [] });
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'thinking', 'tools'], model_info: {}, thinking: MODELS[JSON.parse(body).model] });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
-  sent.push(JSON.parse(body)); res.write(JSON.stringify({ message: { role: 'assistant', content: 'Yes.' }, done: false }) + '\n');
+  sent.push(JSON.parse(body)); if (sent.at(-1).think) for (let i = 0; i < wordy && !res.destroyed; i++) { res.write(JSON.stringify({ message: { role: 'assistant', content: '', thinking: ' hm' }, logprobs: [{ token: ' hm', logprob: 0, top_logprobs: [] }], done: false }) + '\n'); if (i % 200 === 0) await new Promise(r => setTimeout(r, 2)); }
+  res.write(JSON.stringify({ message: { role: 'assistant', content: 'Yes.' }, done: false }) + '\n');
   res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e9 }) + '\n');
 });
 server.listen(0, '127.0.0.1', () => {
@@ -29,9 +31,11 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#think'); assert.deepEqual(await page.$$eval('#ctx button', l => l.map(b => b.innerText.trim())), ['Off', 'Low', 'Medium usual', 'Very high']);
     const box = await page.evaluate(() => { const m = document.querySelector('#ctx').getBoundingClientRect(), t = document.querySelector('#think').getBoundingClientRect(); return [m.top >= 0, m.bottom <= innerHeight, m.bottom <= t.top || m.top >= t.bottom]; }); assert.deepEqual(box, [true, true, true]); await page.waitForTimeout(350); assert.ok(await page.locator('#think-more').isVisible()); assert.equal(await page.$eval('#think-more', n => getComputedStyle(n).rotate), '180deg'); await h.shot('80-thinking');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); assert.equal(await level(), 'Very high'); assert.equal(await page.getAttribute('#think', 'aria-expanded'), 'false'); assert.equal(await say('two'), 'xhigh');
-    await choose('Off'); assert.equal(await level(), ''); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'false'); assert.equal(await say('three'), false);
+    await choose('Off'); assert.equal(await level(), 'Off'); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'false'); assert.equal(await say('three'), false);
     await use('always:9b'); assert.equal(await level(), 'Low', 'it cannot stop thinking'); assert.equal(await say('four'), 'low'); await page.click('#think'); assert.equal(await page.locator('#ctx button').count(), 2); await page.keyboard.press('Escape'); await choose('High'); assert.equal(await say('five'), 'high');
-    await use('plain:3b'); assert.ok(await page.locator('#think-more').isHidden()); assert.equal(await say('six'), true); await page.click('#think'); assert.ok(await page.locator('#ctx').isHidden()); assert.equal(await say('seven'), false); await page.click('#think');
+    await use('plain:3b'); assert.equal(await level(), 'High'); assert.equal(await say('six'), true); await page.click('#new'); await page.click('#think'); assert.deepEqual(await page.$$eval('#ctx button', l => l.map(b => b.innerText.trim())), ['Off', 'Low up to 1,000 tokens', 'Medium up to 4,000 tokens', 'High as long as it needs']); await h.shot('85-effort'); await page.keyboard.press('Escape');
+    await choose('Off'); assert.equal(await level(), 'Off'); assert.equal(await say('seven'), false);
+    await choose('Low'); wordy = 3000; assert.equal(await say('eight'), false, 'it had to answer from its thoughts'); assert.equal(sent.at(-2).think, true); assert.match(await page.locator('.reply').last().innerText(), /reached its limit for thinking/); await choose('High'); assert.equal(await say('nine'), true); wordy = 0;
     await use('deep:9b'); assert.equal(await level(), 'Very high', 'remembered for each model');
     h.step('how much it thinks is picked next to the message, with the levels the model has');
 

@@ -65,7 +65,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 
 For you, as a chat app:
 
-- **How much it thinks**: next to the message, with the levels the model has, remembered for each model.
+- **How much it thinks**: next to the message, with the levels the model has, remembered for each model. A model that only knows on and off gets a limit on its thinking instead, after which it answers from its thoughts so far.
 - **Who searched**: each web search and page in a reply says who did it, such as RemAI with DuckDuckGo, or Exa as the backup and why.
 - Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
 - **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.

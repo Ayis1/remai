@@ -255,8 +255,10 @@ async function submit() {
 // How much a model thinks: what was picked for it here, else what its settings say, else what it does by itself.
 const LEVEL = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Maximum' }, levelName = l => LEVEL[l] || l;
 const nearest = (m, want) => (m.levels.includes(want) ? want : want === 'low' ? m.levels[0] : want === 'high' ? m.levels.at(-1) : m.usual);
-const levelOf = m => (m?.levels?.length ? !S.think ? (m.always ? m.levels[0] : '') : nearest(m, S.levels[m.name] || S.defaults.tuning?.[m.name]?.think) : '');
-const options = () => { const project = S.project && !$('project').hidden; return { model: S.model, think: S.think && (levelOf(S.models.find(m => m.name === S.model)) || true), web: S.web, project, plan: S.plan && project }; };
+// A model that only knows on and off gets its levels from RemAI: after so many tokens it has to answer from its thoughts so far.
+const MOST = { low: 1000, medium: 4000, high: 0 }, itself = m => !!m?.levels?.length;
+const levelOf = m => { const picked = S.levels[m?.name]; return !m?.thinking ? '' : !S.think ? (m.always ? m.levels[0] : '') : itself(m) ? nearest(m, picked || S.defaults.tuning?.[m.name]?.think) : picked in MOST ? picked : 'high'; };
+const options = () => { const project = S.project && !$('project').hidden; const m = S.models.find(m => m.name === S.model), level = levelOf(m); return { model: S.model, think: S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: S.web, project, plan: S.plan && project }; };
 async function send(text) {
   const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
   try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
@@ -510,8 +512,8 @@ function controls() {
   $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
-  const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker), some = !!thinker?.levels?.length;
-  $('think').setAttribute('aria-pressed', S.think || !!level); $('think-level').textContent = level && levelName(level); $('think-more').toggleAttribute('hidden', !some); if (some) $('think').setAttribute('aria-haspopup', 'true'); else { $('think').removeAttribute('aria-haspopup'); $('think').removeAttribute('aria-expanded'); }
+  const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker);
+  $('think').setAttribute('aria-pressed', S.think || !!level); $('think-level').textContent = level ? levelName(level) : 'Off';
   const tools = S.models.find(m => m.name === S.model)?.tools;
   $('web').hidden = !tools;
   $('web').setAttribute('aria-pressed', S.web);
@@ -532,16 +534,15 @@ $('input').onkeydown = e => {
 $('send').onclick = submit;
 $('new').onclick = () => newChat();
 $('search').oninput = drawList;
-// A model that knows levels shows them. One that only knows on and off is switched.
 $('think').onclick = e => {
   const m = S.models.find(m => m.name === S.model), set = (on, level) => { S.think = on; if (level) S.levels = { ...S.levels, [m.name]: level }; $('ctx').hidden = true; remai.settings({ think: S.think, levels: S.levels }); controls(); };
-  if (!m?.levels?.length) return set(!S.think);
+  if (!m) return;
   e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
   const now = levelOf(m), pick = (text, on, small, fn) => { const b = el('button'), words = el('span', 'grow', text); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(' ', el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = fn; return b; };
-  showMenu(null, $('think'), ...m.always ? [] : [pick('Off', !now, '', () => set(false))], ...m.levels.map(l => pick(levelName(l), l === now, l === m.usual ? 'usual' : '', () => set(true, l))));
+  showMenu(null, $('think'), ...m.always ? [] : [pick('Off', !now, '', () => set(false))], ...(itself(m) ? m.levels : Object.keys(MOST)).map(l => pick(levelName(l), l === now, itself(m) ? l === m.usual ? 'usual' : '' : MOST[l] ? `up to ${fmt.n(MOST[l])} tokens` : 'as long as it needs', () => set(true, l))));
   $('think').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
 };
-new MutationObserver(() => { if ($('ctx').hidden && $('think').hasAttribute('aria-expanded')) $('think').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });
+new MutationObserver(() => { if ($('ctx').hidden) $('think').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });
 new MutationObserver(() => $('model').setAttribute('aria-expanded', !$('models').hidden)).observe($('models'), { attributeFilter: ['hidden'] });
 $('ctx').onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$('ctx').querySelectorAll('button')]; if (step) { e.preventDefault(); all.at((all.indexOf(document.activeElement) + step) % all.length).focus(); } };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
