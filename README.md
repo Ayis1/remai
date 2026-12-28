@@ -28,7 +28,8 @@ The context is 16,384 tokens (`CONTEXT` in `lib/ollama.js`). Older messages in a
 The rules are in `lib/toolbox.js`, not in the prompt, because a web page can talk a model into things.
 
 - Web, connectors and skills are off or empty until you turn them on.
-- Pages are read through Exa and arrive as text. RemAI never loads a page itself, so it has no logins to misuse.
+- `lib/search.js`: Exa first, Tavily as backup. A service that is out rests for a while (longer each time it fails again), nothing is sent to it meanwhile, and the model is told to answer from what it knows.
+- Pages are read through Exa or Tavily and arrive as text. RemAI never loads a page itself, so it has no logins to misuse.
 - A page opens without asking only if you or a search result gave the exact address. Addresses on this PC or the home network are refused.
 - A connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
 - Once a chat has used a connector, web calls ask, because an address or a search can carry private details out.

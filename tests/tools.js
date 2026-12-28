@@ -12,7 +12,8 @@ const { answer } = require('./fake/mcp');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const chats = [], web = [], signed = { calls: 0, registered: 0 };
-let base, key;
+let base, key, exaDown = 0, tavilyDown = 0, tavilyKey;
+const hits = { exa: 0, tavily: 0 };
 const read = async req => { let b = ''; for await (const c of req) b += c; return b; };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, base), body = await read(req);
@@ -37,7 +38,12 @@ const server = http.createServer(async (req, res) => {
       out({ message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 2, eval_duration: 1e7 });
       return res.end();
     }
-    case '/search': key = req.headers['x-api-key']; return mcp((n, a) => web.push([n, a]));
+    case '/tavily/search': case '/tavily/extract':
+      hits.tavily++; tavilyKey = req.headers.authorization;
+      if (tavilyDown) return json({ detail: { error: 'no' } }, tavilyDown);
+      return json({ results: [{ title: 'Backup', url: 'https://backup.example/', content: 'from tavily', raw_content: 'page from tavily' }] });
+    case '/search': key = req.headers['x-api-key']; if (req.method === 'POST') hits.exa++;
+      if (exaDown && req.method === 'POST') return json({}, exaDown); return mcp((n, a) => web.push([n, a]));
     // A server that wants a sign-in
     case '/private':
       if (req.headers.authorization !== 'Bearer good') return json({}, 401, { 'WWW-Authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/private"` });
@@ -52,7 +58,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   base = `http://127.0.0.1:${server.address().port}`;
-  const h = harness({ REMAI_OLLAMA: base, REMAI_SEARCH: base + '/search', REMAI_TEST_SKILL: path.join(__dirname, 'fake', 'skill'), SECRET_TOKEN: 'do-not-leak' });
+  const h = harness({ REMAI_OLLAMA: base, REMAI_SEARCH: base + '/search', REMAI_TAVILY: base + '/tavily', REMAI_TEST_SKILL: path.join(__dirname, 'fake', 'skill'), SECRET_TOKEN: 'do-not-leak' });
   h.run(async () => {
     let page = await h.start();
     const { step } = h, until = (...a) => h.until(...a), finished = (...a) => h.finished(...a);
@@ -155,11 +161,29 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(chats.at(-1).messages[0].content, /pirate-notes: Writes notes/);
     step('uses a skill, and cannot read outside it');
 
-    await page.click('#open-extras'); await page.fill('[data-keep=key]', 'exa-123'); await page.click('dialog button:text-is("Save")');
-    await until(() => /Your Exa key is in use/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); await page.fill('[data-keep=key-exa]', 'exa-123'); await page.locator('#extras form', { has: page.locator('[data-keep=key-exa]') }).locator('button').click();
+    await until(() => /ExaReady, with your key/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
     await fresh(); await ask('CALL web_search {"query":"keyed"}'); await ends(); assert.equal(key, 'exa-123');
     assert.ok(!Buffer.from(fs.readFileSync(path.join(h.data, 'search.dat'), 'utf8'), 'base64').toString('latin1').includes('exa-123'));
     step('an own search key is used and saved encrypted');
+
+    // Exa fails, Tavily steps in, then both are out
+    const search = async q => { await fresh(); await ask(`CALL web_search {"query":"${q}"}\nCALL web_search {"query":"${q} again"}`); return ends(); };
+    exaDown = 429; await search('no backup yet'); assert.equal(hits.tavily, 0);
+    assert.match(told(), /not available until.*Do not try again/); assert.ok(!chats.at(-1).tools?.some(t => t.function.name === 'web_search'), 'the tool is taken away');
+    let before = hits.exa; await search('still out'); assert.equal(hits.exa, before, 'nothing is sent while resting');
+    assert.ok(!chats.at(-1).tools?.some(t => /web_search|open_page/.test(t.function.name))); assert.match(chats.at(-1).messages[0].content, /not available until.*may be out of date/);
+    assert.match(await page.textContent('#foot'), /Web search is out until/);
+    step('carries on without the web, and sends nothing while search is out');
+    await page.click('#open-extras'); await page.fill('[data-keep=key-tavily]', 'tvly-9'); await page.locator('#extras form', { has: page.locator('[data-keep=key-tavily]') }).locator('button').click();
+    await until(() => /ExaResting until.*limit reached.*TavilyReady, with your key/.test(document.querySelector('#extras').textContent)); await h.shot('16-search'); await page.keyboard.press('Escape');
+    steps = await search('backup'); assert.match(steps[0], /from tavily/); assert.match(steps[1], /from tavily/); assert.equal(tavilyKey, 'Bearer tvly-9'); assert.equal(hits.exa, before);
+    step('Tavily steps in while Exa rests');
+    tavilyDown = 432; await search('all out'); const seen = hits.tavily; await search('all out'); assert.equal(hits.tavily, seen); assert.match(await page.textContent('#foot'), /out until/);
+    exaDown = tavilyDown = 0; await page.click('#open-extras');
+    for (const n of [1, 2]) { await page.locator('#extras button:text-is("Try now")').first().click(); await until(n => [...document.querySelectorAll('#extras button')].filter(b => b.textContent === 'Try now').length === 2 - n, n); }
+    await page.keyboard.press('Escape'); steps = await search('back'); assert.match(steps[0], /about back/); assert.match(await page.textContent('#foot'), /Exa/);
+    step('both out, then back again');
 
     // Signing in
     await page.evaluate(() => { window.asked = []; remai.onEvent(e => e.type === 'open-url' && asked.push(e.url)); });
@@ -180,7 +204,7 @@ server.listen(0, '127.0.0.1', () => {
 
     await fresh(); await ask('CALL locked__read_note {"id":"0"}'); await asking(); await press('once'); await ends();
     const kept = fs.readdirSync(path.join(h.data, 'traces')).map(f => fs.readFileSync(path.join(h.data, 'traces', f), 'utf8')).join('');
-    assert.ok(/"Connector locked"/.test(kept) && !/Bearer|exa-123|access_token/.test(kept), 'no secrets in the network record');
+    assert.ok(/"Connector locked"/.test(kept) && !/Bearer|exa-123|tvly-9|access_token/.test(kept), 'no secrets in the network record');
     step('records connector traffic without secrets');
     await h.app.close(); page = await h.start();
     await until(() => document.querySelectorAll('.item').length > 5);

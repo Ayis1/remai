@@ -121,13 +121,22 @@ function foldersPart(d) {
 }
 
 function searchPart(d) {
-  const about = el('p', 'quiet', 'Searches and pages go through Exa. It works without an account, up to a limit that several searches in a row can reach. A free key from dashboard.exa.ai raises it. The key is saved encrypted on this PC.');
-  if (d.searchKey) { const row = el('div', 'entry'), info = el('div'); info.append(el('b', '', 'Your Exa key is in use')); row.append(info, removeButton('Remove the key', () => remai.searchKey(''))); return [el('h3', '', 'Web search'), about, row]; }
-  const form = el('form', 'add'), line = el('div'), key = el('input');
-  key.type = 'password'; key.dataset.keep = 'key'; key.placeholder = 'Exa key (optional)'; key.value = X.key || ''; key.oninput = () => { X.key = key.value; };
-  line.append(key, el('button', 'btn primary', 'Save')); line.style.marginTop = 0; form.append(line);
-  form.onsubmit = async e => { e.preventDefault(); if (!key.value.trim()) return; await remai.searchKey(key.value); X.key = ''; drawExtras(); };
-  return [el('h3', '', 'Web search'), about, form];
+  const out = [el('h3', '', 'Web search'), el('p', 'quiet', 'Exa is used first, and Tavily steps in when Exa fails. When both are out, RemAI stops asking them until the time shown, and the model answers from what it knows. Keys are saved encrypted on this PC.')];
+  for (const s of d.search.services) {
+    const row = el('div', 'entry'), info = el('div');
+    info.append(el('b', '', s.name), el('small', s.until ? 'bad' : '', s.until ? `Resting until ${clock(s.until)}: ${s.why}` : s.key ? 'Ready, with your key' : s.needsKey ? 'Needs a free key from app.tavily.com' : 'Ready, with the small limit without a key'));
+    row.append(info);
+    if (s.until) row.append(act('Try now', () => remai.searchAgain(s.id)));
+    if (s.key) row.append(removeButton(`Remove the ${s.name} key`, () => remai.searchKey(s.id, '')));
+    out.push(row);
+    if (s.key) continue;
+    const form = el('form', 'add'), line = el('div'), key = el('input'), keep = 'key-' + s.id;
+    key.type = 'password'; key.dataset.keep = keep; key.placeholder = `${s.name} key`; key.value = X[keep] || ''; key.oninput = () => { X[keep] = key.value; };
+    line.append(key, el('button', 'btn primary', 'Save')); line.style.marginTop = 0; form.append(line);
+    form.onsubmit = async e => { e.preventDefault(); if (!key.value.trim()) return; await remai.searchKey(s.id, key.value); X[keep] = ''; drawExtras(); };
+    out.push(form);
+  }
+  return out;
 }
 
 function allowedPart(d) {

@@ -6,6 +6,7 @@ const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
+const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
@@ -15,7 +16,7 @@ if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
-let win, store, ollama, chats, machine, connectors, skills, shared;
+let win, store, ollama, chats, machine, connectors, skills, shared, search;
 
 const overlay = () => ({
   color: '#00000000',
@@ -70,7 +71,8 @@ app.whenReady().then(() => {
     openUrl, changed: () => emit({ type: 'connectors' })
   });
   shared = new Shared(app.getPath('userData'));
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared }), emit);
+  search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search }), emit);
   store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
@@ -102,7 +104,7 @@ app.whenReady().then(() => {
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], searchKey: !!connectors.searchKey(), folders: shared.folders() }));
+  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
   handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
@@ -114,7 +116,8 @@ app.whenReady().then(() => {
     const folder = process.env.REMAI_TEST_SKILL || (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] })).filePaths[0];
     return folder ? skills.add(folder) : null;
   });
-  handle('searchKey', key => { connectors.searchKey(String(key).trim()); });
+  handle('searchKey', (id, key) => { search.key(id, String(key).trim()); });
+  handle('searchAgain', id => search.wake(id));
   handle('openSkills', () => shell.openPath(skills.dir));
   handle('catalog', q => catalog.search(String(q || '')));
   handle('versions', name => catalog.versions(String(name)));

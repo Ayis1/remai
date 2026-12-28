@@ -202,6 +202,7 @@ remai.onEvent(e => {
   if (e.type === 'connectors') return drawExtras();
   if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
   if (e.type === 'net') return netEvent(e);
+  if (e.type === 'search') { if (X.data) X.data.search = e.status; controls(); return; }
   if (e.type === 'outside') return outsideChange(e);
   panelEvent(e);
   if (e.type === 'delta') {
@@ -409,9 +410,10 @@ function controls() {
   $('web').setAttribute('aria-pressed', S.web);
   $('project').hidden = !tools || !X.data?.folders.length;
   $('project').setAttribute('aria-pressed', S.project);
-  $('foot').textContent = [S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? 'The model runs on this PC. Its searches go to Exa, a web search service.' : '',
+  $('foot').textContent = [S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. Its searches go to Exa, or to Tavily when Exa fails.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
+const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; }
 
 $('input').oninput = () => { grow(); controls(); };

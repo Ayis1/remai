@@ -9,3 +9,4 @@ conversations/
 traces/
 settings.json
 *.gguf
+search-rest.json
