@@ -93,14 +93,15 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .item > button:first-child { flex: 1; min-width: 0; height: 40px; padding: 0 14px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 99px; }
 .item:hover { background: var(--see); }
 .item.on { background: color-mix(in srgb, var(--text) 9%, transparent); }
-.item .more { display: none; width: 30px; height: 30px; margin-right: 5px; border-radius: 50%; }
-.item:hover .more, .item:focus-within .more { display: grid; }
-.item.busy::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 15px; border-radius: 50%; background: var(--accent); animation: glow 4s ease-in-out var(--beat, 0s) infinite; }
+.item .icon.more { display: none; /* the drawing inside is called .more too */ width: 30px; height: 30px; margin-right: 5px; border-radius: 50%; }
+.item:is(:hover, :focus-within) .icon.more { display: grid; }
+.item.busy::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 16px; border-radius: 50%; background: var(--accent); animation: glow 4s ease-in-out var(--beat, 0s) infinite; }
 .item input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); outline: 0; }
 .row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 99px; text-align: left; white-space: nowrap; transition: background .2s; }
 .row:hover { background: var(--see); }
 .row .i { color: var(--soft); }
-.item.asks::after { background: none; content: "?"; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 9px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; animation: none; }
+.item.asks::after { background: none; content: "?"; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 10px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; animation: none; }
+.item:is(:hover, :focus-within):has(> .more)::after { display: none; } /* the three dots take its place, on the same spot */
 [data-theme=light] .sun, [data-theme=dark] .moon { display: none; }
 
 /* The two switches at the top share one pill */
