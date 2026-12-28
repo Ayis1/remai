@@ -11,7 +11,7 @@ const { Client } = require('@modelcontextprotocol/client');
 const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
 
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const asked = [], replies = []; let now = 0, most = 0, closed = 0;
+const asked = [], bodies = [], replies = []; let now = 0, most = 0, closed = 0;
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const json = o => res.end(JSON.stringify(o));
@@ -19,7 +19,7 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/ps') return json({ models: [] });
   if (req.url === '/api/show') return json({ capabilities: ['completion'], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
-  const text = JSON.parse(body).messages.at(-1).content; asked.push(text); most = Math.max(most, ++now);
+  bodies.push(JSON.parse(body)); const text = bodies.at(-1).messages.at(-1).content; asked.push(text); most = Math.max(most, ++now);
   let gone = false; res.on('close', () => { now--; if (!res.writableFinished) { gone = true; closed++; } });
   const out = t => gone || res.write(JSON.stringify({ message: { content: t }, logprobs: [{ token: t, logprob: 0 }], done: false }) + '\n');
   if (/EDIT/.test(text)) out(replies.shift() || 'nothing');
@@ -85,7 +85,16 @@ server.listen(0, '127.0.0.1', async () => {
   replies.push(block('a.txt', 'A', 'AA'), 'rubbish', 'rubbish', block('c.txt', 'file c', 'C')); r = await edit({ each: true });
   assert.match(r, /NOT CHANGED.*There was no block/s); assert.deepEqual([text('a'), text('b'), text('c')], ['AA\n', 'file b\n', 'C\n']);
   replies.push(block('b.txt', 'nope', 'B'), 'sorry'); assert.match(await edit(), /^ERROR.*so no file was changed/); assert.equal(text('b'), 'file b\n');
-  console.log('ok - what fits is kept, and what does not is told\nall passed');
+  console.log('ok - what fits is kept, and what does not is told');
+
+  fs.mkdirSync(path.join(project, 'docs')); fs.writeFileSync(path.join(project, 'docs', 'how.md'), '# How\n## Fruit\nApples are red.\n## Else\nno\n'); fs.writeFileSync(path.join(project, 'CLAUDE.md'), 'x');
+  const rules = a => two.use('project_rules', a);
+  assert.match(await rules({}), /game has no rules yet.*CLAUDE\.md.*docs\/how\.md/s); assert.match(await rules({ add_rules: ['x'] }), /^ERROR Say why/);
+  assert.match(await rules({ add_rules: ['Say please.'], add_topics: [{ name: 'Fruit', file: 'docs/how.md', heading: 'Fruit', when: ['a.txt'] }], add_limits: ['c.txt'], why: 'first draft' }), /^Written\..*R1  Say please\..*T2  Fruit.*L3  c\.txt/s);
+  replies.push('NO CHANGE'); r = await two.use('local_edit', { task: 'EDIT it', title: 'Edit', files: ['a.txt'] }); assert.match(r, /given the topics Fruit/); assert.match(bodies.at(-1).messages[0].content, /You change files.*- Say please\..*Apples are red\./s); assert.ok(!/Else/.test(bodies.at(-1).messages[0].content));
+  await two.job('plain', { files: ['b.txt'] }); assert.match(bodies.at(-1).messages[0].content, /Say please/); assert.ok(!/Apples/.test(bodies.at(-1).messages[0].content));
+  assert.match(await two.use('local_edit', { task: 'EDIT it', title: 'Edit', files: ['c.txt'] }), /^ERROR.*rules keep c\.txt out of reach/);
+  console.log('ok - jobs follow the rules of the project\nall passed');
   await two.client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

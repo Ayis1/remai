@@ -57,7 +57,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'follow_job', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -205,6 +205,13 @@ server.listen(0, '127.0.0.1', () => {
     await use('local_job', { task: 'again', kind: 'general', title: 'Picked up again', thread: 'Old thing' });
     await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Old thing') && ![...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work'));
     step('quiet threads gather under Earlier work, and come back when Claude goes on');
+
+    await page.click('#home'); await page.locator('#list .project button').first().click(); await until(() => /None yet/.test(document.querySelector('.rules summary')?.textContent || ''));
+    await page.click('.rules summary'); await page.fill('[placeholder="Add a rule"]', 'Fruit first.'); await page.keyboard.press('Enter'); await until(() => [...document.querySelectorAll('.rule textarea')].some(t => t.value === 'Fruit first.'));
+    assert.match(await use('project_rules', { change: [{ id: 'R1', text: 'Fruit last.' }], add_limits: ['src/c.cpp'], why: 'the plan says so' }), /R1  Fruit last/);
+    await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit last.,src/c.cpp' && /Claude, .*the plan says so.*Fruit first.*Fruit last/s.test(document.querySelector('.rules details').textContent));
+    await page.click('.rules details summary'); await h.shot('rules'); await h.shot('rules-light', 'light'); await page.click('.rules details >> text=Undo >> nth=0'); await until(() => [...document.querySelectorAll('.rule textarea')].map(t => t.value).join() === 'Fruit first.' && /Undone/.test(document.querySelector('.rules').textContent));
+    step('the rules of a project are on its page, with every change Claude made');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);

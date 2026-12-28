@@ -11,6 +11,7 @@ const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
+const { Rules } = require('./lib/rules');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const library = require('./lib/library');
@@ -114,6 +115,10 @@ app.whenReady().then(() => {
   handle('linkProject', id => { const p = projects.list().find(p => p.id === id); return p && projects.link(p.folder); });
   handle('renameProject', (id, name) => projects.rename(id, name));
   handle('allowEdits', (id, on) => projects.allowEdits(id, on));
+  const rulesOf = id => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); return new Rules(app.getPath('userData'), p); };
+  handle('rules', id => { const r = rulesOf(id); return { items: r.items, log: r.data.log.slice(-20).reverse(), stale: r.stale() }; });
+  handle('writeRules', (id, change) => { rulesOf(id).write(change, 'you'); });
+  handle('undoRule', (id, entry) => rulesOf(id).undo(entry));
   handle('undoJob', id => {
     const c = store.get(id);
     if (!c?.job?.changes?.length || c.job.undone || theirs(id)) return;

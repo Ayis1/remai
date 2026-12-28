@@ -11,6 +11,7 @@ const { Ollama } = require('../lib/ollama');
 const { Chats } = require('../lib/chats');
 const { Shared } = require('../lib/shared');
 const { Projects, modelFor, inside } = require('../lib/projects');
+const { Rules, documents } = require('../lib/rules');
 const unreal = require('../lib/unreal');
 const { Line, hold, held } = require('../lib/line');
 const { writeJson, patient } = require('../lib/files');
@@ -23,14 +24,14 @@ const RULES = 'You do one job for another assistant that will check your work. R
 
 class Jobs {
   constructor(root, from = { folder: process.env.CLAUDE_PROJECT_DIR || process.cwd(), session: process.env.CLAUDE_CODE_SESSION_ID }) {
-    Object.assign(this, { root, from, dir: path.join(root, 'jobs'), done: null, rules: RULES });
+    Object.assign(this, { root, from, dir: path.join(root, 'jobs'), done: null, system: RULES });
     fs.mkdirSync(this.dir, { recursive: true });
     this.store = new Store(root);
     this.shared = new Shared(root);
     this.ollama = new Ollama();
     this.projects = new Projects(root);
     this.line = new Line(root);
-    this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: this.rules }) }, e => { if (e.type === 'done') this.done?.(e.reply); });
+    this.chats = new Chats(this.store, this.ollama, { prepare: async () => ({ offered: new Map(), system: this.system }) }, e => { if (e.type === 'done') this.done?.(e.reply); });
   }
 
   /* ---------- What is kept about a job ---------- */
@@ -52,6 +53,9 @@ class Jobs {
     let s = {}; try { s = JSON.parse(fs.readFileSync(path.join(this.root, 'settings.json'), 'utf8')); } catch { /* none yet */ }
     return modelFor(kind, this.projects.at(this.from.folder), s, names);
   }
+  // The rules of the project Claude is working in, or null when it is in none.
+  rules() { const p = this.projects.add(this.from.folder); return p && fs.existsSync(p.folder) ? new Rules(this.root, p) : null; }
+  documents() { return documents(this.projects.at(this.from.folder).folder); }
   // The project and thread in Claude this work belongs to.
   place(thread) {
     let project = null; try { project = this.projects.add(this.from.folder); } catch { /* still worth doing the job */ }
@@ -64,10 +68,10 @@ class Jobs {
   // The job is on the user's screen from the moment it is asked for. Returns its id.
   // keep: it goes on when the program that asked for it closes.
   async submit(wish, keep = true) {
-    const { edits, rounds, model, files } = await this.prepare(wish);
+    const { edits, rounds, model, files, given } = await this.prepare(wish);
     const c = this.store.create((wish.title || wish.task).split('\n')[0].slice(0, 60)), at = this.place(wish.thread);
     Object.assign(c, { from: 'claude', shared: true, beat: Date.now(), project: at.project?.id, projectName: at.project?.name,
-      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits ? { change: true } : {}), files, parts: rounds.length, finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
+      job: { state: 'waiting', kind: wish.kind || 'general', thread: at.thread, task: wish.task, model, ...(edits ? { change: true } : {}), files, parts: rounds.length, ...told(given), finished: 0, read: 0, wrote: 0, ms: 0, startedAt: Date.now() } });
     this.store.save(c);
     for (const r of this.records()) if (r.over && Date.now() - r.askedAt > 14 * DAY) fs.rmSync(this.file(r.id), { force: true });
     this.keep({ id: c.id, title: c.title, wish: { ...wish, model }, from: this.from, context: process.env.REMAI_CONTEXT || '', keep, askedAt: Date.now(), tries: 0, parts: [] });
@@ -168,11 +172,11 @@ class Jobs {
   // What goes back to Claude.
   outcome({ c, edits, rounds = [], stopped = false }, { text = '', changes = [], problem = '', swapped = '', missed = [], saved = null }) {
     const s = c.job;
-    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, enough: s.enough, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text: changes.length ? show(changes) : text, change: !!s.change, model: s.model, check: s.check, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
-  async prepare({ task, files = [], each = false, kind = 'general', model, change = false, check, new_files = [], look_at = [] }) {
+  async prepare({ task, files = [], each = false, kind = 'general', model, change = false, check, new_files = [], look_at = [], topics = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind, names) || names[0];
@@ -184,7 +188,9 @@ class Jobs {
     });
     const read = open(files), beside = open(look_at).flatMap(f => f.parts).map(f => ({ ...f, label: `${f.label || f.path} (only to read, may not be changed)` }));
     if (files.length && !read.length) throw new Error('No shared file fits that.');
-    const room = ROOM - task.length - beside.reduce((n, f) => n + f.text.length, 0);
+    const rules = this.rules(), given = rules ? rules.give([...read, ...beside].map(f => f.path).concat(new_files.map(f => path.resolve(fs.realpathSync(rules.project.folder), f))), topics) : null;
+    if (topics.length && !rules) throw new Error('Topics belong to a project, and Claude is not working in one now.');
+    const room = ROOM - task.length - (given?.text.length || 0) - beside.reduce((n, f) => n + f.text.length, 0);
     if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
     const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + f.text.length, 0);
     const rounds = (each || size > room ? shown.flatMap(f => pieces(f, room)).map(f => [f]) : [shown]).map(part => [...part, ...beside]);
@@ -195,7 +201,7 @@ class Jobs {
       const project = this.projects.add(this.from.folder);
       if (!project) throw new Error('Files can only be changed in a project, and Claude is not working in one now.');
       if (project.edit === false) throw new Error(`The user switched off file changes for ${project.name} in RemAI. Use local_job and make the changes yourself.`);
-      const allowed = f => { if (!inside(f, fs.realpathSync(project.folder)) || GUARDED.test(f)) throw new Error(`${f} may not be changed. Only ordinary files inside ${project.folder} can be.`); return f; };
+      const allowed = f => { if (!inside(f, fs.realpathSync(project.folder)) || GUARDED.test(f)) throw new Error(`${f} may not be changed. Only ordinary files inside ${project.folder} can be.`); const limit = rules.limit(f); if (limit) throw new Error(`${f} may not be changed. The project's rules keep ${limit} out of reach of local models. Pass it in look_at if the model has to read it.`); return f; };
       const fresh = new_files.map(f => {
         const full = path.resolve(project.folder, f);
         let up = path.dirname(full); while (!fs.existsSync(up)) up = path.dirname(up);
@@ -208,7 +214,7 @@ class Jobs {
     }
     const game = check ? unreal.find((this.projects.at(this.from.folder) || {}).folder || this.from.folder) : null;
     if (check && !game) throw new Error('This project is not an Unreal project, so it cannot be built here. Leave check out.');
-    return { edits, game, names, rounds, model, files: read.length };
+    return { edits, game, names, rounds, model, files: read.length, given };
   }
 
   // Keeps the job alive on screen, and stops it when the user says so or the model is stuck.
@@ -229,10 +235,11 @@ class Jobs {
   }
 
   async work(job, { task, think = false, think_limit, save_as, check }) {
-    const { c, rec, edits, names, rounds } = job, state = c.job, out = [], missed = [];
+    const { c, rec, edits, names, rounds, given } = job, state = c.job, out = [], missed = [];
     let problem = '', swapped = '', changes = [];
     if (edits && [...edits.files.values()].some(f => f.before == null)) task += `\n\nNew files you may make: ${[...edits.files.values()].filter(f => f.before == null).map(f => f.path).join(', ')}`;
-    this.rules = edits ? EDITING : RULES;
+    this.system = [edits ? EDITING : RULES, given?.text].filter(Boolean).join('\n\n');
+    Object.assign(state, told(given));
     const ask = async (text, files, thinking = think) => {
       const reply = await new Promise(ok => { this.done = ok; this.chats.send({ id: c.id, text, model: state.model, think: thinking, limit: think_limit, web: false, files, alone: true }); });
       state.read += reply.stats?.promptTokens || 0; state.wrote += reply.stats?.tokens || 0; state.ms += reply.stats?.totalMs || 0;
@@ -301,6 +308,9 @@ class Jobs {
   // Only chats the user shared, and Claude's own jobs.
   sharedChats() { const s = new Store(this.root); return [...s.items.values()].filter(c => c.shared).sort((a, b) => b.updatedAt - a.updatedAt); }
 }
+
+// Which rules a job was given, for the screen and for Claude.
+const told = g => (g && (g.count || g.topics.length || g.problems.length) ? { rules: { count: g.count, topics: g.topics, problems: g.problems } } : {});
 
 // The lines asked for, each piece with its place in the file.
 const slices = (f, lines) => lines.split(',').map(l => {

@@ -9,11 +9,13 @@ const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes witho
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
 const SHOW = 12000; // characters that go back to Claude in one answer
 const THINK = { enum: [false, true, 'low', 'high'], description: 'Let it reason first. Slower, better for review and logic. low and high ask for less or more of it, where the model knows levels' };
+const TOPICS = { type: 'array', items: { type: 'string' }, description: 'Names of topics from project_rules the model has to know. Those that fit the files are given by themselves' };
 const WAIT = { type: 'boolean', description: 'false: get back the number of the job at once and go on with something else. Look after it later with follow_job. Without this you get the result, or the number when it takes longer than 20 minutes' };
 const LIMIT = { type: 'integer', minimum: 100, description: 'Most tokens it may spend on reasoning. Then it answers from what it has. Without this it stops in time to leave room for the answer' };
 const n = v => Math.round(v).toLocaleString('en-US');
 const server = new McpServer({ name: 'remai', version: '1.0.0' });
 const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties, required, additionalProperties: false });
+const object2 = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const tool = (name, config, fn) => server.registerTool(name, config, async (args, ctx) => {
   try { return { content: [{ type: 'text', text: await fn(args, ctx) }] }; }
   catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
@@ -31,7 +33,7 @@ tool('local_job', {
     think: THINK, think_limit: LIMIT,
     model: { type: 'string', description: 'Only when the user names a model for this job. Otherwise leave it out, so the model they chose for this kind of work is used' },
     title: { type: 'string', description: 'What this job does, in a few plain words. The user sees it in RemAI' },
-    wait: WAIT,
+    topics: TOPICS, wait: WAIT,
     save_as: { type: 'string', description: 'Save the whole answer under this name in the shared notes folder and get back only its path and beginning' }
   }, ['task', 'kind', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
@@ -50,11 +52,35 @@ tool('local_edit', {
     think: THINK, think_limit: LIMIT,
     thread: { type: 'string', description: 'As in local_job' },
     title: { type: 'string', description: 'What this changes, in a few plain words. The user sees it in RemAI' },
-    wait: WAIT,
+    topics: TOPICS, wait: WAIT,
     model: { type: 'string', description: 'Only when the user names a model for this job' }
   }, ['task', 'title']),
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 }, (a, ctx) => run({ ...a, kind: 'code', change: true }, ctx));
+
+tool('project_rules', {
+  title: 'Read or write the project rules',
+  description: 'The rules every local model follows in this project. Without anything it returns them, with what needs a look. When there are none yet, draft them from CLAUDE.md, the architecture documents and the best practices of the repository. You write them, the user sees every change and can undo it. Rules always hold, together at most 4,000 characters. A topic links to a heading in a document of the project, and its text is given to jobs on files that fit, so link instead of copying. A limit is a pattern of files the local models may not change, which RemAI enforces.',
+  inputSchema: object({
+    add_rules: { type: 'array', items: { type: 'string' }, description: 'One or two plain sentences each, for a small model that knows nothing else about the project' },
+    add_topics: { type: 'array', items: object2({ name: { type: 'string' }, file: { type: 'string', description: 'Path inside the project' }, heading: { type: 'string', description: 'Exactly as in the file' }, when: { type: 'array', items: { type: 'string' }, description: 'Files it is for, such as Source/Combat/' } }, ['name', 'file', 'heading', 'when']) },
+    add_limits: { type: 'array', items: { type: 'string' }, description: 'Such as Docs/ or *.uasset' },
+    change: { type: 'array', items: object2({ id: { type: 'string', description: 'Such as R3' }, text: { type: 'string' }, name: { type: 'string' }, file: { type: 'string' }, heading: { type: 'string' }, when: { type: 'array', items: { type: 'string' } } }, ['id']) },
+    remove: { type: 'array', items: { type: 'string' }, description: 'Ids, such as R3' },
+    checked: { type: 'boolean', description: 'true when you compared the rules with the documents as they are now' },
+    why: { type: 'string', description: 'The reason, in a few plain words. The user sees it' }
+  }),
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+}, async a => {
+  const rules = jobs.rules(); if (!rules) throw new Error('Claude is not working in a project now.');
+  const add = [...(a.add_rules || []).map(text => ({ kind: 'rule', text })), ...(a.add_topics || []).map(t => ({ ...t, kind: 'topic' })), ...(a.add_limits || []).map(text => ({ kind: 'limit', text }))];
+  const writes = add.length || a.change?.length || a.remove?.length;
+  if (writes && !a.why?.trim()) throw new Error('Say why, in a few words. The user sees it next to the change.');
+  if (writes || a.checked) rules.write({ add, change: a.change, remove: a.remove, checked: a.checked }, 'claude', a.why);
+  const list = (kind, name, f) => rules.of(kind).length && `${name}\n${rules.of(kind).map(i => `${i.id}  ${f(i)}`).join('\n')}`, stale = rules.stale();
+  if (!rules.items.length) return `${rules.project.name} has no rules yet. Read what fits of these and draft them, with topics for the parts that matter only for some files:\n${jobs.documents().map(d => `${d.file}  ${n(d.size / 1000)} kB`).join('\n') || '(no documents were found, so go by the code)'}`;
+  return [writes && 'Written.', list('rule', `Rules, ${n(rules.core().length)} of 4,000 characters`, i => i.text), list('topic', 'Topics', i => `${i.name}: "${i.heading}" in ${i.file}, for ${i.when.join(', ') || 'jobs that name it'}`), list('limit', 'May not be changed by local models', i => i.text), stale.length && `Needs a look. Compare, correct, and pass checked: true.\n${stale.map(s => '- ' + s).join('\n')}`].filter(Boolean).join('\n\n');
+});
 
 tool('follow_job', {
   title: 'Follow or stop a job',
@@ -103,7 +129,7 @@ function told(r) {
   const show = r.saved ? 600 : SHOW, by = `by ${r.model} on the user's PC`;
   return [r.change ? `Changed ${by}. Not checked.` : `Written ${by}. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
     [r.missed.length && `NOT CHANGED, because it did not fit:\n${r.missed.map(m => '- ' + (m.file && !m.why.includes(m.file) ? m.file + ': ' : '') + m.why).join('\n')}`,
-      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
+      r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && r.change && 'The rest of the changes: look at the files.', r.text.length > show && !r.saved && !r.change && `The rest: shared_chats with id ${r.id} and from ${show}`, r.check && `${r.check.text}${r.check.fixes ? ` It repaired its own work ${r.check.fixes === 1 ? 'once' : 'twice'}.` : ''}`, r.stopped && 'The user stopped the job.', r.swapped, r.rules?.topics.length && `It was given the topics ${r.rules.topics.join(', ')}.`, ...(r.rules?.problems || []), r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.', r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`, `Kept in RemAI under ${r.place}`].filter(Boolean).join('\n')].join('\n\n');
 }
 

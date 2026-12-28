@@ -122,7 +122,7 @@ function drawPage() {
     head.append(tools);
     if (project.linked) head.append(el('p', 'quiet linked', W.note || 'Claude can send work from this folder.'));
     const may = el('div', 'may'), words = el('div'); words.append(el('b', '', 'RemAI may change files here'), el('small', '', project.edit === false ? 'Jobs from Claude can only read. Claude makes the changes itself.' : 'In jobs from Claude and in your chats, without asking first. You see every change and can undo it.'));
-    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may);
+    may.append(words, toggle(project.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(project.id, on); loadProjects(); })); head.append(may, rulesPart(project));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
     if (!S.loaded) head.append(loadingCards('Reading your work', 3));
@@ -179,6 +179,51 @@ function modelsPart(p) {
   return box;
 }
 
+/* ---------- The rules of a project ---------- */
+const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude adds these.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
+const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.length ? `, for ${t.when.join(', ')}` : ''}`;
+function rulesPart(p) {
+  const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '';
+  label.append(el('b', '', 'Project rules'), words); box.append(label, inner);
+  box.open = W.rules === p.id; box.ontoggle = () => { if (box.isConnected) W.rules = box.open ? p.id : null; };
+  const say = e => { inner.querySelector('.bad')?.remove(); if (e) inner.append(el('p', 'bad', clearError(e))); };
+  const change = async what => { try { await remai.writeRules(p.id, what); say(); await fill(true); return true; } catch (e) { say(e); return false; } };
+  async function fill(force) {
+    const r = await remai.rules(p.id).catch(() => null), now = JSON.stringify(r); const at = inner.contains(document.activeElement) && document.activeElement;
+    if (!r || (!force && (now === last || at && at.matches('input, textarea') && at.value !== (at.was || '')))) return; // not while somebody types
+    last = now; const count = k => r.items.filter(i => i.kind === k).length;
+    words.textContent = r.stale.length ? 'Something needs a look' : r.items.length ? `${plural(count('rule'), 'rule')}, ${plural(count('topic'), 'topic')} and ${plural(count('limit'), 'limit')}, given to every job here` : 'None yet. Ask Claude in this project to write them, or start here.';
+    inner.replaceChildren(...r.stale.map(s => el('p', 'why', s + ' Ask Claude to check the rules.')));
+    for (const [kind, name, about] of RULEKINDS) {
+      inner.append(el('h4', '', name), el('small', '', about));
+      for (const i of r.items.filter(i => i.kind === kind)) {
+        const row = el('div', 'rule'), text = el(kind === 'topic' ? 'span' : 'textarea', '', kind === 'topic' ? topicText(i) : ''), off = iconButton('close', `Remove ${i.id}`);
+        if (kind !== 'topic') { text.value = text.was = i.text; text.rows = Math.ceil(i.text.length / 52) || 1; text.setAttribute('aria-label', i.id); text.onchange = async () => { if (text.value.trim() ? !await change({ change: [{ id: i.id, text: text.value }] }) : !await change({ remove: [i.id] })) text.focus(); }; }
+        off.onclick = () => change({ remove: [i.id] });
+        row.append(text, off); inner.append(row);
+      }
+      if (kind === 'topic') continue;
+      const add = el('input'); add.placeholder = kind === 'rule' ? 'Add a rule' : 'Add a file or folder'; add.setAttribute('aria-label', add.placeholder);
+      add.onkeydown = async e => { if (e.key === 'Enter' && add.value.trim() && await change({ add: [{ kind, text: add.value }] })) inner.querySelector(`[aria-label="${add.placeholder}"]`).focus(); };
+      inner.append(add);
+    }
+    if (r.log.length) {
+      const past = el('details'), s = el('summary', '', 'Changes'); past.append(s);
+      for (const e of r.log) {
+        const row = el('div', 'rule'), info = el('div'), show = i => (i.kind === 'topic' ? topicText(i) : i.text);
+        info.append(el('b', '', `${e.by === 'claude' ? 'Claude' : 'You'}, ${when(e.at)}${e.why ? `: ${e.why}` : ''}`), ...e.steps.flatMap(x => [x.was && el('del', '', show(x.was)), x.now && el('ins', '', show(x.now))].filter(Boolean)));
+        row.append(info);
+        if (e.undone) row.append(el('small', '', 'Undone')); else row.append(pageButton('Undo', 'retry', async () => { try { await remai.undoRule(p.id, e.id); say(); await fill(true); } catch (err) { say(err); } }));
+        past.append(row);
+      }
+      inner.append(past);
+    }
+    if (at && !force) inner.querySelector(`[aria-label="${at.getAttribute('aria-label')}"]`)?.focus();
+  }
+  fill(); const timer = setInterval(() => { if (box.isConnected) fill(); else if (box.seen) clearInterval(timer); box.seen ||= box.isConnected; }, 2000);
+  return box;
+}
+
 /* ---------- Adding a project ---------- */
 async function addProjects() {
   await go('work');
@@ -219,6 +264,7 @@ function jobCard(c) {
   facts.append(el('b', '', STATEWORD[j.state]), [KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} parts`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
   if (j.note || j.state === 'lost') card.append(el('p', 'why', j.note || 'What ran this job was closed or restarted before it was done. It is taken up again when Claude is opened, if that is within a day.'));
+  if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.doing) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing)); card.append(w); }
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
   if (active(j)) {

@@ -537,6 +537,13 @@ form.details.entry { padding: 18px; }
 .theme-change::view-transition-new(root) { animation: reveal .55s cubic-bezier(.4, 0, .2, 1); mix-blend-mode: normal; }
 @keyframes reveal { from { clip-path: circle(0 at var(--reveal-x) var(--reveal-y)); } to { clip-path: circle(150vmax at var(--reveal-x) var(--reveal-y)); } }
 
+/* The rules and checks of a project */
+.may.rules { display: block; } .may.rules > summary { cursor: pointer; list-style: none; line-height: 1.45; } .may.rules h4 { margin: 18px 0 0; font-weight: 500; }
+.rule { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; } .rule > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; } .rule :is(ins, del) { display: block; text-decoration: none; font-size: 13px; } .rule del { color: var(--soft); text-decoration: line-through; }
+.may.rules :is(input, textarea) { width: 100%; padding: 8px 12px; border-radius: 12px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); outline: 0; resize: vertical; font-size: 14px; line-height: 1.45; } .may.rules input { margin-top: 8px; } .may.rules :is(input, textarea):focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.may.rules details { margin-top: 16px; } .may.rules details summary { cursor: pointer; }
+
 @media (max-width: 1240px) { .totals { grid-template-columns: repeat(2, auto); } .totals dt, .totals dd { grid-row: auto; } .totals { grid-template-columns: auto 1fr; } .totals dt { order: 0; max-width: none; } .totals dd { font-size: 15px; } }
-@media (max-width: 1140px) { #panel { width: 310px; } #sidebar { width: 224px; } @media (max-width: 900px) { #panel { position: absolute; inset: 0 0 0 auto; z-index: 4; background: var(--canvas); box-shadow: var(--pop); } .no-panel #panel { display: none; } main .bar { padding-right: 324px; } }
+@media (max-width: 1140px) { #panel { width: 310px; } #sidebar { width: 224px; } }
+@media (max-width: 900px) { #panel { position: absolute; inset: 0 0 0 auto; z-index: 4; background: var(--canvas); box-shadow: var(--pop); } .no-panel #panel { display: none; } main .bar { padding-right: 324px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

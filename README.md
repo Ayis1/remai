@@ -20,6 +20,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **One line for the graphics card**, for all Claude sessions and the app. Your own chats go before waiting jobs.
 - **Build, test and repair**, for Unreal projects: the model gets the errors and may repair its work twice.
 - **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
+- **Project rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents for the jobs they fit, and files the models may not change. Claude drafts them from the project's documents. You see every change on the project's page, and can edit or undo it.
 - **A model per kind of work** (everyday, coding, auditing), per project or as a default.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
 - **Shared chats and notes** in both directions.
@@ -36,6 +37,7 @@ For you, as a chat app:
 - The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
 - One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
 - A job that was cut off, by a restart of Windows for example, is taken up again only when a Claude session starts or asks for it, within a day and three tries at most.
+- Models are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced.
 - After a cut-off during a build or test, the change stays but nobody has checked it.
 - A job has no tools: it sees only the files it was given, and no web.
 - Checking and repairing works only in Unreal projects.
@@ -56,6 +58,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
 - `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
+- `lib/rules.js`: the rules of each project, in `rules/<project>.json`, with who changed what and why. `lib/globs.js`: patterns for files.
 - `lib/library.js`, `lib/draft.js`, `lib/made.js`, `bridge/made.js`, `app/library.js`: finding connectors (official MCP registry) and skills (GitHub), and making your own. A home-made connector is a list of web requests kept as data, not a program.
 - `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.
 - `app/app.js`: the chat. `app/inspect.js`: the panel. `app/measure.js`: turns a trace into numbers, for both the panel and the saved stats.
@@ -101,6 +104,7 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
 
 - `local_job`: a task and file paths go in, the answer comes out. The PC reads the files, so Claude spends no tokens on them. `kind` (general, code, audit) picks the model set for that work at the top of the project's page, or the default when nothing is set there (`modelFor` in `lib/projects.js`; the defaults are `jobModel`, `codeModel` and `auditModel` in `settings.json`), and `thread` groups related jobs. `wait: false` gives the number of the job at once. Cancelling the call in Claude stops the job, closing Claude does not. Another program, such as a build loop, stops its job by closing the connection. Each job is a chat in RemAI that can be watched and stopped. It is continued from Claude, not in the app. Projects hold only this work. A thread where nothing happened for 3 days is shown under Earlier work; its chats are not changed, so it comes back when Claude goes on with it. Jobs have no tools and no web.
 - `local_edit`: the same, but the model changes the files itself. `lib/edits.js` has the rules: only named files inside the project Claude works in, never `.claude`, `.git` and the like, all changes to a file fit or that file is left alone, every other byte stays as it was (the encoding and the end of each line are kept, `lib/files.js`), and a file someone else changed meanwhile is left alone. The earlier bytes are kept in `undo`, so the job page can put it back. A project can switch it off. With `check` (`build` or `test`) it builds or tests afterwards and lets the model repair its own work, twice at most.
+- `project_rules`: reads and writes the rules of the project Claude works in. The project's own documents stay in charge: a topic links to a heading there, and Claude is told when the heading is gone or `CLAUDE.md` changed. Local models have no way to write rules.
 - `follow_job`: looks at a job, waits for it or stops it, by its number. Without a number it lists the latest.
 - `shared_chats`: chats you chose to share, and earlier jobs. What Claude reads here leaves this PC.
 - `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which the Project button lets the local model read.
