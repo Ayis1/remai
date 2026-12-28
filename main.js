@@ -6,6 +6,7 @@ const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Machine, pc } = require('./lib/machine');
 const { Connectors } = require('./lib/connectors');
+const { Shared } = require('./lib/shared');
 const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
 const { Toolbox } = require('./lib/toolbox');
@@ -14,7 +15,7 @@ if (process.env.REMAI_DATA) app.setPath('userData', process.env.REMAI_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
-let win, store, ollama, chats, machine, connectors, skills;
+let win, store, ollama, chats, machine, connectors, skills, shared;
 
 const overlay = () => ({
   color: '#00000000',
@@ -68,7 +69,9 @@ app.whenReady().then(() => {
     vault: { seal: t => safeStorage.encryptString(t).toString('base64'), open: t => safeStorage.decryptString(Buffer.from(t, 'base64')) },
     openUrl, changed: () => emit({ type: 'connectors' })
   });
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills }), emit);
+  shared = new Shared(app.getPath('userData'));
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared }), emit);
+  store.watch(id => chats.running.has(id), chat => emit({ type: 'outside', chat, working: Store.working(chat) }));
 
   machine = new Machine(chats.emit);
 
@@ -81,17 +84,25 @@ app.whenReady().then(() => {
   handle('list', () => store.list());
   handle('open', id => store.get(id));
   handle('rename', (id, title) => store.rename(id, String(title)));
-  handle('delete', id => { chats.stop(id); return store.remove(id); });
-  handle('send', req => chats.send(req));
-  handle('retry', req => chats.retry(req));
-  handle('stop', id => chats.stop(id));
+  const theirs = id => !chats.running.has(id) && Store.working(store.get(id)); // a job Claude's connector is running
+  handle('delete', id => { if (theirs(id)) store.askStop(id); chats.stop(id); return store.remove(id); });
+  handle('send', req => (theirs(req.id) ? null : chats.send(req)));
+  handle('retry', req => (theirs(req.id) ? null : chats.retry(req)));
+  handle('stop', id => (theirs(id) ? store.askStop(id) : chats.stop(id)));
+  handle('share', (id, on) => { if (!theirs(id)) store.share(id, on); });
+  handle('addFolder', async () => {
+    const folder = process.env.REMAI_TEST_FOLDER || (await dialog.showOpenDialog(win, { title: 'Pick a folder RemAI and Claude may read', properties: ['openDirectory'] })).filePaths[0];
+    if (folder) shared.setFolders([...shared.folders(), folder]);
+  });
+  handle('removeFolder', f => shared.setFolders(shared.folders().filter(x => x !== f)));
+  handle('openNotes', () => shell.openPath(shared.notes));
   handle('prepare', model => chats.prepare(model));
   handle('trace', id => chats.trace(id));
   handle('details', model => ollama.details(model));
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], searchKey: !!connectors.searchKey() }));
+  handle('extras', () => ({ connectors: connectors.list(), skills: skills.list().map(s => ({ ...s, on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], searchKey: !!connectors.searchKey(), folders: shared.folders() }));
   handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });

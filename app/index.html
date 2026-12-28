@@ -19,6 +19,7 @@
   <header class="bar drag">
     <button id="toggle" class="icon glass" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.500 5v14"/></svg></button>
     <h1 id="title"></h1>
+    <span id="shared" class="badge" hidden></span>
     <span class="grow"></span>
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
@@ -32,8 +33,9 @@
     <div id="composer">
       <textarea id="input" rows="1" placeholder="Write a message" aria-label="Message"></textarea>
       <div class="tools">
-        <button id="think" class="chip" aria-pressed="false" title="Let the model reason before it answers. Slower, better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg>Think</button>
-        <button id="web" class="chip" aria-pressed="false" title="Let the model search the web and read pages"><svg class="i globe" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/></svg>Web</button>
+        <button id="think" class="chip" hidden aria-pressed="false" title="Let the model reason before it answers. Slower, better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg>Think</button>
+        <button id="web" class="chip" hidden aria-pressed="false" title="Let the model search the web and read pages"><svg class="i globe" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/></svg>Web</button>
+        <button id="project" class="chip" hidden aria-pressed="false" title="Let the model look things up in the folders you share"><svg class="i folder" viewBox="0 0 24 24"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Project</button>
         <span class="grow"></span>
         <button id="model" class="chip" aria-haspopup="true" aria-expanded="false" title="Switch model (Ctrl M, or Ctrl 1 to 9)"><i id="ready"></i><span id="model-name">No model</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="send" class="btn primary" aria-label="Send"><svg class="i up go" viewBox="0 0 24 24"><path d="M12 19V5.500m0 0L6 11.500M12 5.500l6 6"/></svg><svg class="i halt" viewBox="0 0 24 24"><rect class="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500"/></svg></button>

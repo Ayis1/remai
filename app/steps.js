@@ -33,6 +33,9 @@ function thoughtNode() {
 const STEP = {
   web_search: ['search', 'Searching the web', 'Searched the web', 'Search the web'],
   open_page: ['globe', 'Reading a page', 'Read a page', 'Open this page'],
+  find_files: ['folder', 'Listing files', 'Listed files', 'List files'],
+  search_files: ['search', 'Searching the project', 'Searched the project', 'Search the project'],
+  read_file: ['folder', 'Reading a file', 'Read a file', 'Read a file'],
   use_skill: ['book', 'Reading a skill', 'Read a skill', 'Read this skill']
 };
 function drawStep(n, p) {
@@ -41,7 +44,7 @@ function drawStep(n, p) {
   n.state = state;
   const own = p.type !== 'connector' && STEP[p.tool];
   const [pic, doing, did, wish] = own || ['plug', `Using ${p.server || 'a tool'}`, `Used ${p.server || 'a tool'}`, `Use ${p.server}`];
-  const what = own ? String(p.args.query ?? p.args.url ?? p.args.name ?? '') : p.tool;
+  const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.text ?? p.args.pattern ?? p.args.name ?? '') : p.tool;
   if (p.status === 'asking') { n.replaceChildren(askCard(p, own ? `${wish}?` : `${wish}: ${p.tool}?`, pic)); return; }
   const d = el('details');
   const label = el('summary');

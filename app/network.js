@@ -52,7 +52,7 @@ function requestNode(e, key, end) {
   d.ontoggle = () => NET.open[d.open ? 'add' : 'delete'](key);
   const top = el('summary'), state = e.problem || (e.status ? e.status : '');
   const line = el('span', 'line');
-  line.append(el('b', '', e.what || e.path), el('span', e.problem || e.status >= 400 ? 'bad' : '', String(state)), el('span', '', e.ms == null ? 'running' : fmt.s(e.ms)));
+  line.append(el('b', '', e.what || e.path), el('span', e.problem || e.status >= 400 && e.method !== 'GET' ? 'bad' : '', String(state)), el('span', '', e.ms == null ? 'running' : fmt.s(e.ms)));
   const bar = el('span', 'when'), fill = el('i', e.local ? 'local' : '');
   fill.style.left = `${(e.at / end) * 100}%`; fill.style.width = `${Math.max(1, ((e.ms ?? end - e.at) / end) * 100)}%`;
   bar.append(fill);

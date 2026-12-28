@@ -2,7 +2,7 @@
 (async () => {
   const prefs = await remai.settings();
   S.think = prefs.think ?? true;
-  S.web = !!prefs.web;
+  S.web = !!prefs.web; S.project = !!prefs.project;
   S.showThought = prefs.showThought ?? true;
   S.model = prefs.model || null;
   P.tab = prefs.tab || 'stats';

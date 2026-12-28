@@ -15,7 +15,7 @@ async function drawExtras() {
   const close = el('button', 'icon glass'); close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => box.close();
   head.append(el('h2', '', 'Connectors and skills'), close);
   const body = el('div', 'scroll');
-  body.append(...connectorsPart(d), ...skillsPart(d), ...searchPart(d), ...allowedPart(d));
+  body.append(...foldersPart(d), ...connectorsPart(d), ...skillsPart(d), ...searchPart(d), ...allowedPart(d));
   box.replaceChildren(head, body);
   body.scrollTop = top;
   if (typing) box.querySelector(`[data-keep=${typing}]`)?.focus();
@@ -103,6 +103,20 @@ function skillsPart(d) {
   line.append(act('Add a skill folder', async () => { X.skillProblem = ''; try { await remai.addSkill(); } catch (e) { X.skillProblem = clearError(e); } }), act('Open the skills folder', () => remai.openSkills()));
   out.push(line);
   if (X.skillProblem) out.push(el('p', 'bad', X.skillProblem));
+  return out;
+}
+
+function foldersPart(d) {
+  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders. RemAI never changes them, and files that can hold passwords or keys are left out. The Project button in a chat lets your model use them.')];
+  for (const f of d.folders) {
+    const row = el('div', 'entry'), info = el('div');
+    info.append(el('b', '', f.split(/[\\/]/).pop()), el('small', '', f));
+    row.append(info, removeButton(`Stop sharing ${f}`, () => remai.removeFolder(f)));
+    out.push(row);
+  }
+  const line = el('div', 'answers');
+  line.append(act('Add a folder', () => remai.addFolder()), act('Open notes from Claude', () => remai.openNotes()));
+  out.push(line);
   return out;
 }
 

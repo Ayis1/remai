@@ -110,6 +110,10 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 main .bar { padding: 0 14px; gap: 12px; }
 .no-panel main .bar { padding-right: 156px; }
 #title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { flex: none; padding: 3px 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12.5px; }
+.item .mark { width: 13px; height: 13px; margin-right: 7px; vertical-align: -1px; color: var(--accent); }
+.user .files { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.user .files small { padding: 2px 9px; border-radius: 8px; background: var(--surface); font-size: 12.5px; }
 #scroll { flex: 1; overflow-y: auto; scrollbar-gutter: stable both-edges; }
 #thread, #dock { width: 100%; max-width: 784px; margin: 0 auto; padding: 0 24px; }
 #thread { padding-top: 16px; padding-bottom: 36px; }
@@ -225,7 +229,7 @@ main { isolation: isolate; }
 #tabs { display: flex; flex: none; margin: 0 14px 10px; padding: 3px; border-radius: 99px; background: var(--sunken); }
 #tabs button { flex: 1; height: 32px; padding: 0; border-radius: 99px; transition: background .2s; }
 #tabs button:hover { background: var(--see); }
-#tabs button[aria-selected=true] { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+#tabs button[aria-selected=true] { background: light-dark(#fff, #46464d); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
 #panel-body { overflow-anchor: none; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 4px 2px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
 #panel section { flex: none; padding: 16px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
 #panel h3 { display: flex; justify-content: space-between; margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }

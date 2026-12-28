@@ -13,6 +13,8 @@ const ICONS = {
   globe: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16',
   plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
   book: 'M5 5.5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
+  folder: 'M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
+  share: 'M8.5 13.5l7 4M15.5 6.5l-7 4M8.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   plus: 'M12 5v14M5 12h14',
   retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
@@ -36,6 +38,7 @@ const S = {
   model: null,
   think: true,
   web: false,
+  project: false,
   asking: new Set(),   // conversations waiting for a yes or no
   showThought: true,
   busy: new Set(),     // conversations that are answering
@@ -105,6 +108,8 @@ function showChat() {
   const c = S.chat;
   document.body.classList.toggle('empty', !c);
   $('title').textContent = c ? c.title : '';
+  $('shared').textContent = c?.from === 'claude' ? 'Job from Claude' : 'Shared with Claude';
+  $('shared').hidden = !c?.shared;
   document.title = c ? `${c.title} - RemAI` : 'RemAI';
   const nodes = [];
   live = null;
@@ -115,7 +120,9 @@ function showChat() {
       previous = m.model;
     }
     if (m.role === 'user') {
-      const row = el('div', 'user'); row.append(el('div', '', m.content)); nodes.push(row);
+      const row = el('div', 'user'); const bubble = el('div');
+      if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
+      bubble.append(m.content); row.append(bubble); nodes.push(row);
     } else {
       const writing = S.busy.has(c.id) && i === c.messages.length - 1;
       const node = replyNode(m, writing);
@@ -170,7 +177,7 @@ async function submit() {
   if (!text.trim()) return;
   if (!S.model) return openModels();
   $('input').value = ''; grow();
-  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web }));
+  begin(await remai.send({ id: S.id, text, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
 }
 function begin(chat) {
   if (!chat) return;
@@ -191,6 +198,7 @@ remai.onEvent(e => {
   if (e.type === 'connectors') return drawExtras();
   if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
   if (e.type === 'net') return netEvent(e);
+  if (e.type === 'outside') return outsideChange(e);
   panelEvent(e);
   if (e.type === 'delta') {
     if (S.id !== e.id || !S.chat || !live) return;
@@ -214,7 +222,21 @@ remai.onEvent(e => {
   }
 });
 
-async function refreshList() { S.list = await remai.list(); drawList(); }
+// Claude's connector wrote to a chat while this window was open.
+function outsideChange(e) {
+  S.busy[e.working ? 'add' : 'delete'](e.chat.id);
+  if (S.id === e.chat.id && S.chat) {
+    const keep = follow, y = scroller.scrollTop;
+    S.chat = e.chat;
+    showChat();
+    if (!keep) { follow = false; scroller.scrollTop = y; }
+  }
+  refreshList();
+}
+async function refreshList() {
+  S.list = await remai.list();
+  drawList();
+}
 
 function group(time) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
@@ -233,6 +255,7 @@ function drawList() {
     if (g !== last) out.push(el('h3', '', last = g));
     const row = el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : ''));
     const b = el('button', '', c.title);
+    if (c.shared) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
     b.title = S.asking.has(c.id) ? `${c.title} (waiting for your answer)` : c.title;
     b.onclick = () => open(c.id);
     const more = iconButton('more', 'Rename or delete');
@@ -280,12 +303,16 @@ function chatMenu(c, row, anchor) {
     if (S.id === c.id) { S.id = null; await open(null); }
     refreshList();
   };
-  menu.replaceChildren(rename, del);
+  const share = el('button');
+  share.append(icon('share'), c.shared ? 'Stop sharing' : 'Share with Claude');
+  share.title = c.shared ? '' : 'Claude can then read this chat. What Claude reads leaves this PC.';
+  share.onclick = async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; $('shared').hidden = c.shared; controls(); } };
+  menu.replaceChildren(rename, share, del);
   menu.hidden = false;
   const r = (anchor.offsetParent ? anchor : row).getBoundingClientRect();
   menu.style.width = '210px';
   menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
-  menu.style.top = Math.min(r.bottom + 4, innerHeight - 115) + 'px';
+  menu.style.top = Math.min(r.bottom + 4, innerHeight - 160) + 'px';
 }
 
 /* ---------- Models ---------- */
@@ -368,7 +395,9 @@ function controls() {
   const tools = S.models.find(m => m.name === S.model)?.tools;
   $('web').hidden = !tools;
   $('web').setAttribute('aria-pressed', S.web);
-  $('foot').textContent = [tools && S.web ? 'The model runs on this PC. Its searches go to Exa, a web search service.' : '',
+  $('project').hidden = !tools || !X.data?.folders.length;
+  $('project').setAttribute('aria-pressed', S.project);
+  $('foot').textContent = [S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? 'The model runs on this PC. Its searches go to Exa, a web search service.' : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; }
@@ -382,6 +411,7 @@ $('new').onclick = () => open(null);
 $('search').oninput = drawList;
 $('think').onclick = () => { S.think = !S.think; remai.settings({ think: S.think }); controls(); };
 $('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
+$('project').onclick = () => { S.project = !S.project; remai.settings({ project: S.project }); controls(); };
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
@@ -407,7 +437,7 @@ $('thread').onclick = async e => {
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
   if (b.dataset.act === 'look') { showPanel(true); remai.settings({ panel: true }); inspect(node.message); }
-  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think, web: S.web }));
+  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ id: S.id, model: S.model, think: S.think, web: S.web, project: S.project && !$('project').hidden }));
   if (b.dataset.answer) { b.closest('.ask').inert = true; remai.decide(b.dataset.step, b.dataset.answer); }
 };
 
