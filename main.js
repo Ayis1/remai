@@ -141,6 +141,7 @@ app.whenReady().then(() => {
   handle('lessons', id => lessons([...store.items.values()].filter(c => c.job), id, rulesOf(id).data.settled));
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
+  handle('setCommands', (id, level) => projects.setCommands(id, level));
   handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
   handle('undoJob', id => {
     const c = store.get(id);

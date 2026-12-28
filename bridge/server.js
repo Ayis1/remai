@@ -216,6 +216,7 @@ const short = id => id.slice(0, 8);
 const about = id => {
   const l = jobs.look(id);
   const where = [l.parts > 1 && l.step && `"${l.step}"`, l.round > 1 && `round ${l.round}`, l.attempt > 1 && `attempt ${l.attempt}`].filter(Boolean).join(', ');
+  if (l.question?.user) return `Job ${short(id)} waits for the user, who has to say yes or no in RemAI, on the page of the job.\n${l.question.text}\nYou cannot answer this. Tell the user. Without an answer it goes on without that after half an hour.`;
   if (l.question) return `Job ${short(id)} waits for an answer. It asks:\n${l.question.text}${l.question.options?.length ? `\n${l.question.options.map(o => '- ' + o).join('\n')}` : ''}\nAnswer with follow_job and say, or ask the user. Without an answer it goes on by itself after half an hour.`;
   return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? 'waiting for its turn on the graphics card' : 'working')}${l.parts > 1 ? `, ${l.tools ? 'step' : 'part'} ${l.part} of ${l.parts}` : ''}${where ? ` (${where})` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
 };

@@ -106,6 +106,21 @@ class Work {
   took(text) { const p = print(text); if ((this.had ||= new Set()).has(p)) return; this.had.add(p); this.state.given = (this.state.given || 0) + text.length; }
   news() { return this.jobs.heard(this.job).map(m => { (this.w.said ||= []).push(m.text); this.w.said = this.w.said.slice(-5); return `[A note from ${m.by === 'claude' ? 'the assistant' : 'the user'} who gave you this task. It goes before what was said earlier:]\n${m.text}`; }); }
 
+  // Commands of its own, as far as the user lets the models of this project go. Only the user can say yes to one, never Claude.
+  terminal() {
+    const { jobs, job, state, w } = this, p = jobs.projects.at(this.home) || {}, allowed = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
+    const permit = async (line, why, pause) => {
+      if (w.alone) return 'That needs the yes of the user, and they are not there. Go on without it.';
+      const q = { text: `It wants to run this: ${line}\n${why}`, options: ['Yes', 'Always', 'No'], user: true, at: Date.now() }, had = state.question; state.question = q; state.doing = 'Waiting for a yes'; w.asks = q; this.save();
+      try {
+        await pause(async () => { while (!job.halt.signal.aborted && !q.answer && Date.now() - q.at < PATIENCE) { for (const m of jobs.heard(job)) if (m.by !== 'claude' && q.options.includes(m.text)) q.answer = m.text; else (w.said ||= []).push(m.text); await new Promise(r => setTimeout(r, 300)); } });
+      } finally { delete state.doing; delete w.asks; if (had) state.question = had; else delete state.question; job.since = Date.now(); this.save(); }
+      if (job.halt.signal.aborted) throw new Error('stopped'); if (!q.answer) { w.alone = true; return 'That needs the yes of the user, and nobody answered. Go on without it.'; }
+      if (q.answer === 'Always') { jobs.projects.setCheck(p.id, line, 'yes', 'you'); allowed.push(line); } return q.answer === 'No' ? 'The user said no to this. Go on without it.' : '';
+    };
+    return { level: p.commands || 'listed', allowed, permit, heard: () => { job.since = Date.now(); } };
+  }
+
   // The job waits for an answer and gives the graphics card back meanwhile.
   async question(text, options, pause) {
     const { jobs, job, state, w } = this; w.asked = { text, options: (options || []).map(String).slice(0, 6), at: Date.now() };
@@ -211,7 +226,7 @@ class Work {
       }
       w.round++; this.rec.tries = 1; this.save(); // a job that gets on is not given up because it was cut off a few times
       const desk = this.desk({ about: step.goal, write: true, folder: this.folder(), files: this.files, may: step.may_change || wish.may_change, fixed: !!step.check && !(step.change_tests ?? wish.change_tests), saved: () => this.store(),
-        commands: step.check ? [step.check] : [], check: () => run(`Running ${step.check}`) });
+        terminal: this.terminal(), commands: step.check ? [step.check] : [], check: () => run(`Running ${step.check}`) });
       const reply = await this.ask(this.brief(step, last), desk); if (job.stopped) return {};
       const said = reply.content.trim(), open = !said || reply.cut || /^\W*NOT DONE\b/mi.test(said); one.said = said.slice(0, 1500);
       if (said) w.notes.push(`Round ${w.round}: ${bothEnds(said, 1200)}`);

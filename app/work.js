@@ -188,9 +188,17 @@ function askedChecks(p) {
     return box;
   });
 }
+const RUNS = { listed: ['Only the ones I allowed', 'A model runs only what is allowed under Checks. An entry can end in * for anything that begins like it, such as npm run *.'], ask: ['Ask me first', 'A model may ask to run any command, and waits for your yes. Those you always allow stand under Checks.'], wide: ['Nearly everything', 'Commands run without asking, with your rights. RemAI still asks before one that reaches out of the project, goes to the internet, deletes files or changes git or Windows. It judges by the text of the command, so this is no wall.'] };
+function commandsRow(p, row) {
+  const now = RUNS[p.commands] ? p.commands : 'listed', pick = el('select'); pick.setAttribute('aria-label', 'Commands a model may run by itself');
+  for (const [k, [name]] of Object.entries(RUNS)) { const o = el('option', '', name); o.value = k; pick.append(o); } pick.value = now;
+  pick.onchange = async () => { await remai.setCommands(p.id, pick.value); loadProjects(); };
+  const r = row('Commands a model may run by itself', RUNS[now][1], pick); r.classList.add('picks'); return r;
+}
 function settingsPart(p) {
   const box = el('section', 'settings'), row = (name, about, end) => { const r = el('div', 'may'), words = el('div'); words.append(el('b', '', name), el('small', '', about)); r.append(words, end); return r; };
   box.append(modelsPart(p),
+    commandsRow(p, row),
     row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
     checksPart(p), rulesPart(p),
     row('This project in RemAI', p.linked ? 'Claude can send work from this folder.' : 'Claude cannot send work from here yet.', removeButtonOf(p)));
@@ -392,6 +400,7 @@ function sayBox(id, hint) {
 function questionBox(id, q) {
   const box = el('div', 'may asked question'), row = el('div', 'answers'); box.append(el('b', '', q.text));
   for (const o of q.options || []) { const b = el('button', 'chip', o); b.onclick = async () => { working(b, 'Sending'); await remai.sayToJob(id, o); }; row.append(b); }
+  if (q.user) { box.append(row, el('small', '', 'Only you can answer this, not Claude. Without an answer it goes on without the command after half an hour.')); return box; }
   row.append(sayBox(id, 'Your answer')); box.append(row, el('small', '', 'Claude can answer as well. Without an answer it goes on by itself after half an hour.')); return box;
 }
 /* ---------- Code, as lines taken out and put in ---------- */

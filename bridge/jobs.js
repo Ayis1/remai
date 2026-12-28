@@ -192,7 +192,7 @@ class Jobs {
     const from = Date.now(); let seen = 0, gone = 0, told = 0;
     for (;;) {
       let at = 0; try { at = fs.statSync(this.file(id)).mtimeMs; } catch { throw new Error('The user removed this job.'); }
-      if (at !== seen) { seen = at; const rec = this.record(id); if (rec?.over) { if (rec.error) throw new Error(rec.error); return rec.result; } if (rec?.work?.asked && this.look(id).question) return null; }
+      if (at !== seen) { seen = at; const rec = this.record(id); if (rec?.over) { if (rec.error) throw new Error(rec.error); return rec.result; } if ((rec?.work?.asked || rec?.work?.asks) && this.look(id).question) return null; }
       if (signal?.aborted || Date.now() - from > patience) return null;
       if (Date.now() - told > 5000) {
         const now = this.look(id); told = Date.now(); progress(now); if (now.question) return null;

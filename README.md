@@ -39,6 +39,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Check and repair, in any project**: after a change a command such as `npm test` runs, or the build and tests of an Unreal project, and the model may repair its work twice. Claude can only ask for a command. You allow it once, on the project's page.
 - **Catches work that only looks done**: a checked job may not change the tests or build settings next to the code, Claude is told whether the check failed before the change, and skipped tests, empty functions, missing assertions, switched-off warnings and large deletions are pointed out.
 - **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
+- **Commands with your rules**: under Settings on a project's page you choose how much a model may run by itself, in goals and in chats with Project on: only what you allowed (the default), ask you first, or nearly everything. In the last case RemAI still asks before a command that reaches out of the project, goes to the internet, deletes files, or changes git or Windows. What a command changed is found with git, shown, and can be undone. In a goal it keeps to the same limits as every other change. Only you can say yes, never Claude.
 - **Project rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents for the jobs they fit, and files the models may not change. Claude drafts them from the project's documents. You see every change on the project's page, and can edit or undo it.
 - **A model that goes in circles is stopped**: the same call with the same result, or one error after another, gets one hint and then an end. Work that makes progress is never cut short by this.
 - **Broken tool calls are repaired**: calls written as text, wrong names and wrong arguments.
@@ -78,7 +79,8 @@ For you, as a chat app:
 - `local_job` and `local_edit` see only the files they were given. Searches and goals can look around in the project. Only `local_web` has the web, and it does not see the project.
 - RemAI's own search never gets around a site that asks for a human, a login or a pause. It does not read PDF files; the backup can. Whether results fit a question is judged by the words in them.
 - Jobs cannot use your own keys for Exa and Tavily, because those are locked to the app. They use Exa without a key.
-- A goal cannot delete or rename files, and cannot run commands other than its check.
+- A goal cannot delete or rename files. A deletion by a command is taken back in a separate copy, and pointed out elsewhere.
+- Which commands need your yes is judged by their text. A program they start has your rights and can do more than its name says. Files that git ignores are not watched, and a command that does not end is stopped after 5 minutes.
 - A separate copy needs a git repository with a commit. Unreal projects that are built, very large repositories and those with submodules are worked on in their own folder.
 - Without a check nothing proves that a goal is reached: it ends when the model says so.
 - The signs of false success are patterns in the text. They can miss a trick, and can point at something harmless.
@@ -114,6 +116,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
 - `lib/rules.js`: the rules of each project, in `rules/<project>.json`, with who changed what and why. `lib/globs.js`: patterns for files.
 - `lib/library.js`, `lib/draft.js`, `lib/made.js`, `bridge/made.js`, `app/library.js`: finding connectors (official MCP registry) and skills (GitHub), and making your own. A home-made connector is a list of web requests kept as data, not a program.
+- `lib/commands.js`: commands a model runs by itself: what may run, what asks, and what they changed.
 - `lib/checks.js`: the commands that check a change, and the signs of false success. `lib/run.js`: runs a command to its end.
 - `bridge/work.js`: searches, goals and plans: rounds, attempts, steps, and bringing the result home. `lib/desk.js`: the tools such a job has. `lib/copy.js`: the separate copy.
 - `lib/circles.js`: notices circles. `lib/repair.js`: broken tool calls. `lib/memory.js`: long work. `lib/map.js`: the map. `lib/diff.js`: differences.
