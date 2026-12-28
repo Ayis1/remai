@@ -52,7 +52,7 @@ function browsePart(d) {
       row.append(info, b); out.push(row);
     }
   }
-  if (L.problem) out.push(el('p', 'bad', L.problem));
+  if (L.problem && !L.open) out.push(el('p', 'bad', L.problem));
   return out;
 }
 function foundConnector(e, d) {
@@ -77,6 +77,7 @@ function foundConnector(e, d) {
   if (shown.length < wanted.length) { const more = el('button', 'chip', plural(wanted.length - shown.length, 'more setting')); more.type = 'button'; more.onclick = () => { L.all = true; drawExtras(); }; line.append(more); }
   if (e.site) { const a = el('a', '', 'Read about it'); a.href = e.site; a.target = '_blank'; line.append(a); }
   form.append(line);
+  if (L.problem) form.append(el('p', 'bad', L.problem));
   form.onsubmit = async ev => {
     ev.preventDefault(); L.busy = e.id; L.problem = ''; drawExtras();
     try { await remai.addFound(e, e.name, L.values); L.open = null; L.done = `${e.title} is added. How it connected stands under Yours.`; } catch (err) { L.problem = said(err); }
