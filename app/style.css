@@ -48,7 +48,7 @@ input, textarea, pre, .md, .user > div, .note, .flow, .ask dd, .request, p.bad, 
 :is(button, label):hover > .plus { rotate: 90deg; }
 :is(button, label):hover > .search { rotate: -12deg; }
 :hover > .up { translate: 0 -2px; }
-:is(button):hover > .down { translate: 0 2px; }
+button:not(.chip):hover > .down { translate: 0 2px; } /* a chip rises itself, and its chevron rises with it */
 :hover > .moon { rotate: -15deg; }
 :hover > .sun { rotate: 45deg; }
 :hover > .retry { rotate: -60deg; }

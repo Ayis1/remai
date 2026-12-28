@@ -61,6 +61,8 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await text('#page'), /Work from Claude.*shows up here by itself/);
     assert.ok(await page.locator('#panel').isHidden() && await page.locator('#peek').isHidden(), 'no stats without a chat'); await page.keyboard.press('Control+i'); await page.keyboard.press('Control+2'); assert.equal(await page.textContent('#model-name'), 'alpha:1b');
     await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
+    const chevron = () => page.locator('#model').evaluate(b => b.querySelector('.down').getBoundingClientRect().y - b.getBoundingClientRect().y), still = await chevron();
+    await page.hover('#model'); await wait(500); assert.ok(Math.abs(await chevron() - still) < 0.1, 'the chevron rises with its button'); await page.mouse.move(0, 0);
 
     await ask('hello');
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
