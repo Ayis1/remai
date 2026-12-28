@@ -508,7 +508,7 @@ $('project').onclick = () => { S.project = !S.project; remai.settings({ project:
 function fitModels() {
   const menu = $('models'); if (menu.hidden) return;
   const box = $('composer').getBoundingClientRect(), above = box.top - 10 - 60, below = innerHeight - box.bottom - 10 - 12, under = below > above && menu.scrollHeight + 2 > above; // 60 is the bar at the top
-  menu.classList.toggle('under', under); menu.style.maxHeight = `${Math.max(120, Math.min(560, under ? below : above))}px`;
+  menu.classList.toggle('opens-down', under); menu.style.maxHeight = `${Math.max(120, Math.min(560, under ? below : above))}px`;
 }
 addEventListener('resize', fitModels);
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };

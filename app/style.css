@@ -420,7 +420,7 @@ button.text { padding: 0; color: var(--accent); font-size: 14px; font-weight: 50
 .pickrow:hover, .pickrow:focus-within { background: var(--sunken); }
 .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border-radius: 12px; text-align: left; }
 .pick:focus-visible { outline-offset: -3px; }
-#models.under { top: calc(100% + 10px); bottom: auto; }
+#models.opens-down { top: calc(100% + 10px); bottom: auto; }
 #models b { font-weight: 500; }
 #models kbd { margin-left: auto; }
 #models .tick { color: var(--accent); stroke-width: 3; }

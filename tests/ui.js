@@ -66,8 +66,8 @@ server.listen(0, '127.0.0.1', () => {
     models.push('delta:4b', 'epsilon:5b', 'zeta:6b'); // more models than fit above the field
     for (const [w, tall] of [[1100, 775], [1360, 800], [700, 440], [1360, 1000]]) {
       await h.app.evaluate(({ BrowserWindow }, [w, tall]) => BrowserWindow.getAllWindows()[0].setSize(w, tall), [w, tall]); await wait(300); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 6); await wait(250);
-      const at = await page.evaluate(() => { const m = document.querySelector('#models').getBoundingClientRect(), hit = y => !!document.elementFromPoint(m.x + 40, y)?.closest('#models'); return { top: m.top, over: innerHeight - m.bottom, high: m.height, seen: hit(m.top + 12) && hit(m.bottom - 12) }; });
-      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); if (tall === 775) await h.shot('46-models');
+      const at = await page.evaluate(() => { const m = document.querySelector('#models').getBoundingClientRect(), hit = y => !!document.elementFromPoint(m.x + 40, y)?.closest('#models'); return { top: m.top, over: innerHeight - m.bottom, high: m.height, seen: hit(m.top + 12) && hit(m.bottom - 12), column: new Set([...document.querySelectorAll('#models .pickrow')].map(r => r.getBoundingClientRect().x)).size === 1 }; });
+      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen && at.column, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); if (tall === 775) await h.shot('46-models');
       await page.locator('#models button').last().scrollIntoViewIfNeeded(); assert.ok(await page.locator('#models button').last().isVisible()); await page.keyboard.press('Escape');
     }
     models.length = 3; await h.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 800)); await wait(200); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 3); await page.keyboard.press('Escape');
