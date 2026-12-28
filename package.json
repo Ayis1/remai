@@ -9,7 +9,8 @@
     "start": "electron .",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
-    "test": "node tests/smoke.js"
+    "test": "node tests/ui.js",
+    "test:real": "node tests/real.js"
   },
   "dependencies": {
     "@highlightjs/cdn-assets": "^11.13.0",

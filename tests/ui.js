@@ -1,0 +1,161 @@
+// Every feature of the interface against a stand-in for Ollama, so it is fast
+// and exact. Usage: node tests/ui.js [path to Nook.exe]
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { harness } = require('./harness');
+
+const loaded = new Set();
+const calls = [];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const models = ['alpha:1b', 'beta:2b', 'gamma:3b'];
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c;
+  const b = body ? JSON.parse(body) : {};
+  calls.push([req.url, b]);
+  const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/version') return json({ version: 'test' });
+  if (req.url === '/api/tags') return json({ models: models.map((name, i) => ({ name, size: (i + 1) * 1e9, digest: name, details: { parameter_size: `${i + 1}B` } })) });
+  if (req.url === '/api/ps') return json({ models: [...loaded].map(name => ({ name, expires_at: new Date(Date.now() + 3e5).toISOString() })) });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'thinking'], parameters: 'temperature   1\ntop_k   20', details: { quantization_level: 'Q4_K_M', family: 'test' }, model_info: { 'general.parameter_count': 1e9, 'x.block_count': 32, 'x.context_length': 262144 } });
+  if (req.url === '/api/generate') {
+    if (b.keep_alive === 0) loaded.delete(b.model); else { await wait(500); loaded.add(b.model); }
+    return json({ done: true });
+  }
+  if (req.url === '/api/chat') {
+    loaded.add(b.model);
+    let gone = false; res.on('close', () => { gone = true; });
+    const slow = /slow/.test(b.messages.at(-1).content);
+    const token = async (key, t, p, extra = {}) => {
+      if (gone) return;
+      res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...(key ? { [key]: t } : {}) }, done: false,
+        logprobs: [{ token: t, logprob: Math.log(p), top_logprobs: [{ token: t, logprob: Math.log(p) }, { token: ' other', logprob: Math.log((1 - p) || 1e-9) }] }], ...extra }) + '\n');
+      await wait(slow ? 60 : 12);
+    };
+    await wait(150);
+    const think = b.think ? 100 : 0;
+    for (let i = 0; i < think; i++) await token('thinking', i % 10 ? ' idea' : ' **step**', i % 7 ? 0.98 : 0.4);
+    if (think) { await token(null, '\n\n', 1); await token(null, '</think>', 1); }
+    for (let i = 0; i < 100; i++) await token('content', ` word${i}`, 0.9);
+    if (!gone) res.end(JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', total_duration: 3e9, load_duration: 5e8, prompt_eval_count: 40, prompt_eval_cached_count: 10, prompt_eval_duration: 1e8, eval_count: think + (think ? 102 : 100), eval_duration: 2e9 }) + '\n');
+    return;
+  }
+  res.statusCode = 404; json({ error: 'unknown' });
+});
+
+server.listen(0, '127.0.0.1', () => {
+  const h = harness({ NOOK_OLLAMA: `http://127.0.0.1:${server.address().port}` });
+  h.run(async () => {
+    let page = await h.start();
+    const { step } = h;
+    const until = (...a) => h.until(...a), finished = (...a) => h.finished(...a), ask = t => h.ask(t);
+    const text = s => page.locator(s).last().textContent();
+    await until(() => document.querySelector('#model-name').textContent === 'alpha:1b');
+    assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
+
+    await ask('hello');
+    await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
+    assert.ok(await page.locator('.reply .thought').evaluate(d => d.open), 'thinking is open while it streams');
+    assert.match(await text('#panel-body'), /Speed right now/);
+    await wait(400);
+    assert.equal(await page.evaluate(() => document.querySelector('#panel-body').scrollTop), 0, 'the panel stays where the reader left it');
+    await finished();
+    assert.match(await text('.thought summary'), /Thought for .* 101 tokens/);
+    assert.equal(await page.locator('.thought strong').count(), 10, 'thinking is formatted');
+    const stats = await text('#panel-body');
+    for (const want of [/101tokens per second/, /6,060tokens per minute/, /Loading the model500 ms/, /Read by the model40/, /Written202/, /Thinking101/, /Answer100/, /Hidden control tokens1/, /242 of 16,384/, /1\.00 billion/, /262,144 tokens/, /temperature1/])
+      assert.match(stats, want);
+    assert.ok(await page.locator('.spark path.line').count(), 'speed curve');
+    step('thinking and stats');
+
+    await until(() => /Processor/.test(document.querySelector('#panel-body').textContent));
+    step('PC readings');
+
+    await page.click('[data-tab=tokens]');
+    assert.equal(await page.locator('.tok').count(), 202);
+    assert.equal(await page.locator('.flow h3').count(), 2);
+    await page.locator('.tok').first().hover();
+    assert.match(await text('.odds'), /Token 1 · thinking.*40% sure.*␣other60%/);
+    step('every token with its odds');
+    await page.click('[data-tab=raw]');
+    const raw = await text('#panel-body');
+    assert.match(raw, /"content": "hello"/); assert.match(raw, /"eval_count": 202/);
+    step('raw request and report');
+    await page.click('[data-tab=stats]');
+
+    // Switching
+    await page.keyboard.press('Control+2');
+    assert.equal(await page.textContent('#model-name'), 'beta:2b');
+    await page.waitForSelector('#ready.loading'); await page.waitForSelector('#ready.on');
+    assert.deepEqual([...loaded], ['beta:2b'], 'the old model made room');
+    await ask('and now');
+    await finished();
+    assert.equal(calls.findLast(c => c[0] === '/api/chat')[1].messages.length, 3, 'the new model gets the whole chat');
+    assert.match(await text('.switched'), /Switched to beta:2b/);
+    step('switch model inside a chat');
+
+    await page.keyboard.press('Control+3'); await page.keyboard.press('Control+1'); await page.keyboard.press('Control+3'); await page.keyboard.press('Control+1');
+    await page.waitForSelector('#ready.on'); await wait(1200);
+    assert.deepEqual([...loaded], ['alpha:1b'], 'only the last pick stays loaded');
+    step('rapid switching');
+
+    await page.click('#new');
+    await ask('slow please');
+    await until(() => document.querySelectorAll('.reply.live').length && document.querySelector('.thought .md').textContent.length > 20);
+    await page.keyboard.press('Control+2');
+    await wait(900);
+    assert.ok(loaded.has('alpha:1b'), 'a model that is writing is not unloaded');
+    await page.locator('.item > button:first-child').nth(1).click();
+    await until(() => document.querySelectorAll('.reply').length === 2);
+    await page.locator('.item > button:first-child').first().click();
+    await page.click('[data-tab=tokens]');
+    await until(() => document.querySelectorAll('.tok').length > 30);
+    const live = await page.evaluate(() => [P.trace.tokens.length, live.message.thinking.split(/ /).length - 1]);
+    assert.ok(Math.abs(live[0] - live[1]) <= 1, `no lost or doubled tokens: ${live}`);
+    await page.keyboard.press('Escape');
+    await finished();
+    step('switch during a reply, leave and come back');
+    await page.click('[data-tab=stats]');
+
+    await page.keyboard.press('Control+m');
+    await page.waitForSelector('#models:not([hidden])');
+    assert.match(await text('#models'), /tokens\/s here/);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    assert.equal(await page.textContent('#model-name'), 'gamma:3b');
+    step('picker by keyboard');
+
+    // Look behind an older reply
+    await page.locator('.item > button:first-child').nth(1).click();
+    await until(() => document.querySelectorAll('.reply').length === 2);
+    await page.locator('.reply').first().hover();
+    await page.locator('[data-act=look]').first().click();
+    await until(() => document.querySelector('.reply').classList.contains('seen'));
+    await page.click('.thought >> nth=0 >> summary');
+    await page.keyboard.press('Control+i');
+    assert.ok(await page.locator('#panel').isHidden());
+    await h.app.close();
+
+    page = await h.start();
+    await until(() => document.querySelectorAll('.item').length === 2);
+    assert.ok(await page.locator('#panel').isHidden(), 'remembers the closed panel');
+    await page.locator('.item > button:first-child').nth(1).click();
+    await page.waitForSelector('.reply');
+    assert.ok(!await page.locator('.thought').first().evaluate(d => d.open), 'remembers folded thinking');
+    await page.keyboard.press('Control+i');
+    await until(() => /Written202/.test(document.querySelector('#panel-body').textContent));
+    assert.match(await text('#panel-body'), /All time/);
+    step('everything survives a restart');
+
+    const traces = () => fs.readdirSync(path.join(h.data, 'traces')).length;
+    const had = traces();
+    await page.locator('.item').nth(1).click({ button: 'right' });
+    await page.locator('#ctx button', { hasText: 'Delete' }).click();
+    await page.locator('#ctx button', { hasText: 'Delete for good?' }).click();
+    await until(() => document.querySelectorAll('.item').length === 1);
+    assert.equal(traces(), had - 2, 'traces go with their chat');
+    step('delete removes the recordings');
+    await h.app.close();
+    assert.deepEqual(h.problems, []);
+  });
+});

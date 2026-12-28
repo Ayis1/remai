@@ -7,6 +7,7 @@ const el = (tag, cls, text) => {
 };
 const icon = d => { const t = el('template'); t.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`; return t.content.firstChild; };
 const ICONS = {
+  look: '<path d="M3 13h4l3-8 4 14 3-6h4"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15H4V6a2 2 0 0 1 2-2h9v1"/>',
   check: '<path d="m5 13 4 4L19 7"/>',
   retry: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500"/>',
@@ -19,7 +20,8 @@ const S = {
   list: [],
   models: [],
   model: null,
-  think: false,
+  think: true,
+  showThought: true,
   busy: new Set(),     // conversations that are answering
   drafts: new Map(),
   pull: null
@@ -61,9 +63,11 @@ function iconButton(act, label) {
 function replyNode(m, writing) {
   const node = el('div', 'reply');
   const thought = el('details', 'thought');
-  thought.append(el('summary'), el('div'));
+  thought.append(el('summary'), el('div', 'md'));
+  thought.open = S.showThought;
+  thought.firstChild.onclick = () => { S.showThought = !thought.open; nook.settings({ showThought: S.showThought }); };
   const actions = el('div', 'actions');
-  actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again'), el('span'));
+  actions.append(iconButton('copy', 'Copy'), iconButton('retry', 'Answer again with the chosen model'), iconButton('look', 'Look behind this reply'), el('span'));
   node.append(thought, el('div', 'wait'), el('div', 'md'), el('div', 'note'), actions);
   updateReply(node, m, writing);
   return node;
@@ -73,15 +77,18 @@ function updateReply(node, m, writing) {
   const [thought, wait, body, note, actions] = node.children;
   node.classList.toggle('live', !!writing);
   thought.hidden = !m.thinking;
-  thought.firstChild.textContent = writing && !m.content ? 'Thinking' : 'Thought process';
-  if (thought.lastChild.textContent !== m.thinking) thought.lastChild.textContent = m.thinking || '';
-  wait.hidden = !writing || !!m.content;
-  wait.textContent = m.thinking ? 'Thinking it through' : S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
+  const st = m.stats;
+  thought.firstChild.textContent = writing && !m.content ? 'Thinking'
+    : st?.thinking ? `Thought for ${fmt.s(st.thinkMs)} · ${fmt.n(st.thinking)} tokens` : 'Thought process';
+  if (m.thinking && node.thought !== m.thinking) { markdown(thought.lastChild, m.thinking); node.thought = m.thinking; }
+  wait.hidden = !writing || !!m.content || !!m.thinking;
+  wait.textContent = S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`;
   if (node.shown !== m.content) { markdown(body, m.content); node.shown = m.content; }
   note.className = 'note' + (m.error ? ' bad' : '');
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : !m.content ? 'The model gave no answer.' : '');
   note.hidden = !note.textContent;
-  actions.lastChild.textContent = m.model + (m.seconds ? ` · ${Math.round(m.tokens / m.seconds)} tokens/s` : '');
+  const speed = st?.perSecond ?? (m.seconds ? m.tokens / m.seconds : null);
+  actions.lastChild.textContent = [m.model, speed && `${fmt.speed(speed)} tokens/s`, st && `${fmt.n(st.tokens)} tokens`, st && fmt.s(st.totalMs)].filter(Boolean).join(' · ');
 }
 
 function showChat() {
@@ -91,7 +98,12 @@ function showChat() {
   document.title = c ? `${c.title} - Nook` : 'Nook';
   const nodes = [];
   live = null;
+  let previous = null;
   c?.messages.forEach((m, i) => {
+    if (m.role === 'assistant') {
+      if (previous && previous !== m.model) nodes.push(el('div', 'switched', `Switched to ${m.model}`));
+      previous = m.model;
+    }
     if (m.role === 'user') {
       const row = el('div', 'user'); row.append(el('div', '', m.content)); nodes.push(row);
     } else {
@@ -105,6 +117,7 @@ function showChat() {
   $('thread').replaceChildren(...nodes);
   toBottom();
   controls();
+  inspect(c?.messages.findLast(m => m.role === 'assistant'));
 }
 
 /* ---------- Scrolling: follow the text unless the reader moved up ---------- */
@@ -158,6 +171,13 @@ function begin(chat) {
 
 nook.onEvent(e => {
   if (e.type === 'pull') { S.pull = e; drawModels(); return; }
+  if (e.type === 'loading') {
+    P.loading = e.on ? { model: e.model, since: Date.now() } : P.loading?.model === e.model ? null : P.loading;
+    if (e.problem) { $('notice').textContent = `${e.model} could not be loaded. ${e.problem}`; $('notice').hidden = false; }
+    refreshModels();
+    return;
+  }
+  panelEvent(e);
   if (e.type === 'delta') {
     if (S.id !== e.id || !S.chat || !live) return;
     live.message.content += e.text;
@@ -172,7 +192,7 @@ nook.onEvent(e => {
       if (keep) toBottom();
       controls();
     }
-    refreshList(); refreshModels();
+    refreshList(); refreshModels(); loadDetails();
   }
 });
 
@@ -249,6 +269,7 @@ function chatMenu(c, row, anchor) {
 }
 
 /* ---------- Models ---------- */
+const speedOf = name => { const t = P.totals[name]; return t?.writeMs ? ` · ${fmt.speed(t.tokens / (t.writeMs / 1000))} tokens/s here` : ''; };
 const gb = n => (n / 1e9).toFixed(1) + ' GB';
 
 async function refreshModels() {
@@ -258,25 +279,34 @@ async function refreshModels() {
 }
 
 function pick(name) {
+  $('models').hidden = true;
+  $('input').focus();
+  if (name !== S.model || !S.models.find(m => m.name === name)?.loaded) nook.prepare(name);
   S.model = name;
   nook.settings({ model: name });
-  $('models').hidden = true;
-  controls(); $('input').focus();
+  $('notice').hidden = true;
+  controls(); loadDetails();
 }
 
-function openModels() { $('models').hidden = false; controls(); drawModels(); refreshModels(); }
+function openModels() {
+  $('models').hidden = false;
+  loadDetails(); controls(); drawModels(); refreshModels();
+  $('models').querySelector('button')?.focus();
+}
 
 function drawModels() {
   const menu = $('models');
   if (menu.hidden) return;
   const typed = menu.querySelector('input')?.value || '';
   const typing = document.activeElement === menu.querySelector('input');
-  const out = S.models.map(m => {
+  const focused = [...menu.children].indexOf(document.activeElement);
+  const out = S.models.map((m, i) => {
     const b = el('button');
     const label = el('span');
     label.append(el('b', '', m.name), document.createElement('br'),
-      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${m.loaded ? ' · in memory' : ''}`));
+      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ' · in memory' : ''}`));
     b.append(label);
+    if (i < 9) b.append(el('kbd', '', `Ctrl ${i + 1}`));
     if (m.name === S.model) { const t = icon(ICONS.check); t.classList.add('tick'); b.append(t); }
     b.onclick = () => pick(m.name);
     return b;
@@ -307,6 +337,7 @@ function drawModels() {
   }
   menu.replaceChildren(...out);
   if (typing) menu.querySelector('input')?.focus();
+  else if (focused >= 0) menu.children[focused]?.focus();
 }
 
 async function download(name) {
@@ -324,6 +355,8 @@ function controls() {
   $('send').disabled = !busy && !$('input').value.trim();
   $('send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
   $('model-name').textContent = S.model || 'Choose a model';
+  $('ready').className = P.loading?.model === S.model ? 'loading' : S.models.find(m => m.name === S.model)?.loaded ? 'on' : '';
+  $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
   $('think').setAttribute('aria-pressed', S.think);
@@ -341,6 +374,14 @@ $('think').onclick = () => { S.think = !S.think; nook.settings({ think: S.think 
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => nook.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
+const togglePanel = () => { showPanel(!P.open); nook.settings({ panel: P.open }); };
+$('peek').onclick = togglePanel;
+$('models').onkeydown = e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...$('models').querySelectorAll('button, input')];
+  items.at((items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)) % items.length).focus();
+};
 
 async function copied(button, text) {
   await navigator.clipboard.writeText(text);
@@ -354,6 +395,7 @@ $('thread').onclick = async e => {
   const node = b.closest('.reply');
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
+  if (b.dataset.act === 'look') { showPanel(true); nook.settings({ panel: true }); inspect(node.message); }
   if (b.dataset.act === 'retry' && S.model) begin(await nook.retry({ id: S.id, model: S.model, think: S.think }));
 };
 
@@ -367,11 +409,14 @@ document.addEventListener('keydown', e => {
     if (!$('models').hidden || !$('ctx').hidden) { $('models').hidden = $('ctx').hidden = true; controls(); }
     else if (S.busy.has(S.id)) nook.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); open(null); }
+  else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
+  else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
+  else if (e.ctrlKey && k >= '1' && k <= '9') { const m = S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
   else if (e.ctrlKey && k === 'b') { e.preventDefault(); toggleSide(); }
   else if (e.ctrlKey && k === 'k') { e.preventDefault(); document.body.classList.remove('no-side'); $('search').focus(); }
 });
 
-/* ---------- Start ---------- */
+/* ---------- Connecting to Ollama ---------- */
 async function connect() {
   const n = $('notice');
   const slow = setTimeout(() => { n.textContent = 'Starting Ollama.'; n.hidden = false; }, 700);
@@ -387,11 +432,3 @@ async function connect() {
   }
   await refreshModels();
 }
-(async () => {
-  const prefs = await nook.settings();
-  S.think = !!prefs.think;
-  S.model = prefs.model || null;
-  if (prefs.side === false) document.body.classList.add('no-side');
-  showChat(); grow(); refreshList(); connect();
-  $('input').focus();
-})();

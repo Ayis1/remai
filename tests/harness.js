@@ -1,0 +1,36 @@
+// Shared by both tests: starts the app in a throwaway data folder.
+const { _electron } = require('playwright-core');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const shots = path.join(__dirname, 'shots');
+
+function harness(extraEnv = {}) {
+  fs.mkdirSync(shots, { recursive: true });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nook-test-'));
+  const env = { ...process.env, NOOK_DATA: data, ...extraEnv };
+  const packed = process.argv[2];
+  // Windows pauses drawing in covered windows, which would stall the waits.
+  const args = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'];
+  const h = { problems: [], data, step: n => console.log('ok -', n) };
+  h.start = async () => {
+    h.app = await _electron.launch(packed
+      ? { executablePath: path.resolve(packed), args, env }
+      : { executablePath: require('electron'), args: [root, ...args], env });
+    const page = h.page = await h.app.firstWindow();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', e => h.problems.push(e.message));
+    page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
+    h.until = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+    h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
+    h.ask = async text => { await page.fill('#input', text); await page.keyboard.press('Enter'); await page.waitForSelector('.reply'); };
+    h.shot = async (name, scheme = 'dark') => { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
+    return page;
+  };
+  h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true }); console.log('all passed'); process.exit(0); })
+    .catch(async e => { console.error('FAILED', e, h.problems); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
+  return h;
+}
+module.exports = { harness };

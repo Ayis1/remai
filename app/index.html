@@ -17,6 +17,8 @@
   <header class="bar drag">
     <button id="toggle" class="icon" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M10 5v14"/></svg></button>
     <h1 id="title"></h1>
+    <span class="grow"></span>
+    <button id="peek" class="icon" aria-pressed="true" title="Show or hide what the model is doing (Ctrl I)" aria-label="Show or hide what the model is doing"><svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
   </header>
   <div id="scroll"><div id="thread" role="log"></div></div>
   <div id="dock">
@@ -27,7 +29,7 @@
       <div class="tools">
         <button id="think" class="chip" aria-pressed="false" title="Let the model reason before it answers. Slower, better on hard questions."><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1-1 1.500V17h-5v-.5c0-.5-.4-1-1-1.500z"/></svg>Think</button>
         <span class="grow"></span>
-        <button id="model" class="chip" aria-haspopup="true" aria-expanded="false"><span id="model-name">No model</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+        <button id="model" class="chip" aria-haspopup="true" aria-expanded="false" title="Switch model (Ctrl M, or Ctrl 1 to 9)"><i id="ready"></i><span id="model-name">No model</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
         <button id="send" aria-label="Send"><svg class="go" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="halt" viewBox="0 0 24 24"><rect class="fill" x="7" y="7" width="10" height="10" rx="2"/></svg></button>
       </div>
       <div id="models" class="menu" hidden></div>
@@ -36,10 +38,17 @@
   </div>
   <button id="down" class="icon" aria-label="Go to the latest message" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
 </main>
+<aside id="panel" aria-label="Behind the curtains">
+  <div class="bar drag"><span id="tabs" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="raw">Raw</button></span></div>
+  <div id="panel-body"></div>
+</aside>
 <div id="ctx" class="menu" hidden></div>
 <script src="../node_modules/marked/lib/marked.umd.js"></script>
 <script src="../node_modules/dompurify/dist/purify.min.js"></script>
 <script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+<script src="measure.js"></script>
 <script src="app.js"></script>
+<script src="inspect.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

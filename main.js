@@ -4,12 +4,13 @@ const path = require('path');
 const { Store } = require('./lib/store');
 const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
+const { Machine } = require('./lib/machine');
 
 if (process.env.NOOK_DATA) app.setPath('userData', process.env.NOOK_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.nook');
 
-let win, store, ollama, chats;
+let win, store, ollama, chats, machine;
 
 const overlay = () => ({
   color: '#00000000',
@@ -19,7 +20,7 @@ const overlay = () => ({
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 800, minWidth: 560, minHeight: 440,
+    width: 1360, height: 800, minWidth: 560, minHeight: 440,
     title: 'Nook',
     icon: path.join(__dirname, 'app', 'icon.ico'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#161a18' : '#fbfcfb',
@@ -47,6 +48,7 @@ app.on('before-quit', e => {
   e.preventDefault();
   cleaned = true;
   chats.stopAll();
+  machine.stop();
   Promise.race([ollama.unloadUsed(), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
 });
 
@@ -57,6 +59,8 @@ app.whenReady().then(() => {
   chats = new Chats(store, ollama, event => {
     if (win && !win.isDestroyed()) win.webContents.send('event', event);
   });
+
+  machine = new Machine(chats.emit);
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   handle('status', () => ollama.ensureRunning());
@@ -71,6 +75,11 @@ app.whenReady().then(() => {
   handle('send', req => chats.send(req));
   handle('retry', req => chats.retry(req));
   handle('stop', id => chats.stop(id));
+  handle('prepare', model => chats.prepare(model));
+  handle('trace', id => chats.trace(id));
+  handle('details', model => ollama.details(model));
+  handle('totals', () => store.totals);
+  handle('watch', on => machine.watch(on));
   handle('settings', patch => store.settings(patch));
 
   createWindow();
