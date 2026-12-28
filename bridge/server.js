@@ -37,7 +37,8 @@ tool('local_edit', {
   description: 'Like local_job, but the model on the user\'s PC changes the files itself, to save tokens on routine edits: renames, comments, boilerplate, simple repeated changes, small well-described functions, tests. Works only on files you name inside the current project. You get the exact changes back: read them, build or test as usual, and correct what is wrong. Nothing is written when the model\'s changes do not fit. The user sees every change in RemAI and can undo it. Do not edit the same files while it runs.',
   inputSchema: object({
     task: { type: 'string', description: 'Exactly what to change, and what must stay as it is' },
-    files: { type: 'array', items: { type: 'string' }, description: 'Files or patterns that may be changed' },
+    files: { type: 'array', items: { type: 'string' }, description: 'Files or patterns that may be changed. To show the model only the lines it needs: a.cpp:10-40,80-95' },
+    look_at: { type: 'array', items: { type: 'string' }, description: 'Files or lines it needs to read but may not change, written the same way' },
     new_files: { type: 'array', items: { type: 'string' }, description: 'Paths of files it may create' },
     each: { type: 'boolean', description: 'Do the task for every file separately' },
     check: { type: 'string', enum: ['build', 'test'], description: 'For an Unreal project: build it after the change, or build and run its tests. The model gets the errors and may repair its work twice. Not while the game or editor is open, or while someone else is changing the same project' },

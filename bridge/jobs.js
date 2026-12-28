@@ -48,18 +48,22 @@ class Jobs {
     return turn;
   }
 
-  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, check, new_files = [] }) {
+  async prepare({ task, files = [], each = false, kind = 'general', model, title, thread, change = false, check, new_files = [], look_at = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name);
     model = model || this.defaultModel(kind) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
-    const paths = [...new Set(files.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))];
-    if (files.length && !paths.length) throw new Error('No shared file fits that.');
-    const read = paths.map(f => this.shared.read(f));
-    const room = ROOM - task.length;
-    if (room < 4000) throw new Error('The task is too long. Put the material in a file and pass its path.');
-    const size = read.reduce((n, f) => n + f.text.length, 0);
-    const rounds = each || size > room ? read.flatMap(f => pieces(f, room)).map(f => [f]) : [read];
+    // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95
+    const open = list => [...new Set(list.flatMap(f => (/[*?]/.test(f) ? this.shared.find(f, 60) : [f])))].map(f => {
+      const [, name, lines] = /^(.*?)(?::(\d+-\d+(?:,\d+-\d+)*))?$/.exec(f), whole = this.shared.read(name);
+      return { ...whole, parts: lines ? slices(whole, lines) : [whole] };
+    });
+    const read = open(files), beside = open(look_at).flatMap(f => f.parts).map(f => ({ ...f, label: `${f.label || f.path} (only to read, may not be changed)` }));
+    if (files.length && !read.length) throw new Error('No shared file fits that.');
+    const room = ROOM - task.length - beside.reduce((n, f) => n + f.text.length, 0);
+    if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
+    const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + f.text.length, 0);
+    const rounds = (each || size > room ? shown.flatMap(f => pieces(f, room)).map(f => [f]) : [shown]).map(part => [...part, ...beside]);
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
     let edits = null;
@@ -76,7 +80,7 @@ class Jobs {
         return full;
       });
       if (!read.length && !fresh.length) throw new Error('Pass the files to change.');
-      edits = new Edits(read.map(f => ({ ...f, path: allowed(f.path) })), fresh);
+      edits = new Edits(read.map(f => ({ path: allowed(f.path), text: f.text })), fresh);
     }
     const game = check ? unreal.find((this.projects.at(this.from.folder) || {}).folder || this.from.folder) : null;
     if (check && !game) throw new Error('This project is not an Unreal project, so it cannot be built here. Leave check out.');
@@ -138,7 +142,7 @@ class Jobs {
           }
           if (wrong.length) { problem = `The model's changes did not fit, so no file was changed. ${wrong[0].split('\n')[0]}`; break; }
         }
-        const name = part.length === 1 && rounds.length > 1 ? `## ${part[0].label || part[0].path}\n` : '';
+        const name = rounds.length > 1 ? `## ${part[0].label || part[0].path}\n` : '';
         out.push(name + (reply.content.trim() || '(no answer)') + (reply.cut ? '\n[cut off at the length limit]' : ''));
         state.finished = out.length;
       }
@@ -180,6 +184,12 @@ class Jobs {
 }
 
 const state = c => c.job;
+// The lines asked for, each piece with its place in the file.
+const slices = (f, lines) => lines.split(',').map(l => {
+  const all = f.text.split('\n'), [a, b] = l.split('-').map(Number);
+  if (a < 1 || b < a || a > all.length) throw new Error(`${f.path} has ${all.length} lines, so lines ${l} are not in it.`);
+  return { path: f.path, label: `${f.path}, lines ${a} to ${Math.min(b, all.length)}`, text: all.slice(a - 1, b).join('\n') };
+});
 // Cuts a long file at line ends.
 function pieces(f, room) {
   if (f.text.length <= room) return [f];
