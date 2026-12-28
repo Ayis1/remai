@@ -34,7 +34,7 @@ tool('local_job', {
   const r = await jobs.run(a, (i, total, name) => { if (token != null) ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken: token, progress: i, total, message: name } }).catch(() => {}); });
   const show = r.saved ? 600 : SHOW;
   return [`Written by ${r.model} on the user's PC. Not checked.`, r.text.slice(0, show) + (r.text.length > show ? '\n[...]' : ''),
-    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && `The rest: shared_chats with id ${r.id} and from ${show}`, r.stopped && 'The user stopped the job.', r.problem && `It broke off: ${r.problem}`,
+    [r.saved && `Saved to ${r.saved}`, r.text.length > show && !r.saved && `The rest: shared_chats with id ${r.id} and from ${show}`, r.stopped && 'The user stopped the job.', r.swapped, r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`].filter(Boolean).join('\n')].join('\n\n');
 });
 

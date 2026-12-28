@@ -19,6 +19,7 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
   const b = JSON.parse(body), last = b.messages.at(-1).content; sent.push(b);
+  if (/HANG/.test(last) && (b.model === 'code:2b' || /ALL/.test(last))) return; // never answers
   let gone = false; res.on('close', () => { gone = true; });
   const out = o => gone || res.write(JSON.stringify(o) + '\n');
   const call = /^CALL (\S+) (.*)$/m.exec(b.messages.findLast(m => m.role === 'user').content);
@@ -46,7 +47,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(await page.locator('#project').isVisible());
 
     const claude = new Client({ name: 'claude', version: '1' });
-    await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data } }));
+    await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
     assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'shared_chats', 'share_note']);
 
@@ -105,6 +106,10 @@ server.listen(0, '127.0.0.1', () => {
     await page.locator('.picks select').nth(1).selectOption('code:2b'); await until(async () => (await remai.settings()).codeModel === 'code:2b');
     assert.match(await use('local_job', { task: 'x', code: true }), /Written by code:2b/); assert.match(await use('local_job', { task: 'x' }), /Written by tool:1b/);
     step('code jobs use the model chosen for them');
+    r = await use('local_job', { task: 'HANG', code: true }); assert.match(r, /Written by tool:1b.*w0 w1 w2.*code:2b got stuck/s);
+    assert.match(await use('local_job', { task: 'HANG ALL', code: true }), /^ERROR The model got stuck/);
+    assert.match(await use('local_job', { task: 'fine' }), /w0 w1 w2/);
+    step('a stuck model is let go, and the lighter one takes over');
     await claude.close(); await h.app.close();
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(h.problems, []);
