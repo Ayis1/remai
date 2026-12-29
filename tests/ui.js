@@ -87,6 +87,7 @@ server.listen(0, '127.0.0.1', () => {
     await wait(400);
     assert.equal(await page.evaluate(() => document.querySelector('#panel-body').scrollTop), 0, 'the panel stays where the reader left it');
     await finished();
+    { const way = () => page.$eval('.thought .line .down', n => getComputedStyle(n).translate), line = page.locator('.thought .line').first(), folded = !await page.locator('.thought.open').count(); await line.hover(); await page.waitForTimeout(350); assert.equal(await way(), folded ? '2px' : '0px 2px', 'the arrow moves the way it points'); }
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.reply .alive')].filter(b => b.checkVisibility()).length), 0, 'it rests when the reply is done');
     assert.match(await text('.thought .line'), /Thought for .*101 tokens/); assert.ok(!await page.locator('.thought .md').isVisible(), 'folds when it is done');
     await page.click('.thought .line'); assert.ok(await page.locator('.thought .md').evaluate(d => d.clientHeight === d.scrollHeight && d.textContent.split('idea').length === 91), 'opens to every word');

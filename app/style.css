@@ -236,7 +236,7 @@ main .bar { padding: 0 14px; gap: 12px; }
 .thought .line { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 0; color: var(--soft); text-align: left; }
 .thought .line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thought .line .i { width: 15px; height: 15px; rotate: -90deg; }
-.thought.open .line .i { rotate: 0deg; }
+.thought.open .line .i { rotate: 0deg; } .thought:not(.open) .line:hover > .down { translate: 2px 0; } /* the way it points */
 .thought .line:hover { color: var(--text); }
 .thought.over .alive { display: none; }
 .thought.over time { opacity: 0; transition: opacity .15s; } .thought.over .line:is(:hover, :focus-visible) time, .thought.over.open time { opacity: 1; }
