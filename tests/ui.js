@@ -35,15 +35,15 @@ const server = http.createServer(async (req, res) => {
     loaded.add(b.model);
     let gone = false; res.on('close', () => { gone = true; });
     const slow = /slow/.test(b.messages.at(-1).content);
-    const token = async (key, t, p, extra = {}) => {
+    const token = async (key, t, p, extra = {}, pause = slow ? 60 : 12) => {
       if (gone) return;
       res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...(key ? { [key]: t } : {}) }, done: false,
         logprobs: [{ token: t, logprob: Math.log(p), top_logprobs: [{ token: t, logprob: Math.log(p) }, { token: ' other', logprob: Math.log((1 - p) || 1e-9) }] }], ...extra }) + '\n');
-      await wait(slow ? 60 : 12);
+      if (pause) await wait(pause);
     };
     await wait(150);
     const think = b.think ? 100 : 0;
-    for (let i = 0; i < think; i++) await token('thinking', i % 10 ? ' idea' : ' **step**', i % 7 ? 0.98 : 0.4);
+    for (let i = 0; i < think; i++) await token('thinking', i % 10 ? ' idea' : ' **step**', i % 7 ? 0.98 : 0.4, {}, (i + 2) % 10 < 3 ? 0 : undefined); // words around a bold one come at once
     if (think) { await token(null, '\n\n', 1); await token(null, '</think>', 1); }
     for (let i = 0; i < 100; i++) await token('content', ` word${i}`, 0.9);
     if (!gone) res.end(JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', total_duration: 3e9, load_duration: 5e8, prompt_eval_count: 40, prompt_eval_cached_count: 10, prompt_eval_duration: 1e8, eval_count: think + (think ? 102 : 100), eval_duration: 2e9 }) + '\n');

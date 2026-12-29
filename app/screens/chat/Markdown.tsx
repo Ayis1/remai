@@ -27,7 +27,7 @@ export const Coloured = ({ name, text, lang }: { name: string; text: string; lan
 /* ---------- New words fade in ---------- */
 const FADE = 450;
 interface Arrived { total: number; seen: { from: number; at: number }[] }
-// Words that arrived in the last moment are wrapped. They keep the time they came, so drawing them again does not start them anew.
+// Words that arrived in the last moment are wrapped. They keep the time and the place they came, so drawing them again does not start them anew.
 function markNew(node: HTMLElement, memory: Arrived) {
   const now = performance.now(), total = node.textContent!.length, { seen } = memory;
   if (total > memory.total) seen.push({ from: memory.total, at: now });
@@ -43,7 +43,7 @@ function markNew(node: HTMLElement, memory: Arrived) {
       const a = Math.max(start, s.from), b = Math.min(end, seen[i + 1]?.from ?? Infinity);
       if (a >= b) return;
       const span = document.createElement('span');
-      span.dataset.new = String(s.at); span.textContent = n.data.slice(a - start, b - start);
+      span.dataset.new = String(s.at); span.dataset.from = String(a); span.textContent = n.data.slice(a - start, b - start);
       out.append(span);
     });
     n.replaceWith(out);
@@ -60,7 +60,7 @@ function draw(node: Node, key: number, run: boolean): ReactNode {
   if (node.nodeType === Node.TEXT_NODE) return (node as Text).data;
   if (!(node instanceof HTMLElement)) return null;
   const inside = () => [...node.childNodes].map((n, i) => draw(n, i, run));
-  if (node.dataset.new) return <Fresh key={'new' + node.dataset.new} at={+node.dataset.new}>{inside()}</Fresh>;
+  if (node.dataset.new) return <Fresh key={`new${node.dataset.from}`} at={+node.dataset.new}>{inside()}</Fresh>;
   if (node.localName === 'pre' && node.firstElementChild?.localName === 'code') {
     const code = node.firstElementChild as HTMLElement, lang = code.dataset.lang || '', text = code.textContent!;
     const start = run && canRun(lang, text) && (
