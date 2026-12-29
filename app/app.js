@@ -531,8 +531,8 @@ function controls() {
   $('plan').setAttribute('aria-pressed', S.plan); const online = tools && !S.defaults.noWeb;
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
   offerStage();
-  // In a project that is connected to Claude, a light goes around the box while you write.
-  $('composer').classList.toggle('linked', !!W.projects.find(p => p.id === (S.chat?.project || S.project))?.linked);
+  // The project of a chat has a light around it when it is connected to Claude.
+  $('project').classList.toggle('linked', !!W.projects.find(p => p.id === (S.chat?.project || S.project))?.linked);
   $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat ? S.chat.shared ? 'Claude can read this chat.' : '' : at ? 'Claude can read chats about a project.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }

@@ -79,7 +79,7 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => document.querySelector('.reply.live .thought .md')?.textContent.length > 60);
     assert.ok(await page.locator('.thought .md').evaluate(d => d.checkVisibility() && d.clientHeight < 130), 'the newest thoughts glide by');
     const moving = s => page.evaluate(s => document.getAnimations().some(a => a.effect.target.matches(s) && a.playState === 'running'), s);
-    assert.ok(await moving('.thought .alive') && await moving('.thought .line > span'), 'thinking moves');
+    assert.ok(await moving('.thought .alive > i') && await moving('.thought .line > span'), 'thinking moves');
     assert.ok(await page.locator('.thought .md .new').count(), 'new text fades in');
     assert.ok(await page.locator('#panel').isHidden(), 'the stats wait until they are asked for'); await h.stats();
     await h.shot('15-thinking');

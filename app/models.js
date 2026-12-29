@@ -25,13 +25,13 @@ async function showVersions(name) {
   if (!M.versions[name]) { M.versions[name] = await remai.versions(name).catch(() => []); drawShop(); }
 }
 // How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
-const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) drawShop(); };
+const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (had?.now?.model !== M.fits.now?.model || JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) { drawShop(); drawModels(); } };
 const badge = (cls, pic, text, about) => { const t = el('span', 'tag ' + cls); t.append(icon(pic), text); t.title = about; return t; };
 const memoryOf = model => M.tuned[model]?.context || M.fits?.usual || 16384;
 // What RemAI knows about how a model sits on the card. Only what holds for the memory it uses now counts.
 function fitMark(m) {
   if (!P.pc?.vram || !M.fits) return null;
-  if (M.fits.now?.model === m.name) return badge('', 'cpu', 'Being fitted', M.fits.now.doing);
+  if (M.fits.now?.model === m.name) return badge('fits-now', 'cpu', 'Being fitted', M.fits.now.doing);
   const r = M.fits.best[m.name]?.[memoryOf(m.name)];
   if (r) return badge('good', 'check', 'Fitted', `${r.layers ? `Up to ${r.layers}${r.total ? ` of ${r.total}` : ''} layers go on the graphics card` : r.fits ? 'All of it fits on the graphics card' : 'The way Ollama does it is the best for this model'}${r.at ? `. Tried on ${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}`);
   return fit(m.size)[0] === 'good' ? badge('', 'check', 'Fits the card', 'It is small enough for your graphics card, so there is little to gain from fitting it') : badge('can', 'cpu', 'Fitting available', 'It is too big for your graphics card as a whole. RemAI can find out how many of its layers fit, so that it runs faster');
