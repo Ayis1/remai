@@ -206,9 +206,9 @@ server.listen(0, '127.0.0.1', () => {
     step('signs in to a connector');
     await page.keyboard.press('Escape');
 
-    await page.keyboard.press('Control+2'); 
+    await h.model(2); 
     await fresh(); await ask('CALL web_search {"query":"x"}'); await finished(); assert.ok(!chats.at(-1).tools); assert.match(chats.at(-1).messages[0].content, /cannot use tools, so in this chat you can only talk/);
-    await page.keyboard.press('Control+1');
+    await h.model(1);
     step('a model without tool support just chats');
 
     await fresh(); await ask('CALL locked__read_note {"id":"0"}'); await asking(); await press('once'); await ends();

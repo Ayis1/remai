@@ -422,15 +422,10 @@ button.text { padding: 0; color: var(--accent); font-size: 14px; font-weight: 50
 .menu .bad, .menu .bad > .i:first-child { color: var(--bad); }
 .menu small { color: var(--soft); font-size: 13px; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 12px; }
-#models { right: 0; bottom: calc(100% + 10px); width: 400px; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
-.pickrow { position: relative; border-radius: 12px; }
-.pickrow:hover, .pickrow:focus-within { background: var(--sunken); }
-.pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border-radius: 12px; text-align: left; }
+#models { right: 0; bottom: calc(100% + 10px); width: 500px; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .pick:focus-visible { outline-offset: -3px; }
 #models.opens-down { top: calc(100% + 10px); bottom: auto; }
 #models b { font-weight: 500; }
-#models kbd { margin-left: auto; }
-#models .tick { color: var(--accent); stroke-width: 3; }
 progress { display: block; appearance: none; width: calc(100% - 24px); height: 6px; margin: 6px 12px; }
 progress::-webkit-progress-bar { background: var(--sunken); border-radius: 99px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
@@ -691,7 +686,6 @@ option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 .addline { display: flex; align-items: center; gap: 8px; margin-top: 10px; } .addline input { flex: 1; min-width: 0; height: 38px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); outline: 0; font-size: 14px; } .addline input:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); } .addline .chip:disabled { opacity: .45; }
 .topic { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; } .topic label span { font-weight: 500; }
 #page .connect { max-width: none; margin-top: 16px; } .connect > .i { flex: none; width: 20px; height: 20px; color: var(--accent); }
-.pickrow { display: flex; align-items: center; } .pickrow .pick { flex: 1; min-width: 0; } .pickrow .tuning { flex: none; width: 34px; height: 34px; margin-right: 6px; color: var(--soft); } .tuning .i { width: 17px; height: 17px; }
 @media (max-width: 760px) { .kinds { grid-template-columns: 1fr; } }
 
 /* Claude first, see claudeLine in app/work.js */
@@ -719,8 +713,8 @@ option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 #shop .title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; } #shop .title h3 { margin: 0; } #shop .to-add { scroll-margin-top: 4px; }
 #shop .card { display: block; margin-bottom: 10px; padding: 0; transition: border-color .15s, background .15s; } .card.used { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
 .card .top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 18px; border-radius: 17px; cursor: pointer; transition: background .15s; } .card .top:hover { background: var(--see); } .card .top > .i { flex: none; width: 18px; color: var(--soft); transition: rotate .2s; } .card.open .top > .i { rotate: 180deg; }
-.card .who { flex: 1; min-width: 0; padding: 0; line-height: 1.45; text-align: left; } .card .who:focus-visible { outline-offset: 6px; border-radius: 6px; } .card .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .card .name b { overflow-wrap: anywhere; } .card .who small { margin-top: 2px; }
-#shop .use-it { flex: none; justify-content: center; min-width: 98px; } #shop .card .use-it:disabled { opacity: 1; border-color: transparent; background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); cursor: default; } .card .use-it .i { width: 14px; height: 14px; stroke-width: 2.6; }
+.who:is(.card *, .pickrow *) { flex: 1; min-width: 0; padding: 0; line-height: 1.45; text-align: left; } .card .who:focus-visible { outline-offset: 6px; border-radius: 6px; } .name:is(.card *, .pickrow *) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .name:is(.card *, .pickrow *) b { overflow-wrap: anywhere; } .who:is(.card *, .pickrow *) small { margin-top: 2px; }
+.use-it { flex: none; justify-content: center; min-width: 98px; } #shop .card .use-it:disabled, .use-it.now { opacity: 1; border-color: transparent; background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); cursor: default; } .use-it .i { width: 14px; height: 14px; stroke-width: 2.6; }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 99px; background: var(--sunken); color: var(--soft); font-size: 12px; line-height: 1.6; white-space: nowrap; } .tag .i { width: 13px; height: 13px; } .tag.good { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); } .tag.own { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 /* The one that is open stands apart from the others, and its name stays in view */
 #shop .card.open { margin: 20px 0 24px; border-color: var(--soft); box-shadow: var(--pop); } #shop .card.open.used { border-color: var(--good); } #shop .title + .card.open { margin-top: 0; } .card.open .top { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; background: var(--sunken); } .card.open.used .top { background: color-mix(in srgb, var(--good) 16%, var(--surface)); } .card.open .tag:not(.good, .own) { background: var(--line); }
@@ -740,5 +734,10 @@ option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 #composer.linked::before { content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--turn), transparent 0 62%, color-mix(in srgb, var(--accent) 35%, transparent) 78%, var(--accent) 88%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; opacity: 0; transition: opacity .5s; animation: around 7s linear infinite paused; }
 #composer.linked:focus-within::before { opacity: 1; animation-play-state: running; } .away #composer::before { animation-play-state: paused !important; } @keyframes around { to { --turn: 360deg; } } @media (prefers-reduced-motion: reduce) { #composer.linked::before { animation: none; background: var(--accent); } #composer.linked:focus-within::before { opacity: .6; } }
-#models .stay { position: sticky; bottom: -6px; z-index: 1; width: calc(100% + 12px); min-height: 50px; margin: 6px -6px -6px; padding: 6px 18px; border-top: 1px solid var(--line); border-radius: 0 0 17px 17px; background: var(--surface); font-weight: 500; } #models .stay:is(:hover, :focus-visible) { background: var(--sunken); } #models .stay:focus-visible { outline-offset: -4px; }
+#models .stay { position: sticky; bottom: -6px; z-index: 1; width: calc(100% + 12px); min-height: 50px; margin: 6px -6px -6px; padding: 6px 18px; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); font-weight: 500; } #models .stay:is(:hover, :focus-visible) { background: var(--sunken); } #models .stay:focus-visible { outline-offset: -4px; }
 #shop .trial + .entry { margin-top: 14px; }
+/* The menu with the models: small versions of the same cards */
+.pickrow { display: flex; align-items: center; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 14px; transition: background .15s, border-color .15s; } .pickrow:is(:hover, :focus-within) { background: var(--sunken); } .pickrow.used { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
+.pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 4px 9px 14px; border-radius: 13px; text-align: left; } .pick .who small { display: block; } .pick .use-it { height: 32px; min-width: 96px; font-size: 13px; } .pick:hover .use-it:not(.now) { border-color: var(--soft); } .pick .use-it:hover { translate: none; box-shadow: none; }
+.pickrow .tuning { flex: none; width: 36px; height: 36px; margin: 0 8px 0 4px; color: var(--soft); } #models > hr { margin: 8px 6px; }
+:is(.pickrow, .card .top):is(:hover, :focus-within, :focus-visible) .tag:not(.good, .own) { background: color-mix(in srgb, var(--soft) 16%, transparent); }

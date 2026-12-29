@@ -20,7 +20,7 @@ Under the message box:
 - **Think**: how much the model thinks before it answers. Only for models that can.
 - **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat.
 - **Plan**: the model looks and writes a plan first, and changes nothing until the user presses Go ahead. It works with and without a project.
-- **The name of the model**: switches the model, also with Ctrl M or Ctrl 1 to 9.
+- **The name of the model**: switches the model, and leads to the settings of each and to more models.
 
 The model searches the web by itself when a question needs it. There is no button for that. It can be switched off under Connectors and skills.
 

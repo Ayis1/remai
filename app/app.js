@@ -468,7 +468,7 @@ function pick(name) {
 
 function openModels() {
   $('models').hidden = false;
-  loadDetails(); controls(); drawModels(); refreshModels();
+  loadDetails(); controls(); drawModels(); refreshModels(); remai.fits().then(f => { M.fits = f; drawModels(); });
   $('models').querySelector('button')?.focus();
 }
 
@@ -476,14 +476,12 @@ function drawModels() {
   const menu = $('models');
   if (menu.hidden) return;
   const buttons = () => [...menu.querySelectorAll('button')], focused = buttons().indexOf(document.activeElement);
-  const out = S.models.map((m, i) => {
-    const row = el('div', 'pickrow'), b = el('button', 'pick');
-    const label = el('span');
-    label.append(el('b', '', m.name), document.createElement('br'),
-      el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
-    b.append(label);
-    if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
-    if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }
+  const out = S.models.map(m => {
+    // The same card as in the window with the models: green is the one in use, and everything on the right keeps its place.
+    const on = m.name === S.model, row = el('div', 'pickrow' + (on ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), fits = fitMark(m), use = el('span', 'chip use-it' + (on ? ' now' : ''), on ? 'In use' : 'Use');
+    name.append(el('b', '', m.name), ...(fits ? [fits] : [])); if (on) { use.prepend(icon('check')); b.setAttribute('aria-current', 'true'); }
+    label.append(name, el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
+    b.append(label, use);
     b.onclick = () => pick(m.name);
     const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.onclick = e => { e.stopPropagation(); openShop(m.name); };
     row.append(b, set);
@@ -622,8 +620,6 @@ document.addEventListener('keydown', e => {
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
   else if (e.ctrlKey && k === 'j') { e.preventDefault(); toggleStage(); }
-  else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('dock').hidden) return; if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
-  else if (e.ctrlKey && k >= '1' && k <= '9') { const m = !$('dock').hidden && S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
   else if (e.ctrlKey && k === 'b') { e.preventDefault(); toggleSide(); }
   else if (e.ctrlKey && k === 'k') { e.preventDefault(); document.body.classList.remove('no-side'); $('search').focus(); }
 });

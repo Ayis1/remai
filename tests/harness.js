@@ -29,6 +29,7 @@ function harness(extraEnv = {}) {
     h.stats = async () => { if (await page.locator('#panel').isHidden()) await page.keyboard.press('Control+i'); await page.waitForSelector('#panel:not([hidden])'); }; // closed until it is opened, chat by chat
     // Picks what the next chat is about: the name of a project, No project, or All shared folders.
     h.about = async name => { await page.click('#project'); await page.click(`#ctx >> text=${name}`); await h.until(() => document.querySelector('#ctx').hidden); };
+    h.model = async n => { await page.click('#model'); await page.locator('#models .pick').nth(n - 1).click(); }; // the nth model in the menu
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };

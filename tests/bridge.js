@@ -139,7 +139,7 @@ server.listen(0, '127.0.0.1', () => {
     }
     step('the local model reads the project and notes from Claude');
     await page.evaluate(() => remai.settings({ jobModel: 'tool:1b', codeModel: 'tool:1b' }));
-    await page.keyboard.press('Control+m'); assert.ok(!/Everyday|Coding|Auditing/.test(await page.textContent('#models'))); await page.keyboard.press('Escape');
+    await page.click('#model'); assert.ok(!/Everyday|Coding|Auditing/.test(await page.textContent('#models'))); await page.keyboard.press('Escape');
     await page.click('#list .project'); await h.shot('32-project-work'); await page.click('.segment >> text=Settings'); await h.shot('32-project-settings'); await page.click('summary >> text=Models'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.settings .picks')?.textContent || ''));
     await page.locator('.settings .picks select').nth(1).selectOption('code:2b'); await page.locator('.settings .picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.projects())[0].models?.audit === 'code:2b');
     assert.equal((await page.evaluate(() => remai.settings())).codeModel, 'tool:1b', 'the defaults stay as they were'); await h.shot('32-project');
