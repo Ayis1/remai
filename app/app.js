@@ -482,9 +482,9 @@ function drawModels() {
     name.append(el('b', '', m.name), ...(fits ? [fits] : [])); if (on) b.setAttribute('aria-current', 'true');
     label.append(name, el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
     b.append(label);
-    b.onclick = () => pick(m.name);
+    row.onclick = () => pick(m.name); // the name is inside it, for the keyboard
     const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.onclick = e => { e.stopPropagation(); openShop(m.name); };
-    row.append(b, set);
+    const words = el('div', 'words'), link = fitLink(m, () => openShop(m.name, false, true)); words.append(b, ...(link ? [link] : [])); row.append(words, set);
     return row;
   });
   if (S.models.some(m => m.loaded)) {

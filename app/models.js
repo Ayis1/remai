@@ -5,8 +5,8 @@ const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
 $('open-models').onclick = () => openShop();
-// name: the model whose settings are shown at once. add: goes straight to the list of models to download.
-function openShop(name, add) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+// name: the model whose settings are shown at once. split: goes to how it sits on the card. add: goes straight to the list of models to download.
+function openShop(name, add, split) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (split) toSplit(); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
 
 // What is above the list can still grow while it loads, so it is held in view until the user does something.
 for (const what of ['wheel', 'pointerdown', 'keydown']) shop.addEventListener(what, () => { M.adding = false; }, { capture: true, passive: true });
@@ -34,8 +34,15 @@ function fitMark(m) {
   if (M.fits.now?.model === m.name) return badge('fits-now', 'cpu', 'Being fitted', M.fits.now.doing);
   const r = M.fits.best[m.name]?.[memoryOf(m.name)];
   if (r) return badge('good', 'check', 'Fitted', `${r.layers ? `Up to ${r.layers}${r.total ? ` of ${r.total}` : ''} layers go on the graphics card` : r.fits ? 'All of it fits on the graphics card' : 'The way Ollama does it is the best for this model'}${r.at ? `. Tried on ${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}`);
-  return fit(m.size)[0] === 'good' ? badge('', 'check', 'Fits the card', 'It is small enough for your graphics card, so there is little to gain from fitting it') : badge('can', 'cpu', 'Fitting available', 'It is too big for your graphics card as a whole. RemAI can find out how many of its layers fit, so that it runs faster');
+  return null;
 }
+// A model that is too big for the card and was not fitted yet has a line that leads to the fitting. One that simply fits needs no word.
+function fitLink(m, go) {
+  if (!P.pc?.vram || !M.fits || fitMark(m) || fit(m.size)[0] === 'good') return null;
+  const b = el('button', 'to-fit', 'Fitting available'); b.type = 'button'; b.title = 'It is too big for your graphics card as a whole. RemAI can find out how many of its layers fit, so that it runs faster'; b.setAttribute('aria-label', `Fitting available for ${m.name}`);
+  b.onclick = e => { e.stopPropagation(); go(); }; return b;
+}
+const toSplit = () => shop.querySelector('.split')?.scrollIntoView({ block: 'center' });
 const TUNED = { temperature: v => `temperature ${v}`, think: v => `thinking ${levelName(v).toLowerCase()}`, context: v => `${fmt.n(v)} tokens of memory`, extra: () => 'extra instructions' };
 const ownMark = name => { const own = Object.entries(M.tuned[name] || {}).filter(([k]) => TUNED[k]); return own.length ? badge('own', 'sliders', 'Customised', `You changed: ${own.map(([k, v]) => TUNED[k](v)).join(', ')}`) : null; };
 function drawFit() {
@@ -133,10 +140,10 @@ const nameOf = m => { const n = el('span', 'name'); n.append(el('b', '', m.name)
 // One model on this PC. The whole top of the card opens its settings.
 function modelCard(m) {
   const on = m.name === S.model, open = M.tuning === m.name, row = el('div', 'entry card' + (on ? ' used' : '') + (open ? ' open' : '')), top = el('div', 'top'), info = el('button', 'who'), t = P.totals[m.name];
-  const flip = split => { M.tuning = open && !split ? null : m.name; drawShop(); if (split) shop.querySelector('.split')?.scrollIntoView({ block: 'center' }); };
+  const flip = split => { M.tuning = open && !split ? null : m.name; drawShop(); if (split) toSplit(); };
   info.append(nameOf(m), el('small', '', `${gb(m.size)}${speedOf(m.name)}${t ? ` · ${plural(t.replies, 'reply', 'replies')}, ${fmt.n(t.tokens)} tokens written` : ''}`));
-  info.setAttribute('aria-expanded', open); info.setAttribute('aria-label', `${m.name}, settings`); top.append(info);
-  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (!b || b === info) flip(!open && e.composedPath().some(n => n.matches?.('.tag.can'))); };
+  info.setAttribute('aria-expanded', open); info.setAttribute('aria-label', `${m.name}, settings`); const words = el('div', 'words'), link = fitLink(m, () => flip(true)); words.append(info, ...(link ? [link] : [])); top.append(words);
+  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (!b || b === info) flip(); };
   if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
     const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
     if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; top.append(b); }
