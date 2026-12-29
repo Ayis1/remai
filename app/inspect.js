@@ -5,7 +5,7 @@ const P = {
   get open() { return !!this.views[viewKey()]?.open; }, get tab() { return this.views[viewKey()]?.tab || 'stats'; },
   replyId: null,       // the reply being looked at
   trace: null,
-  machine: null, details: null, totals: {},
+  machine: null, details: null, totals: {}, pace: {},
   loading: null,       // { model, since } while a model loads
   drawnTokens: 0
 };
@@ -61,8 +61,13 @@ function showPanel(on) {
   if (on) { loadDetails(); drawPanel(true); }
 }
 
+// The speeds in the lists of models are drawn again when they changed.
+async function loadPace() {
+  const { all, pace } = await remai.totals(), was = JSON.stringify(P.pace); P.totals = all; P.pace = pace;
+  if (was !== JSON.stringify(pace)) { if (!$('models').hidden) drawModels(); if (shop.open) drawShop(); }
+}
 async function loadDetails() {
-  P.totals = await remai.totals();
+  await loadPace();
   const name = P.detailsOf = modelShown();
   const d = name ? await remai.details(name).catch(() => null) : null;
   if (P.detailsOf !== name) return; // another reply is looked at by now

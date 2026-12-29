@@ -130,6 +130,7 @@ Every change that adds a feature or lifts a limit updates this page in the same 
 - A conversation of Claude that was open before the project was connected cannot be written to until it is started again.
 - The main chat of a project in Claude Desktop is reached only through one of its threads that is open on this PC. Without one, the message waits. A project whose threads all work in the cloud is not found.
 - When another program holds most of the card, a big model works mostly on the processor. It answers, but two to four times slower.
+- The speed in the lists of models is that of the last ten answers, in chats and jobs. After a fitting it starts anew, so it is missing until the next answer.
 - The speed that the fitting shows is for writing code. Plain text is harder to guess ahead, so a chat can be a third slower.
 - The best split of a model holds for the sizes of memory it was tried with, and for this card. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.

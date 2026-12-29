@@ -303,7 +303,7 @@ app.whenReady().then(() => {
   });
   handle('trace', id => chats.trace(id));
   handle('details', async model => ({ ...await ollama.details(model), context: chats.memory(model) }));
-  handle('totals', () => store.totals);
+  handle('totals', () => ({ all: store.totals, pace: store.pace(m => fits.since(m)) }));
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
   handle('extras', () => ({ desktop: desktop.state(), connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !!s.own || !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));

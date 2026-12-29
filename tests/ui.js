@@ -54,7 +54,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   const base = `http://127.0.0.1:${server.address().port}`;
-  const h = harness({ REMAI_VRAM: String(16 * 1024 ** 3), REMAI_OLLAMA: base, REMAI_CATALOG: base, REMAI_HUGGING: base });
+  const h = harness({ REMAI_CARD: '15600,16376', REMAI_VRAM: String(16 * 1024 ** 3), // other programs fill the card, and a model that writes stays all the same
+    REMAI_OLLAMA: base, REMAI_CATALOG: base, REMAI_HUGGING: base });
   h.run(async () => {
     let page = await h.start();
     const { step } = h;

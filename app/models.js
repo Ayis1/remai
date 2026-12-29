@@ -5,7 +5,7 @@ const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 $('open-models').onclick = () => openShop();
 // name: the model whose settings are shown at once. split: goes to how it sits on the card. add: goes straight to the list of models to download.
-function openShop(name, add, split) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); lookForClaude(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (split) toSplit(); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+function openShop(name, add, split) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); loadPace(); lookForClaude(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (split) toSplit(); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
 
 // What is above the list can still grow while it loads, so it is held in view until the user does something.
 for (const what of ['wheel', 'pointerdown', 'keydown']) shop.addEventListener(what, () => { M.adding = false; }, { capture: true, passive: true });
@@ -24,7 +24,7 @@ async function showVersions(name) {
   if (!M.versions[name]) { M.versions[name] = await remai.versions(name).catch(() => []); drawShop(); }
 }
 // How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
-const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (had?.now?.model !== M.fits.now?.model || JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) { drawShop(); drawModels(); } };
+const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); loadPace(); if (M.tunePart) drawFit(); if (had?.now?.model !== M.fits.now?.model || JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) { drawShop(); drawModels(); } };
 const memoryOf = model => M.tuned[model]?.context || M.fits?.usual || 16384;
 // What RemAI knows about how a model sits on the card. Only what holds for the memory it uses now counts.
 function fitMark(m) {

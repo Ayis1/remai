@@ -315,7 +315,7 @@ async function refreshList() {
     if (S.id === c.id && S.chat) { live = null; showChat(); }
   }
   if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
-  drawList(); drawPage(); refreshJobCard(); drawStanding();
+  drawList(); drawPage(); refreshJobCard(); drawStanding(); if (!$('models').hidden || shop.open) loadPace();
   if (!S.chat && S.thread) drawPanel();
   const n = S.list.filter(c => c.job && active(c.job)).length;
   $('count').textContent = n; $('count').hidden = !n;
@@ -422,7 +422,8 @@ function showMenu(row, anchor, ...buttons) {
 }
 
 /* ---------- Models ---------- */
-const speedOf = name => { const t = P.totals[name]; return t?.writeMs ? ` · ${fmt.speed(t.tokens / (t.writeMs / 1000))} tokens/s here` : ''; };
+// Of its last answers, and only of those since it was fitted. See pace in lib/store.js
+const speedOf = name => (P.pace[name] ? ` · ${fmt.speed(P.pace[name])} tokens/s here` : '');
 const gb = n => (n / 1e9).toFixed(1) + ' GB';
 
 async function refreshModels() {

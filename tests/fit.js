@@ -27,6 +27,11 @@ const { Fit } = require('../lib/fit');
     assert.deepEqual([await fit.bites(large, 16384), await fit.bites(small, 16384)], [{ num_batch: 1024, draft_num_predict: 2 }, {}]);
     fit.hogs = async () => [{ name: 'Editor', mb: 5000 }, { name: 'Chat', mb: 300 }]; others = 6000; assert.deepEqual(await fit.crowd({ running: async () => [] }), { names: ['Editor'], gb: 5.2 }); others = 900; assert.equal(await fit.crowd({ running: async () => [] }), null);
   }
+  { // A fitting starts the speed in the lists anew: the last ten answers since then count, in chats and in jobs.
+    const { Store } = require('../lib/store'), store = new Store(path.join(dir, 'store')), from = fit.since('big'), say = (model, at, tokens, sec, job) => { const c = store.create('x'); if (job) c.job = {}; c.messages.push({ role: 'user', content: 'x', at }, { role: 'assistant', model, at, stats: { tokens, writeMs: sec * 1000 } }); }; assert.ok(from > 0); assert.equal(fit.since('other'), 0);
+    say('big', from - 5, 100, 100); assert.equal(store.pace(m => fit.since(m)).big, null, 'what was before says nothing'); say('big', from + 5, 100, 5); say('big', from + 6, 300, 5, true); say('other', 5, 50, 5); assert.deepEqual(store.pace(m => fit.since(m)), { big: 40, other: 10 });
+    for (let i = 0; i < 10; i++) say('other', 100 + i, 90, 3); assert.equal(store.pace().other, 30, 'only the last ten'); const other = new Fit(path.join(dir, 'store'), { read: async () => null }); other.put('new', 16384, { usual: 1 }); assert.ok(other.since('new') > 0); other.forget('new'); assert.ok(other.since('new') > 0);
+  }
   others = 1600 + 9000; assert.equal(await fit.layers('big', 16384, [{ name: 'x', context: 1, bytes: 9000 * MB }]), r.layers, 'a model that makes room does not count');
   global.setTimeout = (f, _ms, ...a) => real(f, 0, ...a); assert.deepEqual(await fit.measure({ ...ollama, running: async () => [{ name: 'small', bytes: 1, onCard: 1 }] }, 'small', 16384).then(r => r.fits), true);
   const stop = new AbortController(); await assert.rejects(fit.measure({ ...ollama, time: async (...a) => { if (a[2].num_gpu) { stop.abort(); throw new Error('aborted'); } return ollama.time(...a); }, running: async () => [{ name: 'cut', bytes: 1000, onCard: 0.7 }] }, 'cut', 16384, { signal: stop.signal })); assert.equal(fit.of('cut'), null); global.setTimeout = real;
