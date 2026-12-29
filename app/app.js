@@ -331,6 +331,7 @@ function group(time) {
 let pressing = false; const waits = new Set();
 const later = draw => { if (pressing) waits.add(draw); return pressing; };
 addEventListener('pointerdown', () => { pressing = true; }, true);
+addEventListener('click', () => { pressing = false; }, true); // what the press does is drawn at once
 for (const what of ['pointerup', 'pointercancel', 'pointermove', 'blur']) addEventListener(what, e => { if (pressing && (what === 'blur' ? e.target === window : what !== 'pointermove' || !e.buttons)) setTimeout(() => { pressing = false; const all = [...waits]; waits.clear(); for (const draw of all) draw(); }); }, true);
 
 function drawList() {
