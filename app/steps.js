@@ -68,6 +68,30 @@ function through(result) {
   const t = /\[(?:Found|Read) with ([^\n]+)\]\s*$/.exec(result || '')?.[1]; if (!t) return null; const own = /^RemAI's own search(?:: (.+))?$/.exec(t); if (own) return { name: own[1] ? `RemAI, ${own[1]}` : 'RemAI', why: '' };
   const [, name, why] = /^(\w+), the backup(?:, because: (.+))?$/.exec(t) || []; return name ? { name, backup: true, why: why ? `The backup stepped in, because: ${why}` : 'The backup' } : null;
 }
+const ASKED = { query: 'Search', url: 'Address', path: 'File', html: 'Code', old: 'Replaced', new: 'With', from_line: 'From line', around: 'Lines around', regex: 'Pattern search', goal: 'Goal', content: 'Text' };
+const NAMED = { cs: 'csharp', h: 'cpp', hpp: 'cpp', mjs: 'javascript', cjs: 'javascript', htm: 'html', yml: 'yaml', bat: 'dos', ps1: 'powershell', uproject: 'json' };
+// Code as people read it: real lines, colours and a button to copy it.
+function codeBox(name, text, lang) {
+  const box = el('div', 'code'), head = el('header'), copy = el('button', '', 'Copy'), pre = el('pre'), code = el('code', '', text); copy.dataset.act = 'copy-code';
+  if (hljs.getLanguage(lang) && text.length < 200000) code.innerHTML = hljs.highlight(text, { language: lang }).value;
+  if (text.split('\n').some(l => l.length > 300)) pre.className = 'wrap'; // squeezed code would be one endless line
+  head.append(el('span', '', name), copy); pre.append(code); box.append(head, pre); return box;
+}
+// What the model asked a tool for: short things as a list, code as code. What a change did to a file is shown below it already.
+function askedFor(p) {
+  const list = el('dl', 'asks'), blocks = [], end = /\.(\w+)$/.exec(p.args?.path || '')?.[1]?.toLowerCase(), file = NAMED[end] || end;
+  for (const [k, v] of Object.entries(p.args || {})) {
+    if (p.changes?.length && /^(old|new)$/.test(k)) continue;
+    const name = ASKED[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), app = /_app$/.test(p.tool), solid = v && typeof v === 'object', text = solid ? JSON.stringify(v, null, 2) : String(v);
+    if (solid ? text.length > 80 : text.includes('\n') || text.length > 400 || k === 'html') blocks.push(codeBox(name, text, solid ? 'json' : app ? 'html' : /^(old|new|content)$/.test(k) ? file : ''));
+    else list.append(el('dt', '', name), el('dd', '', solid ? JSON.stringify(v) : v === true ? 'Yes' : v === false ? 'No' : text || 'Nothing'));
+  }
+  return list.children.length || blocks.length ? [el('h4', '', 'Asked for'), ...(list.children.length ? [list] : []), ...blocks] : [];
+}
+function cameBack(text) {
+  if (/^\s*[[{]/.test(text)) try { return codeBox('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
+  return el('pre', '', text);
+}
 function drawStep(n, p) {
   const state = p.status + (p.ms || '') + (p.undone || '') + JSON.stringify(p.changes?.map(f => [f.kept, f.undone, ...f.blocks.map(b => [b.kept, b.undone])]));
   if (n.state === state) return;
@@ -83,9 +107,9 @@ function drawStep(n, p) {
   label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
   label.title = what;
   d.className = p.status;
-  d.append(label, el('h4', '', 'Asked for'), el('pre', '', JSON.stringify(p.args, null, 2)));
+  d.append(label, ...askedFor(p));
   if (way) d.append(el('h4', '', p.tool === 'open_page' ? 'Read by' : 'Found by'), el('p', 'by', way.name + (way.why ? `. ${way.why}` : '')));
-  if (p.result) d.append(el('h4', '', 'Came back'), el('pre', '', p.result));
+  if (p.result) d.append(el('h4', '', 'Came back'), cameBack(p.result));
   n.replaceChildren(d);
   if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
