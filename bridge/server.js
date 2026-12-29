@@ -219,7 +219,7 @@ tool('follow_job', {
   title: 'Follow, correct or stop a job',
   description: 'Look after a job you gave to the local model, by the number you got. With say you answer its question, or correct it while it works. With show you get more of a finished one. With went you say how good the work was, which counts what is really saved and shows which rules are missing. Jobs go on when a session closes, also those from earlier sessions. Without a number it lists the latest jobs.',
   inputSchema: object({
-    job: { type: 'string', description: 'The number of the job' },
+    job: { type: 'string', description: 'The number of the job. Without it, wait takes the job of this project that is next to finish' },
     action: { type: 'string', enum: ['look', 'wait', 'stop', 'apply'], description: 'apply: put finished work that waits into the project now. look: how far it is, or its result when it is done. wait: until it is done, 20 minutes at most. stop: end it' },
     show: SHOWS, from: { type: 'integer', minimum: 0, description: 'With show, for long results: the character to start at' },
     went: { type: 'string', enum: ['used', 'corrected', 'thrown_away'], description: 'What you did with the result: used as it was, corrected by you, or thrown away' }, why: { type: 'string', description: 'With corrected and thrown_away: what was wrong, in one plain sentence about the kind of mistake' },
@@ -227,10 +227,15 @@ tool('follow_job', {
   }),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, async (a, ctx) => {
+  if (!a.job && (a.action || a.say?.trim() || a.went)) { // the job that is meant can only be one that still runs here
+    const open = jobs.records().filter(r => !r.over && path.resolve(r.from.folder).toLowerCase() === path.resolve(jobs.from.folder).toLowerCase());
+    if (a.went || !open.length || (open.length > 1 && a.action !== 'wait') || a.action === 'apply') throw new Error(`Say which job. ${open.length ? `These still run: ${open.map(r => `${short(r.id)} ${r.title}`).join(', ')}.` : 'None is running here now. Without a number and an action you get the latest.'}`);
+    a = { ...a, job: open.at(-1).id }; // the one that was given first ends first
+  }
   if (!a.job) return jobs.records().slice(0, 20).map(r => `${short(r.id)}  ${new Date(r.askedAt).toISOString().slice(0, 16)}  ${r.over ? (r.error ? 'did not work' : r.result.stopped ? 'stopped' : 'done') : jobs.look(r.id).state}  ${r.title}`).join('\n') || 'There are no jobs.';
   const { id } = jobs.named(a.job.trim().toLowerCase());
   if (a.went) { const g = jobs.rate(id, a.went, a.why); return g ? repeated([g]) : 'Noted.'; }
-  if (a.say?.trim()) { const asked = jobs.look(id).question; jobs.say(id, a.say); if (a.action !== 'wait') return asked ? 'It has your answer and goes on.' : 'It reads this before its next step.'; await new Promise(r => setTimeout(r, 1500)); }
+  if (a.say?.trim()) { const asked = jobs.look(id).question; jobs.say(id, a.say); if (a.action !== 'wait') return asked?.user ? 'It reads this now. A yes to the command can only come from the user, anything else makes it go on without the command.' : asked ? 'It has your answer and goes on.' : 'It reads this before its next step.'; await new Promise(r => setTimeout(r, 1500)); }
   if (a.action === 'apply') { const files = jobs.apply(id); return files.length ? `Put into the project:\n${files.join('\n')}` : 'The project already has all of it.'; }
   if (a.action === 'stop') { await jobs.stop(id); const r = jobs.record(id); return r && !r.over ? 'It was asked to stop.' : 'It is stopped or was already over.'; }
   if (a.action !== 'wait' && !jobs.record(id).over) { if (!await jobs.alive(id)) await jobs.revive(id); return about(id); }
@@ -242,7 +247,7 @@ const short = id => id.slice(0, 8);
 const about = id => {
   const l = jobs.look(id);
   const where = [l.parts > 1 && l.step && `"${l.step}"`, l.round > 1 && `round ${l.round}`, l.attempt > 1 && `attempt ${l.attempt}`].filter(Boolean).join(', ');
-  if (l.question?.user) return `Job ${short(id)} waits for the user, who has to say yes or no in RemAI, on the page of the job.\n${l.question.text}\nYou cannot answer this. Tell the user. Without an answer it goes on without that after half an hour.`;
+  if (l.question?.user) return `Job ${short(id)} waits for the user, who has to say yes or no in RemAI, on the page of the job.\n${l.question.text}\nYou cannot say yes. Tell the user, or write with say what it should do without that command, and it goes on. Without an answer it goes on without that after half an hour.`;
   if (l.question) return `Job ${short(id)} waits for an answer. It asks:\n${l.question.text}${l.question.options?.length ? `\n${l.question.options.map(o => '- ' + o).join('\n')}` : ''}\nAnswer with follow_job and say, or ask the user. Without an answer it goes on by itself after half an hour.`;
   return [`Job ${short(id)}: ${l.doing || (l.state === 'waiting' ? (jobs.line.paused ? 'waiting, because the user paused all jobs in RemAI' : 'waiting for its turn on the graphics card') : 'working')}${l.parts > 1 ? `, ${l.tools ? 'step' : 'part'} ${l.part} of ${l.parts}` : ''}${where ? ` (${where})` : ''}, ${n(l.seconds)} s, about ${n(l.written / 3.5)} tokens in this answer so far.`, l.last && `The latest:\n${l.last}`].filter(Boolean).join('\n');
 };

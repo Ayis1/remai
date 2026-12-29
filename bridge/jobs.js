@@ -289,7 +289,7 @@ class Jobs {
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
-  async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, new_files = [], look_at = [], topics = [], pictures: seen = [] }) {
+  async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, think, think_limit: limited, new_files = [], look_at = [], topics = [], pictures: seen = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
     const names = (await this.ollama.models()).map(m => m.name).filter(n => n === model || !barred(this.root, n));
     model = model || this.defaultModel(kind, names) || names[0];
@@ -307,9 +307,13 @@ class Jobs {
     if (topics.length && !rules) throw new Error('Topics belong to a project, and Claude is not working in one now.');
     const lost = seen.length * pictures.WORTH + weight(task) + weight(earlier) + (fields ? JSON.stringify(fields).length : 0) + (proven ? 1500 : 0) + weight(given?.text || '') + beside.reduce((n, f) => n + weight(f.text), 0);
     const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + weight(f.text), 0), biggest = each ? Math.max(0, ...shown.map(f => weight(f.text))) : size;
-    const context = await this.memory(model, memory, lost + Math.max(4000, biggest)), room = roomOf(context) - lost;
+    const context = await this.memory(model, memory, lost + Math.max(4000, biggest), !!(think ?? kind === 'audit') && !limited), room = roomOf(context) - lost;
     if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
     const cut = shown.flatMap(f => pieces(f, room)), rounds = (each ? cut.map(f => [f]) : size > room ? (diff ? packed(cut, room, f => weight(f.text)) : cut.map(f => [f])) : [shown]).map(part => [...beside, ...part.map(({ lines, ...f }) => f)]); // what every part needs stands first, so the model has read it already
+    if (proven && !diff) { // each turn of a long file is a part of its own
+      const all = rounds.flatMap(r => r.flatMap(f => { const t = f.first || f.label && f.label !== f.path ? [] : proof.turns(f.text); return t.length > 1 ? t.map(([a, b]) => Object.assign([...r], { only: `Other parts of the code are judged by themselves. This time judge only lines ${a} to ${b} of ${path.basename(f.path)}, and use the rest to understand them.` })) : r.some(x => x !== f && !x.first) ? [Object.assign([...r], { only: `Other files are judged by themselves. This time judge only ${path.basename(f.path)}, and use the rest to understand it.` })] : [r]; }));
+      if (all.length > rounds.length && all.length <= 60) rounds.splice(0, Infinity, ...all);
+    }
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
     let edits = null;
@@ -341,10 +345,11 @@ class Jobs {
   }
 
   // How many tokens a job keeps in mind: what was asked for, or else enough for its files when that is not too slow.
-  async memory(model, asked, chars = 0) {
+  // wide: it thinks, or looks around for long. In the usual size thoughts reach their limit and what was read is forgotten.
+  async memory(model, asked, chars = 0, wide = false) {
     const most = (await this.ollama.details(model).catch(() => ({}))).maxContext || Infinity, usual = tuning(this.settings(), model).context || CONTEXT;
     if (asked) { if (!(asked >= 4096 && asked <= 262144)) throw new Error('memory is a number of tokens from 4096 to 262144.'); return Math.min(asked, most); }
-    return usual < WIDE && chars > roomOf(usual) && chars <= roomOf(WIDE) ? Math.min(WIDE, most) : Math.min(usual, most);
+    return usual < WIDE && (wide || chars > roomOf(usual) && chars <= roomOf(WIDE)) ? Math.min(WIDE, most) : Math.min(usual, most);
   }
 
   // A change in git, only from a project the user shared and without files that can hold secrets.
@@ -426,23 +431,24 @@ class Jobs {
       if (job.stopped) break;
       const had = rec.parts[i], name = rounds.length > 1 ? `## ${main(part)?.label || main(part)?.path || ''}\n` : '';
       if (had && (!edits || !edits.take('NO CHANGE', had.blocks).length)) { out.push(name + had.text); missed.push(...had.missed || []); state.finished = i + 1; continue; }
-      let reply = await ask(task, part);
+      const what = part.only ? `${task}\n\n${part.only}` : task;
+      let reply = await ask(what, part);
       const small = this.defaultModel('general', names) || names[0];
       if (job.stalled && !job.stopped) { // the graphics card is probably full, so make room and try the lighter model once
         await this.ollama.unload([state.model]);
         Object.assign(job, { stalled: false, since: Date.now(), count: -1 });
-        if (small && small !== state.model && names.includes(small)) { swapped = `${state.model} got stuck, probably because another program uses the graphics card or the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await ask(task, part); }
+        if (small && small !== state.model && names.includes(small)) { swapped = `${state.model} got stuck, probably because another program uses the graphics card or the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await ask(what, part); }
         else job.stalled = true;
       }
       if (job.stalled) { await this.ollama.unload([state.model]); problem = 'The model got stuck, probably because another program uses the graphics card or the PC\'s memory is full. Do this part yourself or try later.'; break; }
       if (job.stopped) break;
       if (reply.error) { problem = reply.error; break; }
       // Some models cannot be told to stop thinking, and can fill their memory with it.
-      if (think && reply.cut && !reply.content.trim()) { reply = await ask(task, part, false); if (reply.stopped) break; }
+      if (think && reply.cut && !reply.content.trim()) { reply = await ask(what, part, false); if (reply.stopped) break; }
       const done = { text: (reply.content.trim() || '(no answer)') + (reply.cut ? '\n[cut off at the length limit]' : '') };
       if (fields) { // what does not keep to the form gets one more try
         let got = form.take(reply.content, fields);
-        if (!got.data) { reply = await ask(`${task}\n\nYour last answer could not be used. ${reply.cut ? 'It was too long, so keep it shorter.' : got.why}`, part, false); if (job.stopped) break; got = form.take(reply.content, fields); }
+        if (!got.data) { reply = await ask(`${what}\n\nYour last answer could not be used. ${reply.cut ? 'It was too long, so keep it shorter.' : got.why}`, part, false); if (job.stopped) break; got = form.take(reply.content, fields); }
         if (got.data) Object.assign(done, { data: got.data, text: JSON.stringify(got.data) }); else done.wrong = got.why;
       }
       if (edits) {
