@@ -91,7 +91,7 @@ server.listen(0, '127.0.0.1', async () => {
   known.setCommands(id, 'ask'); const { Store } = require('../lib/store'); script = [use('run_command', { command: 'node gen.js' }), edit('src/sum.js', '() => 0', '(a, b) => a + b'), say('Done.')]; bodies.length = 0;
   r = await call('local_work', { task: 'Make sum right', title: 'Ask', check: 'node test/sum.js', wait: false }); const asks = numberIn(r); let told; await until(async () => /has to say yes or no/.test(told = await call('follow_job', { job: asks, action: 'look' })), 'it asks the user'); assert.match(told, /wants to run this: node gen\.js/);
   await call('follow_job', { job: asks, action: 'look', say: 'Yes' }); await nap(700); assert.match(await call('follow_job', { job: asks, action: 'look' }), /has to say yes or no/, 'Claude cannot say yes'); const st = new Store(data); st.say(st.list([]).find(x => x.id.startsWith(asks)).id, 'No', 'you'); await nap(1200);
-  assert.match(await call('follow_job', { job: asks }), /^Done/); assert.match(results()[0], /The user said no to this/); known.setCommands(id, 'listed'); back();
+  await until(async () => /^Done/.test(await call('follow_job', { job: asks })), 'it goes on after the no'); assert.match(results()[0], /The user said no to this/); known.setCommands(id, 'listed'); back();
   console.log('ok - commands run as far as the user lets them, what they change keeps to the limits, and Claude cannot say yes');
   console.log('ok - a goal is worked on in a copy, round after round, until the check passes');
 
