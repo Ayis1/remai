@@ -36,12 +36,12 @@ Not possible: running Python or other programs in the split screen. In a project
 
 ## Projects
 
-A project is a folder on the PC. The plus next to Projects in the sidebar adds one. The page of a project has two sides:
+A project is a folder on the PC. The plus next to Projects in the sidebar adds one. The page of a project has:
 
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
-- **Settings**: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
+- **Settings**, a button at the top right of the page: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
 
-**Start work** on the page of a project hands over a goal. A local model then works by itself in a separate copy, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
+**Start work** on the page of a project hands over a change, a question or a review of what is new, once or again and again on chosen days at a chosen time. For a change, a local model works by itself in a separate copy where possible, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
 
 **Prioritise Claude limit** under Settings lets the user's own Claude Code do such goals, until a chosen part of their Claude limit is used. A local model then goes on in the same files. It is off until the user switches it on.
 

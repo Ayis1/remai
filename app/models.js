@@ -41,20 +41,30 @@ const ownMark = name => { const own = Object.entries(M.tuned[name] || {}).filter
 function drawFit() {
   const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return;
   const now = f.now, r = f.best[model]?.[memoryOf(model)], other = !r && f.best[model], button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; }, of = r?.total ? ` of its ${r.total}` : '';
+  // While it runs only the words and the bar change, so the bar can glide.
+  if (now?.model === model) {
+    let s = box.querySelector('.fitting');
+    if (!s) {
+      s = el('div', 'fitting'); const top = el('div', 'far'), bar = el('progress'), w = el('p', 'wait'); top.append(el('span'), el('b')); bar.max = 1; bar.value = 0; bar.setAttribute('aria-label', 'How far the fitting is'); w.append(alive(), el('span')); s.append(top, bar, w);
+      box.replaceChildren(el('b', '', 'Layers on the graphics card'), el('small', '', 'RemAI puts more and more layers on the card and measures the speed each time. It takes a few minutes. Chats and jobs wait until it is done.'), s, button('Stop', () => remai.stopFit()));
+    }
+    const [name, share] = s.querySelector('.far').children, part = now.part;
+    name.textContent = !part ? 'Not started yet' : `${part.of > 1 ? `Part ${part.at} of ${part.of}: ` : ''}${part.big ? 'big jobs' : 'chats and normal jobs'}, ${fmt.n(part.context)} tokens of memory`;
+    share.textContent = part ? `About ${Math.round((now.share || 0) * 100)}%` : ''; s.querySelector('progress').value = now.share || 0; s.querySelector('.wait span').textContent = now.doing; return;
+  }
   const out = [el('b', '', 'Layers on the graphics card')], say = (...t) => out.push(el('p', '', t.join(' ')));
-  if (now?.model === model) { const w = el('p', 'wait'); w.append(alive(), el('span', '', now.doing)); out.push(el('small', '', 'RemAI tries the model with more and more layers on the card, until it gets slower. Chats and jobs wait meanwhile.'), w, button('Stop', () => remai.stopFit())); return box.replaceChildren(...out); }
-  if (r?.fits) say(`All${r.total ? ` ${r.total}` : ''} layers fit on the card already, so there is nothing to gain.`);
+  if (r?.fits) say(`All${r.total ? ` ${r.total}` : ''} layers fit on the graphics card, so this model already runs as fast as it can here.`);
   else if (r?.layers) {
-    say(`Ollama is careful and puts ${r.usual}${of} layers on the card. RemAI found that ${r.layers} work, which makes this model ${Math.round((r.speed / r.was - 1) * 100)}% faster.`);
+    say(`This model runs ${Math.round((r.speed / r.was - 1) * 100)}% faster with RemAI's setting: ${r.speed} tokens per second instead of ${r.was}. By default, Ollama puts ${r.usual}${of} layers on the graphics card. RemAI tested it and found room for ${r.layers}.`);
     if (r.total) {
       const bar = el('div', 'layers'), part = (cls, n) => { const i = el('i', cls); i.style.flexGrow = n; bar.append(i); }; part('was', r.usual); part('more', r.layers - r.usual); part('', r.total - r.layers); bar.setAttribute('aria-hidden', true);
-      const key = el('div', 'layer-key'); for (const [cls, text] of [['was', `${r.usual} by Ollama`], ['more', `${r.layers - r.usual} more by RemAI`], ['', `${r.total - r.layers} in normal memory`]]) { const k = el('span'); k.append(el('i', cls), text); key.append(k); } out.push(bar, key);
+      const key = el('div', 'layer-key'); for (const [cls, text] of [['was', `${r.usual} by default`], ['more', `${r.layers - r.usual} added by RemAI`], ['', `${r.total - r.layers} in normal memory (slower)`]]) { const k = el('span'); k.append(el('i', cls), text); key.append(k); } out.push(bar, key);
     }
-    out.push(el('small', '', `${r.speed} tokens a second instead of ${r.was}. When another program uses much of the card, RemAI takes a few layers off again.`));
-  } else if (r) say(`Ollama puts ${r.usual}${of} layers on the card. RemAI tried more, and none was clearly faster, so it stays that way.`);
-  else { const small = S.models.some(m => m.name === model && fit(m.size)[0] === 'good'); if (other) say(`It was fitted for another size of memory. Fit it again for ${fmt.n(memoryOf(model))} tokens.`); out.push(el('small', '', small ? 'A model is made of layers, and those on the graphics card are fast. This one is small enough for all of them, so there is little to gain here, unless you give it much more memory.' : 'A model is made of layers, and those on the graphics card are fast. Ollama is careful and leaves room. RemAI can try how many more go on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')); }
+    out.push(el('small', '', 'If a game or another program is using the graphics card when the model loads, RemAI puts fewer layers on it.'));
+  } else if (r) say(`Ollama's default is already the best setting for this model: ${r.usual}${of} layers on the graphics card. RemAI tested more, and it did not get clearly faster.`);
+  else { const small = S.models.some(m => m.name === model && fit(m.size)[0] === 'good'); if (other) say(`This model was fitted for a different memory size. Fit it again for ${fmt.n(memoryOf(model))} tokens.`); out.push(el('small', '', small ? 'A model is made of layers, and it runs fastest when all of them are on the graphics card. This one is small enough for that, so fitting it only helps if you give it much more memory.' : 'A model is made of layers, and the more of them are on the graphics card, the faster it runs. Ollama leaves some room unused. RemAI can test how many layers really fit. It takes a few minutes, and chats and jobs wait until it is done.')); }
   if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why));
-  const row = el('div', 'acts'), b = button(r || other ? 'Fit it again' : 'Fit to the card', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (r?.layers) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row);
+  const row = el('div', 'acts'), b = button(r || other ? 'Fit again' : 'Fit to the card', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (r?.layers) row.append(button('Use Ollama\'s default', () => remai.forgetFit(model))); out.push(row);
   box.replaceChildren(...out);
 }
 // A model needs its own size plus some room for the chat.

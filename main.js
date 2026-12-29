@@ -33,7 +33,8 @@ const { review } = require('./lib/partly');
 const { likely: likelyFormats } = require('./lib/tidy');
 const exported = require('./lib/export');
 const { decode } = require('./lib/files');
-const { Times } = require('./lib/times');
+const { Times, recent } = require('./lib/times');
+const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const { Claude } = require('./lib/claude');
@@ -155,12 +156,12 @@ app.whenReady().then(() => {
   handle('testModel', name => { test(String(name)); });
   handle('probes', () => ({ done: probes.all(store.root), now: [...testing] }));
   // Finds how much of a model goes on the card best, for the memory of a chat and for the larger one of big jobs.
-  let fitting = null; const fitted = () => ({ best: fits.all().best, usual: ollama.context, now: fitting && { model: fitting.model, doing: fitting.doing }, bad: fitted.bad });
+  let fitting = null; const fitted = () => ({ best: fits.all().best, usual: ollama.context, now: fitting && { model: fitting.model, doing: fitting.doing, share: fitting.share, part: fitting.part }, bad: fitted.bad });
   handle('fits', async () => { await fits.complete(ollama); return fitted(); });
   handle('stopFit', () => fitting?.halt.abort());
   handle('findFit', async model => {
-    if (fitting) throw new Error(`${fitting.model} is being tried now.`); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = t => { mine.doing = t; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
-    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); const usual = tuning.tuning(store.settings(), model).context || ollama.context; for (const context of new Set([usual, 32768])) await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: t => say(context === usual ? t : `${t}, now for big jobs, which use more memory`) }); } finally { end(); } })()
+    if (fitting) throw new Error(`${fitting.model} is being tried now.`); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = (t, share = 0) => { mine.doing = t; mine.share = share; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
+    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); const usual = tuning.tuning(store.settings(), model).context || ollama.context; const sizes = [...new Set([usual, 32768])]; for (const [i, context] of sizes.entries()) { mine.part = { at: i + 1, of: sizes.length, context, big: i > 0 }; await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: (t, share) => say(t, (i + share) / sizes.length) }); } } finally { end(); } })()
       .catch(e => { if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message }; }).finally(() => { fitting = null; chats.emit({ type: 'fit' }); });
   });
   handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });
@@ -225,7 +226,7 @@ app.whenReady().then(() => {
   handle('stopServer', project => servers.stop(String(project)));
   handle('serverSaid', project => servers.said(String(project)));
   // Work the user hands over here, without Claude.
-  handle('giveWork', (id, w) => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); return give(p.folder, { ...(w.what === 'ask' ? { tools: 'search', kind: 'general' } : { tools: 'work', kind: 'code', ...(w.check ? { check: String(w.check) } : {}) }), title: String(w.title || w.task).split('\n')[0].slice(0, 60), task: String(w.task), thread: MINE }); });
+  handle('giveWork', (id, w) => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); if (w.what === 'review') return give(p.folder, { ...ready({ what: 'review', git: recent(p.folder), note: String(w.task || '') }, () => false), title: String(w.title || 'Review of what is new').slice(0, 60), thread: MINE }); return give(p.folder, { ...(w.what === 'ask' ? { tools: 'search', kind: 'general' } : { tools: 'work', kind: 'code', ...(w.check ? { check: String(w.check) } : {}) }), title: String(w.title || w.task).split('\n')[0].slice(0, 60), task: String(w.task), thread: MINE }); });
   handle('handover', id => feed.left(store.root, String(id)));
   handle('leaveHandover', (id, text) => { const p = projects.list().find(p => p.id === id); if (p) feed.leave(store.root, p, text, 'you'); });
   handle('times', () => times.list());
