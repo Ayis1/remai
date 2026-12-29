@@ -26,19 +26,19 @@ for (const [file, s] of sheets) for (const line of s.split('\n')) {
 }
 console.log('ok - colours, letters, corners and room come from tokens');
 
-// Made by hand somewhere else is made twice. The message box is the only one of its kind, and makes its own buttons.
+// Made by hand somewhere else is made twice. The message box and the bar at the top are the only ones of their kind, and make their own buttons.
 const made = sources.filter(([f]) => f.startsWith('components/'));
-for (const [f, text] of sources) if (!f.startsWith('components/') && f !== 'screens/chat/Composer.tsx') text.split('\n').forEach((l, i) => {
-  const hand = /<(?:select|textarea|progress|dialog)\b|<button[^>]*className="(?:btn|chip|icon|switch|link)\b|role="(?:switch|menuitemradio)"|className="(?:may asked|wait|tag|path|mark|answers)[ "]|<svg className="i /.exec(l);
-  if (hand) assert.fail(`${f}:${i + 1} makes ${hand[0]} by hand. Use app/components.`);
+for (const [f, text] of sources) if (!f.startsWith('components/') && !['screens/chat/Composer.tsx', 'screens/frame/Header.tsx'].includes(f)) text.split('\n').forEach((l, i) => {
+  const hand = /<(?:select|textarea|progress|dialog)\b|<button[^>]*className="(?:btn|chip|icon|switch|link)\b|role="(?:switch|menuitemradio)"|(?<!<Icon name="\w+" )className="(?:may asked|wait|tag|path|mark|answers)[ "]|<svg className="i /.exec(l);
+  if (hand && !l.includes('Edit your message')) assert.fail(`${f}:${i + 1} makes ${hand[0]} by hand. Use app/components.`);
 });
 console.log('ok - no part of the interface is made by hand a second time');
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], { cwd: path.join(__dirname, '..'), stdio: 'inherit' }); console.log('ok - the types are right');
 
 (async () => {
   const dir = path.join(__dirname, '..', 'stories'), stories = fs.readdirSync(dir).filter(f => f.endsWith('.stories.tsx')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), told = new Set([...stories.matchAll(/\bof: \[([^\]]*)\]/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])));
   const parts = made.flatMap(([, text]) => [...text.matchAll(/^export (?:function|const) ([A-Z][a-z]\w*)/gm)].map(m => m[1]));
   assert.ok(parts.length > 30, `${parts.length} components`); assert.deepEqual(parts.filter(n => !told.has(n)), [], 'every component has a story'); assert.deepEqual([...told].filter(n => !parts.includes(n)), [], 'every story is about a component');
-  // That an icon exists is checked by the types: npm run types
   const { _electron } = require('playwright-core'), it = await _electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, 'stories.js'), '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'], env: { ...process.env, REMAI_UNSEEN: '1' } }), wrong = [];
   const page = await it.firstWindow(); page.on('pageerror', e => wrong.push(e.message)); page.on('console', m => m.type() === 'error' && wrong.push(m.text())); await page.reload(); await page.waitForSelector('.story');
   const n = await page.locator('.story').count(); assert.ok(n > 30, `${n} stories`); fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });

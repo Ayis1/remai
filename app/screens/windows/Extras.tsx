@@ -142,7 +142,7 @@ function Search({ d }: { d: any }) {
       return (
         <div key={s.id} className="service" data-state={state}>
           <i className="light" /><div><b>{s.name}<Tag>{i ? 'Backup' : 'First'}</Tag></b><small>{about}</small></div>
-          {s.until && !open && <Act doing="Trying" fn={() => remai.searchAgain(s.id)}>Try now</Act>}
+          {!!s.until && !open && <Act doing="Trying" fn={() => remai.searchAgain(s.id)}>Try now</Act>}
           {own ? <Button kind="plain" onClick={redo(() => remai.searchBackup(!backup))}>{backup ? 'Switch the backup off' : 'Switch the backup on'}</Button>
             : <Button kind={s.key || open ? 'plain' : 'primary'} onClick={() => setEditing(open ? '' : s.id)}>{open ? 'Cancel' : s.key ? 'Change key' : 'Add key'}</Button>}
           {open && <KeyForm s={s} end={() => setEditing('')} />}

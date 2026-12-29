@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Button, Icon } from '../../components';
+import { Button, IconButton } from '../../components';
 import { goForward } from '../../state/compose';
 import { plural } from '../../state/format';
 import { set, useLive, usePick } from '../../state/store';
@@ -66,5 +66,5 @@ function Grows({ then }: { then: () => void }) { useLive(); useLayoutEffect(then
 
 export function Down() {
   const { down, chat } = usePick('down', 'chat');
-  return <button id="down" className="icon floating" aria-label="Go to the latest message" hidden={!down || !chat} onClick={() => set(s => ({ shown: { n: s.shown.n + 1, at: 'bottom' } }))}><Icon name="down" /></button>;
+  return <IconButton id="down" act="down" label="Go to the latest message" className="floating" hidden={!down || !chat} onClick={() => set(s => ({ shown: { n: s.shown.n + 1, at: 'bottom' } }))} />;
 }

@@ -19,7 +19,7 @@ export function Split({ model }: { model: string }) {
   } else if (r?.layers) {
     words = <>
       <p>{`This model runs ${Math.round((r.speed / r.was - 1) * 100)}% faster with RemAI's setting: ${r.speed} tokens per second instead of ${r.was}. By default, Ollama puts ${r.usual}${of} layers on the graphics card. RemAI tested it and found room for ${r.layers}.`}</p>
-      {r.total && <Layers r={r} />}
+      {r.total > 0 && <Layers r={r} />}
       <small>If a game or another program is using the graphics card when the model loads, RemAI puts fewer layers on it.</small>
     </>;
   } else if (r) words = <p>{`Ollama's default is already the best setting for this model: ${r.usual}${of} layers on the graphics card. RemAI tested more, and it did not get clearly faster.`}</p>;
@@ -36,7 +36,7 @@ export function Split({ model }: { model: string }) {
       {fits.bad?.model === model && <p className="bad">{fits.bad.why}</p>}
       <Answers>
         <Button disabled={!!fits.now} onClick={press(() => remai.findFit(model))}>{r || other ? 'Fit again' : 'Fit to the card'}</Button>
-        {r?.layers && <Button onClick={press(() => remai.forgetFit(model))}>Use Ollama's default</Button>}
+        {r?.layers > 0 && <Button onClick={press(() => remai.forgetFit(model))}>Use Ollama's default</Button>}
       </Answers>
     </div>
   );

@@ -7,12 +7,12 @@ const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
-{ // A request while it is written, in the three ways models write one, cut off at every place
-  const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'app', 'writing.js'), 'utf8').split('const TELL')[0] + ';this.calls = callsIn', c); const html = '<div>\n <p class="a">1, 2: {x}</p>\n</div>', q = '<|"|>';
+process.noDeprecation = true; import('../app/screens/chat/calls.ts').then(c => { // A request while it is written, in the three ways models write one, cut off at every place
+  const html = '<div>\n <p class="a">1, 2: {x}</p>\n</div>', q = '<|"|>';
   for (const raw of [`\n<function=show_app>\n<parameter=name>\nCalc\n</parameter>\n<parameter=html>\n${html}\n</parameter>\n</function>\n`, `call:show_app{name:${q}Calc${q},html:${q}${html}${q}}`, JSON.stringify({ name: 'show_app', arguments: { name: 'Calc', html } })]) {
-    assert.deepEqual(JSON.parse(JSON.stringify(c.calls(raw))), [{ tool: 'show_app', args: { name: 'Calc', html } }]); for (let i = 0; i < raw.length; i++) assert.ok(html.startsWith(c.calls(raw.slice(0, i))[0]?.args.html || ''), raw.slice(0, i));
+    assert.deepEqual(c.callsIn(raw), [{ tool: 'show_app', args: { name: 'Calc', html } }]); for (let i = 0; i < raw.length; i++) assert.ok(html.startsWith(c.callsIn(raw.slice(0, i))[0]?.args.html || ''), raw.slice(0, i));
   }
-}
+});
 { // The setup of a connector in what the user wrote, in the ways makers write it down
   const { pasted } = require('../lib/pasted'), got = (...t) => pasted(t).map(e => [e.name, e.problem || (e.setup.url || [e.setup.command, ...e.setup.args].join(' '))]), forma = ['forma', 'npx -y -p forma-3d forma-3d-mcp'], inner = '{ "command": "npx", "args": ["-y", "-p", "forma-3d", "forma-3d-mcp"] }';
   assert.deepEqual(got(`can you add this mcp so we can use\n\n{ "mcpServers": { "forma": ${inner} } }`), [forma]); assert.deepEqual(got('```json\n{ "servers": { "forma": ' + inner + ', } }\n``` thanks'), [forma]); assert.deepEqual(got(`add "forma": ${inner}`), [forma]); assert.deepEqual(got(`{ broken { "forma": ${inner} }`), [forma]);

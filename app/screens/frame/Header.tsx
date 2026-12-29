@@ -67,7 +67,7 @@ export function Header() {
       <div className="pair">
         <button id="theme" className="icon" aria-label="Switch between light and dark" title="Switch between light and dark" onClick={e => switchTheme(e.currentTarget)}><Icon name="moon" /><Icon name="sun" /></button>
         {chat && <Save />}
-        {(stage.open || stage.page || runnable || page) && <button id="split" className="icon" aria-pressed={stage.open} title="Show or hide the split screen, for apps and pages of this PC (Ctrl J)" aria-label="Show or hide the split screen" onClick={toggleStage}><Icon name="split" /></button>}
+        <button id="split" hidden={!(stage.open || stage.page || runnable || page)} className="icon" aria-pressed={stage.open} title="Show or hide the split screen, for apps and pages of this PC (Ctrl J)" aria-label="Show or hide the split screen" onClick={toggleStage}><Icon name="split" /></button>
         {hasPanel && <button id="peek" className="icon" aria-pressed={open} title="Show or hide the stats of this chat (Ctrl I)" aria-label="Show or hide the stats of this chat" onClick={togglePanel}><Icon name="look" /></button>}
       </div>
     </header>

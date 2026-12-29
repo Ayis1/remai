@@ -46,7 +46,7 @@ export type IconName = keyof typeof PATHS;
 export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
 // The class says how it moves when its button is pointed at, see components.css.
-const MOVES: Partial<Record<IconName, string>> = { look: 'pulse', queue: 'line', send: 'up go' };
+const MOVES: Partial<Record<IconName, string>> = { split: '', look: 'pulse', queue: 'line', send: 'up go' };
 
 export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
   return (

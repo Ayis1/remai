@@ -126,11 +126,11 @@ export const sizeOf = (m: Model) => gb(m.size);
 
 /* ---------- Connecting to Ollama ---------- */
 export async function connect() {
-  let said = !!get().notice?.again;
-  const slow = setTimeout(() => { said = true; notice('Starting Ollama.'); }, 700);
+  const before = get().notice, waiting = { text: 'Starting Ollama.' }, slow = setTimeout(() => set({ notice: waiting }), 700);
   const ollama = await remai.status();
   clearTimeout(slow);
-  if (ollama === 'ready') { if (said) notice(''); }
+  const now = get().notice; // something else may have been said meanwhile
+  if (ollama === 'ready') { if (now === waiting || (now?.again && now === before)) notice(''); }
   else notice(ollama === 'missing' ? 'Ollama, the program that runs the models, is not installed. Get it from ollama.com.' : 'Ollama did not start. Open it from the Start menu.', connect);
   set({ ollama });
   await refreshModels();
