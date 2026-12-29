@@ -57,6 +57,10 @@ server.listen(0, '127.0.0.1', async () => {
   busy(false); r = await j.end(); assert.equal(r.problem, ''); assert.equal(fs.readFileSync(at('sum.js'), 'utf8'), 'exports.sum = 3;\n'); assert.ok(!j.chat().job.doing);
   j = await begin([], local()); r = await j.end(); assert.match(r.problem || r.error || '', /could not run on the graphics card\. Most often.*Close that or pick a smaller model/, 'without another program it says what is wrong');
   console.log('ok - work waits while another program has the graphics card');
+
+  const lines = f => Array.from({ length: 900 }, (_, i) => f(i)).join('\n'), parts = async text => { fs.writeFileSync(at('big.txt'), text); return (await new Jobs(data, { folder: home }).prepare({ task: 'Read it', kind: 'general', files: ['big.txt'], memory: 16384 })).rounds.length; };
+  const log = lines(i => `2026-12-${10 + i % 20} 10:${10 + i % 50} ${100000 + i} ok`), words = lines(() => 'a line of words that is long.'); assert.ok(log.length < words.length && log.length < 36000); assert.equal(await parts(words), 1); assert.equal(await parts(log), 2, 'a log full of numbers takes more room than words'); fs.rmSync(at('big.txt'));
+  console.log('ok - numbers weigh what they cost');
   server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); console.log('all passed'); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

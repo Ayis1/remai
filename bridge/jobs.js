@@ -22,7 +22,7 @@ const { Rules, documents } = require('../lib/rules');
 const unreal = require('../lib/unreal');
 const { Line, hold, held } = require('../lib/line');
 const checks = require('../lib/checks');
-const { writeJson, patient, bothEnds } = require('../lib/files');
+const { writeJson, patient, bothEnds, weight } = require('../lib/files');
 const { Work, prepare: prepareWork, apply } = require('./work');
 const form = require('../lib/form');
 const git = require('../lib/change');
@@ -311,11 +311,11 @@ class Jobs {
     const diff = range ? this.change(range, story) : null; if (diff) read.push(...diff.files.map(f => ({ ...f, parts: [f] })));
     const rules = this.rules(), given = rules ? rules.give([...read, ...beside].map(f => f.path).concat(new_files.map(f => path.resolve(fs.realpathSync(rules.project.folder), f))), topics) : null;
     if (topics.length && !rules) throw new Error('Topics belong to a project, and Claude is not working in one now.');
-    const lost = seen.length * pictures.WORTH + task.length + earlier.length + (fields ? JSON.stringify(fields).length : 0) + (proven ? 1500 : 0) + (given?.text.length || 0) + beside.reduce((n, f) => n + f.text.length, 0);
-    const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + f.text.length, 0), biggest = each ? Math.max(0, ...shown.map(f => f.text.length)) : size;
+    const lost = seen.length * pictures.WORTH + weight(task) + weight(earlier) + (fields ? JSON.stringify(fields).length : 0) + (proven ? 1500 : 0) + weight(given?.text || '') + beside.reduce((n, f) => n + weight(f.text), 0);
+    const shown = read.flatMap(f => f.parts), size = shown.reduce((n, f) => n + weight(f.text), 0), biggest = each ? Math.max(0, ...shown.map(f => weight(f.text))) : size;
     const context = await this.memory(model, memory, lost + Math.max(4000, biggest)), room = roomOf(context) - lost;
     if (room < 4000) throw new Error(beside.length ? 'The task and the files to look at are too long together. Pass fewer lines.' : 'The task is too long. Put the material in a file and pass its path.');
-    const cut = shown.flatMap(f => pieces(f, room)), rounds = (each ? cut.map(f => [f]) : size > room ? (diff ? packed(cut, room, f => f.text.length) : cut.map(f => [f])) : [shown]).map(part => [...beside, ...part.map(({ lines, ...f }) => f)]); // what every part needs stands first, so the model has read it already
+    const cut = shown.flatMap(f => pieces(f, room)), rounds = (each ? cut.map(f => [f]) : size > room ? (diff ? packed(cut, room, f => weight(f.text)) : cut.map(f => [f])) : [shown]).map(part => [...beside, ...part.map(({ lines, ...f }) => f)]); // what every part needs stands first, so the model has read it already
     if (rounds.length > 60) throw new Error(`That is ${rounds.length} pieces. Pass fewer files.`);
 
     let edits = null;
@@ -343,7 +343,7 @@ class Jobs {
     // Where a quote has to be found: the lines of the change, or of the whole files.
     const sources = proven ? read.map(f => ({ path: f.path, lines: f.lines || f.text.split('\n').map((l, i) => [i + 1, l, i + 1]) })) : null;
     if (proven && !read.length) throw new Error('A review with proof needs files or a git change.');
-    return { edits, verify, names, rounds, model, files: read.length, given, sources, left: diff?.left || [], context, chars: size + beside.reduce((n, f) => n + f.text.length, 0) };
+    return { edits, verify, names, rounds, model, files: read.length, given, sources, left: diff?.left || [], context, chars: [...shown, ...beside].reduce((n, f) => n + f.text.length, 0) };
   }
 
   // How many tokens a job keeps in mind: what was asked for, or else enough for its files when that is not too slow.
@@ -570,12 +570,12 @@ const slices = (f, lines) => lines.split(',').map(l => {
 });
 // Cuts a long file at line ends.
 function pieces(f, room) {
-  if (f.text.length <= room) return [f];
+  if (weight(f.text) <= room) return [f];
   const out = [], lines = f.text.split('\n');
   let from = 0, n = 0;
   lines.forEach((l, i) => {
-    if (n + l.length + 1 > room && i > from) { out.push([from, i]); from = i; n = 0; }
-    n += l.length + 1;
+    const w = weight(l) + 1; if (n + w > room && i > from) { out.push([from, i]); from = i; n = 0; }
+    n += w;
   });
   out.push([from, lines.length]);
   return out.map(([a, b]) => ({ path: f.path, label: f.lines ? `${f.label}, a part of it` : `${f.path}, lines ${a + 1} to ${b}`, text: lines.slice(a, b).join('\n').slice(0, room) }));
