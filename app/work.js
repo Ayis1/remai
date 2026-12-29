@@ -222,14 +222,14 @@ function handPart(p) {
 }
 // Work the user hands over: a change, a question or a review, now or again and again at set times. lib/times.js does the latter.
 const GIVE = {
+  claude: { pic: 'share', name: 'Get work from Claude', about: 'Claude picks a task and checks it', ask: 'What should Claude look at? (optional)', place: 'For example: Tests for the combat code, or what is still open in the plan.', then: 'Your Claude looks for a task here, a model on this PC does it, and Claude decides whether it is done. Every change can be undone. The asking uses your Claude plan.' },
   goal: { pic: 'edit', name: 'Change something', about: 'Writes code until your goal is reached', ask: 'What should be different when it is done?', place: 'For example: The search also finds chats by their project name. Add a test for it.', then: 'Every change can be undone, and nothing is committed to git.' },
   ask: { pic: 'search', name: 'Answer a question', about: 'Looks through the project and explains', ask: 'What do you want to know?', place: 'For example: Where is decided how much damage a hit from behind does?', then: 'It only reads. The answer names files and lines.' },
-  review: { pic: 'list', name: 'Review what is new', about: 'Looks for mistakes in changes', ask: 'Anything to look at closely? (optional)', place: 'For example: Saving and loading, and what happens when a file is missing.', then: 'It only reads. Every mistake it reports is checked a second time.' },
-  claude: { pic: 'share', name: 'Get work from Claude', about: 'Claude picks a task and checks it', ask: 'What should Claude look at? (optional)', place: 'For example: Tests for the combat code, or what is still open in the plan.', then: 'Your Claude looks for a task here, a model on this PC does it, and Claude decides whether it is done. Every change can be undone. The asking uses your Claude plan.' }
+  review: { pic: 'list', name: 'Review what is new', about: 'Looks for mistakes in changes', ask: 'Anything to look at closely? (optional)', place: 'For example: Saving and loading, and what happens when a file is missing.', then: 'It only reads. Every mistake it reports is checked a second time.' }
 };
 // p: the project whose page it is. t: work at a set time that is changed.
 function openGive(p, t) {
-  const o = t ? { ...t, timed: true } : ((W.gave ||= {})[p.id] ||= { what: 'goal', project: p.id });
+  const o = t ? { ...t, timed: true } : ((W.gave ||= {})[p.id] ||= { what: 'claude', timed: true, every: 120, at: '08:00', project: p.id });
   const name = t ? 'Change work at set times' : 'Start or schedule work', f = giveForm(o, !p, !t && !!p); openWindow($('giving'), name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
 }
 // o: what was filled in so far, kept until the work is given. choose: the project can be picked. both: it can also start now.
@@ -237,7 +237,7 @@ function giveForm(o, choose, both) {
   for (const [k, v] of Object.entries({ task: '', title: '', check: null, at: '03:00', days: [0, 1, 2, 3, 4, 5, 6], wake: false, timed: false, every: 0 })) o[k] ??= v;
   const f = el('form', 'give'), body = el('div', 'scroll'), project = () => W.projects.find(p => p.id === o.project), wrong = el('p', 'bad'); f.id = 'give'; f.noValidate = true;
   const kinds = el('div', 'kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of work');
-  for (const [id, k] of Object.entries(GIVE)) { const b = el('button', 'kind'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); b.append(icon(k.pic), el('b', '', k.name), el('small', '', k.about)); b.onclick = () => { o.what = id; if (id === 'claude' && both && !o.chose) Object.assign(o, { timed: true, every: o.every || 120, at: '08:00' }); at.value = o.at; often.value = o.every; fit(); task.focus(); }; kinds.append(b); }
+  for (const [id, k] of Object.entries(GIVE)) { const b = el('button', 'kind'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); b.append(icon(k.pic), el('b', '', k.name), el('small', '', k.about)); b.onclick = () => { o.what = id; if (both && !o.chose) Object.assign(o, id === 'claude' ? { timed: true, every: 120, at: '08:00' } : { timed: false, every: 0, at: '03:00' }); at.value = o.at; often.value = o.every; fit(); task.focus(); }; kinds.append(b); }
   const task = textField('', { value: o.task, rows: 3, raised: true, on: v => { o.task = v; ready(); } }), label = labelled('', '', task), asked = label.firstChild; label.classList.add('what-to-do');
   // How it knows that it worked
   const check = dropdown('Check the work', [], '', v => { own.hidden = v !== 'own'; if (v === 'own') text.focus(); else if (v.startsWith('allow ')) allow(v.slice(6)); else o.check = v; });
@@ -250,13 +250,13 @@ function giveForm(o, choose, both) {
   text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); use.click(); } };
   // Now, or again and again
   const WHEN = [[false, 'Once, now'], [true, 'Repeat']], pick = segment('When', WHEN, !!o.timed, timed => { o.timed = timed; o.chose = true; fit(); }), start = settingRow('When', '', pick), plan = el('div', 'may plan'), days = el('div', 'places');
-  const at = textField('Time', { value: o.at, small: true, on: v => { o.at = v; fit(); } }); at.type = 'time'; at.value = o.at; const often = dropdown('How often', OFTEN, o.every, v => { o.every = +v; fit(); }); plan.append(days, at, often);
+  const at = textField('Time', { value: o.at, small: true, on: v => { o.at = v; o.chose = true; fit(); } }); at.type = 'time'; at.value = o.at; const often = dropdown('How often', OFTEN, o.every, v => { o.every = +v; o.chose = true; fit(); }); plan.append(days, at, often);
   for (const d of WEEK) { const b = pressed(DAYNAMES[d], o.days.includes(d), () => { o.days = o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d]; b.setAttribute('aria-pressed', o.days.includes(d)); fit(); }); days.append(b); }
   const wakes = settingRow('Wake the PC', 'When it is asleep at that time.', toggle(o.wake, 'Wake the PC', on => { o.wake = on; }));
   const title = textField('Name', { value: o.title, place: 'Name', small: true, on: v => { o.title = v; } }), named = settingRow('Name', 'Optional. Otherwise it is named after the task.', title); title.maxLength = 60;
   const rows = el('div', 'settings');
   if (choose) { if (!project()) o.project = W.projects[0]?.id; rows.append(settingRow('Project', '', dropdown('Project', W.projects.map(p => [p.id, p.name]), o.project, id => { o.project = id; o.check = null; own.hidden = true; loadChecks(); fit(); }))); }
-  rows.append(checks, own, start, plan, wakes, named);
+  rows.append(start, plan, wakes, checks, own, named);
   const foot = el('footer'), then = el('p', 'quiet'), go = primary('', null, { submit: true }); foot.append(then, edged('Cancel', () => { if (both) delete W.gave[o.project]; $('giving').close(); }), go);
   const goalish = () => ['goal', 'claude'].includes(o.what), ready = () => { go.disabled = !['review', 'claude'].includes(o.what) && !o.task.trim() || o.timed && (!o.days.length || !o.at); };
   const fit = () => {
