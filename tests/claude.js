@@ -14,15 +14,16 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/ps') return json({ models: [] });
   if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
-  bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left' };
+  bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left' }; if (now.full) { res.statusCode = 500; return json({ error: 'llama-server process has terminated: CUDA error: shared object initialization failed' }); }
   res.write(JSON.stringify({ message: { role: 'assistant', content: now.say || '', ...(now.use ? { tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] } }] } : {}) }, done: false }) + '\n'); res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e7 }) + '\n');
 });
 server.listen(0, '127.0.0.1', async () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), data = path.join(dir, 'data'), at = f => path.join(home, f), write = (f, o) => fs.writeFileSync(f, JSON.stringify(o));
+  fs.writeFileSync(path.join(dir, 'card.json'), '{"load":3,"used":0.1}');
   fs.mkdirSync(path.join(home, 'test'), { recursive: true }); fs.mkdirSync(data); const fresh = () => { fs.writeFileSync(at('sum.js'), 'exports.sum = 0;\n'); }; fresh(); fs.writeFileSync(at('test/sum.js'), "if (require('../sum').sum !== 3) { console.log('WRONG SUM'); process.exit(3); }\n");
   write(path.join(data, 'shared.json'), { folders: [home] }); write(path.join(data, 'settings.json'), { model: 'tool:1b' });
   const setup = claude => write(path.join(data, 'projects.json'), [{ id: 'p1', name: 'game', folder: home, edit: true, claude, checks: [{ command: 'node test/sum.js', state: 'yes', by: 'you' }] }]);
-  Object.assign(process.env, { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, REMAI_CLAUDE: `node "${path.join(__dirname, 'fake', 'claude.js')}"`, REMAI_ANSWER: '3000', ANTHROPIC_API_KEY: 'sk-test', CLAUDE_CODE_SESSION_ID: 'x' });
+  Object.assign(process.env, { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, REMAI_CLAUDE: `node "${path.join(__dirname, 'fake', 'claude.js')}"`, REMAI_ANSWER: '3000', REMAI_LOOK: '200', REMAI_CARD: path.join(dir, 'card.json'), ANTHROPIC_API_KEY: 'sk-test', CLAUDE_CODE_SESSION_ID: 'x' });
   const { Jobs } = require('../bridge/jobs'), { Claude } = require('../lib/claude'), claude = new Claude(data);
   const seen = () => { try { return fs.readFileSync(path.join(dir, 'claude-seen.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } };
   const begin = (plan, local = [], more = {}) => { fresh(); bodies = []; script = local; write(path.join(dir, 'claude-script.json'), plan); fs.rmSync(path.join(dir, 'claude-seen.jsonl'), { force: true }); const jobs = new Jobs(data, { folder: home }); return jobs.submit({ tools: 'work', kind: 'code', title: 'Sum', task: 'Make the sum 3', check: 'node test/sum.js', mine: true, ...more }).then(id => ({ id, jobs, end: () => jobs.wait(id, { patience: 40000 }), chat: () => JSON.parse(fs.readFileSync(jobs.chatFile(id), 'utf8')) })); };
@@ -50,6 +51,12 @@ server.listen(0, '127.0.0.1', async () => {
   for (const [set, more] of [[{ on: false }, {}], [{ on: true }, { mine: false }]]) { setup(set); j = await begin([{ say: 'x' }], [{ use: right }, { say: 'Done.' }], more); r = await j.end(); assert.equal(r.problem, ''); assert.equal(seen().length, 0); assert.equal(j.chat().job.byClaude, undefined); }
   setup({ on: true, model: 'haiku', limit: 50 }); j = await begin([{ wait: 20000, say: 'late', five: 0.1 }]); for (let i = 0; i < 100 && !seen().length; i++) await new Promise(k => setTimeout(k, 100)); assert.equal(seen()[0].args.at(-1), 'haiku'); const from = Date.now(); await j.jobs.stop(j.id); assert.ok(Date.now() - from < 8000); assert.equal(j.chat().job.state, 'stopped'); assert.equal(fs.readFileSync(at('sum.js'), 'utf8'), 'exports.sum = 0;\n');
   console.log('ok - only for work the user started, when it is switched on, and it can be stopped');
+
+  const busy = b => write(path.join(dir, 'card.json'), b ? { load: 100, used: 0.6 } : { load: 3, used: 0.1 }), local = () => [{ full: true }, { use: right }, { say: 'Done.' }];
+  setup({ on: false }); busy(true); j = await begin([], local()); for (let i = 0; i < 100 && !/Waiting for the graphics card/.test(j.chat().job?.doing); i++) await new Promise(k => setTimeout(k, 100)); assert.match(j.chat().job.doing, /which another program uses/); await new Promise(k => setTimeout(k, 700)); assert.equal(bodies.length, 1, 'it does not try while the card is busy');
+  busy(false); r = await j.end(); assert.equal(r.problem, ''); assert.equal(fs.readFileSync(at('sum.js'), 'utf8'), 'exports.sum = 3;\n'); assert.ok(!j.chat().job.doing);
+  j = await begin([], local()); r = await j.end(); assert.match(r.problem || r.error || '', /could not run on the graphics card\. Most often.*Close that or pick a smaller model/, 'without another program it says what is wrong');
+  console.log('ok - work waits while another program has the graphics card');
   server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); console.log('all passed'); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });
