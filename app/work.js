@@ -141,7 +141,7 @@ function drawPage() {
   } else if (project) {
     const path = el('div', 'path'), work = el('button', '', 'Work'); work.onclick = () => go('work'); path.append(work, '›', here(project.name));
     head.append(path, el('h2', '', project.name), el('p', 'quiet', project.folder));
-    tools.append(pageButton('New chat', 'chat', () => newChat(project.id)), pageButton('Start work', 'play', () => openGive(project)), settingsButton(project));
+    tools.append(pageButton('New chat', 'chat', () => newChat(project.id)), pageButton('Start or schedule work', 'play', () => openGive(project)), settingsButton(project));
     head.append(tools); if (!project.linked) head.append(connectCard(project));
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
@@ -192,7 +192,7 @@ const setClaude = async (p, o) => { W.noClaude = ''; try { await remai.setClaude
 async function loadUse() { W.usedAt = Date.now(); W.use = await remai.claudeUse().catch(() => null); }
 // A round of Claude changes the numbers, so they are read again while the page is open.
 setInterval(() => { if (!document.hidden && W.projects.find(p => p.id === S.place)?.claude?.on && Date.now() - W.usedAt > 5000) loadUse().then(drawPage); }, 2000);
-const ABOUT = 'Changes you start here with Start work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
+const ABOUT = 'Changes you start here with Start or schedule work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
 function claudeSwitch(p) {
   const on = !!p.claude?.on, can = p.edit !== false, box = el('div', 'may claude-switch'), words = el('div'), name = el('b', 'set-name', 'Prioritise Claude limit'), b = el('button', 'switch set'), ask = el('span', 'explain', '?'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', 'Prioritise Claude limit');
   ask.title = ABOUT; ask.tabIndex = 0; ask.setAttribute('role', 'img'); ask.setAttribute('aria-label', ABOUT);
@@ -233,7 +233,7 @@ const GIVE = {
 // p: the project whose page it is. t: work at a set time that is changed.
 function openGive(p, t) {
   const o = t ? { ...t, timed: true } : ((W.gave ||= {})[p.id] ||= { what: 'goal', project: p.id });
-  const name = t ? 'Change work at set times' : 'Start work', f = giveForm(o, !p, !t && !!p); openWindow('giving', name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
+  const name = t ? 'Change work at set times' : 'Start or schedule work', f = giveForm(o, !p, !t && !!p); openWindow('giving', name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
 }
 // o: what was filled in so far, kept until the work is given. choose: the project can be picked. both: it can also start now.
 function giveForm(o, choose, both) {

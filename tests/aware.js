@@ -92,7 +92,7 @@ server.listen(0, '127.0.0.1', () => {
     step('Claude hears what was done, and leaves a handover');
 
     // Work without Claude
-    await page.locator('#list .project button').first().click(); await page.click('text=Start work'); await page.click('#give [data-what=ask]'); await page.fill('#give textarea', 'Where is one?'); await h.shot('95-give'); await page.click('#give >> text=/^Start$/'); await page.waitForSelector('.jobcard', { timeout: 20000 }); await until(() => /Done|Did not work/.test(document.querySelector('.jobcard').textContent), null, 30000); assert.match(await page.textContent('#shared'), /Started by you/);
+    await page.locator('#list .project button').first().click(); await page.click('text=Start or schedule work'); await page.click('#give [data-what=ask]'); await page.fill('#give textarea', 'Where is one?'); await h.shot('95-give'); await page.click('#give >> text=/^Start$/'); await page.waitForSelector('.jobcard', { timeout: 20000 }); await until(() => /Done|Did not work/.test(document.querySelector('.jobcard').textContent), null, 30000); assert.match(await page.textContent('#shared'), /Started by you/);
     c = await session(); assert.match(c.getInstructions(), /Done here without you[^]*Where is one/); await c.close();
     await fresh('game'); await h.ask(call('start_work', { title: 'Paint it', goal: 'Make a.txt blue' })); await page.waitForSelector('.ask'); assert.match(await page.textContent('.ask'), /Nothing is committed/); await page.click('[data-answer=no]'); await h.finished();
     step('work starts in RemAI, and Claude is told');
