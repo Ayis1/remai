@@ -55,6 +55,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Which model for what**: the window with models can let each model do your earlier jobs once more, in a copy of the project as it was then, and 17 small fixed tasks. A check decides where there was one, otherwise the review model judges against the result Claude got. RemAI shows the scores and suggests a model for each kind of work. It gives way to everything else and can be stopped and continued.
 - **A smaller model first**: once the scores say it is good enough, you can let a quicker model try first on work with a check. When the check fails, the usual model starts over from the files as they were.
 - **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it, or you can turn it on for every goal when the scores show that it helps.
+- **More of a model on the graphics card**: Ollama plays safe with a model that does not fit whole. Under Settings of a model RemAI tries how much more can go on the card before it gets slower, and uses that from then on. When something else holds more of the card, it gives layers back.
 - **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
@@ -115,6 +116,7 @@ For you, as a chat app:
 - Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
 - Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
 - Models on Hugging Face that are cut into several files cannot be loaded, because Ollama does not take them. The test of a new model is short: passing it does not make the model good.
+- The best split of a model holds for the sizes of memory it was tried with, and for this card. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
 - Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
 - PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text on a large screenshot gets lost. In a chat, text files and pictures are all that can be attached.
 - Going back in a chat does not undo what connectors did, what commands did outside the project, or files somebody changed since. Switching between versions of a message leaves files alone.
@@ -138,6 +140,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
+- `lib/fit.js`: how much of a model goes on the card, kept in `fit.json`.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.

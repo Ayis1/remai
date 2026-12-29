@@ -662,3 +662,4 @@ option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 #project > .down { width: 14px; height: 14px; margin-right: -4px; opacity: .7; } #project-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 #page header .answers { margin-top: 16px; } .hand .md { margin-top: 4px; } .hand > .chip { width: fit-content; } .hand:not([open]) > :not(summary) { display: none; } #page > div > form.entry, #page section > .hand { margin-top: 18px; } .hand summary { font-size: 14.5px; } .job .mark .i { opacity: .8; }
 .ask > p { white-space: pre-line; } .hand { display: block; } .hand[open] > summary { margin-bottom: 8px; } .hand > .chip { margin-top: 10px; }
+.tune .split { display: grid; gap: 4px; justify-items: start; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); } .split p { margin: 2px 0; font-size: 13.5px; } .split .acts { display: flex; gap: 8px; margin-top: 8px; } .split > .chip { margin-top: 8px; }

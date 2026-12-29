@@ -21,6 +21,7 @@ const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
 const { Projects, modelFor, KINDS } = require('./lib/projects');
 const tuning = require('./lib/tuning');
+const { Fit } = require('./lib/fit');
 const { Rules } = require('./lib/rules');
 const { lessons } = require('./lib/lessons');
 const { apply } = require('./bridge/work');
@@ -102,7 +103,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = new Store(app.getPath('userData'));
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
-  ollama = new Ollama();
+  ollama = new Ollama(); const fits = ollama.fit = new Fit(app.getPath('userData'));
   const front = id => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send({ type: 'show', id }); }, notes = new Set();
   // Windows shows messages only of programs with a shortcut in the Start menu that carries their two ids.
   const TOAST = '{6E0C6B0E-6C0B-4F0B-9C0D-52454D414901}'; app.setToastActivatorCLSID?.(TOAST);
@@ -152,6 +153,16 @@ app.whenReady().then(() => {
   handle('pull', async name => { name = String(name); const problem = await ollama.pull(name, p => chats.emit({ type: 'pull', name, ...p })); if (!problem && probes.mine(name)) test(name); return problem; });
   handle('testModel', name => { test(String(name)); });
   handle('probes', () => ({ done: probes.all(store.root), now: [...testing] }));
+  // Finds how much of a model goes on the card best, for the memory of a chat and for the larger one of big jobs.
+  let fitting = null; const fitted = () => ({ best: fits.all().best, now: fitting && { model: fitting.model, doing: fitting.doing }, bad: fitted.bad });
+  handle('fits', fitted);
+  handle('stopFit', () => fitting?.halt.abort());
+  handle('findFit', async model => {
+    if (fitting) throw new Error(`${fitting.model} is being tried now.`); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = t => { mine.doing = t; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
+    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); for (const context of new Set([tuning.tuning(store.settings(), model).context || ollama.context, 32768])) await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: t => say(`${t}, with ${context.toLocaleString('en-US')} tokens of memory`) }); } finally { end(); } })()
+      .catch(e => { if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message }; }).finally(() => { fitting = null; chats.emit({ type: 'fit' }); });
+  });
+  handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });
   handle('cancelPull', () => ollama.cancelPull());
   handle('list', () => store.list(projects.list()));
   handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing

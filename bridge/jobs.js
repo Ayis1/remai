@@ -8,6 +8,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { Store } = require('../lib/store');
 const { Ollama, CONTEXT } = require('../lib/ollama');
+const { Fit } = require('../lib/fit');
 const { tuning } = require('../lib/tuning');
 const { card, wanted } = require('../lib/idle');
 const pictures = require('../lib/pictures');
@@ -43,7 +44,7 @@ class Jobs {
     fs.mkdirSync(this.dir, { recursive: true });
     this.store = new Store(root);
     this.shared = new Shared(root);
-    this.ollama = new Ollama();
+    this.ollama = new Ollama(); this.ollama.fit = new Fit(root);
     this.projects = new Projects(root);
     this.line = new Line(root);
     this.plain = { prepare: async () => ({ offered: new Map(), system: this.system }) }; // these jobs have no tools

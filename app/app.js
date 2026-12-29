@@ -279,6 +279,7 @@ remai.onEvent(e => {
   if (e.type === 'show') { if (S.id !== e.id) open(e.id); return; }
   if (e.type === 'told') return;
   if (e.type === 'stage' || e.type === 'servers') return stageEvent(e);
+  if (e.type === 'fit') { lookAtFits(); return; }
   if (e.type === 'probed') { lookAtProbes(); return; }
   if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
   if (e.type === 'loading') {

@@ -4,7 +4,7 @@ const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0, t
 const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
-function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); if (!M.list?.length && !M.looking) findModels(); }
+function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
 
 async function findModels() {
   const turn = ++M.turn;
@@ -17,6 +17,16 @@ async function showVersions(name) {
   M.open = M.open === name ? null : name;
   drawShop();
   if (!M.versions[name]) { M.versions[name] = await remai.versions(name).catch(() => []); drawShop(); }
+}
+// How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
+const lookAtFits = async () => { M.fits = await remai.fits(); if (M.tunePart) drawFit(); };
+function drawFit() {
+  const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return; const now = f.now, all = Object.entries(f.best[model] || {}).sort((a, b) => a[0] - b[0]), button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; };
+  const out = [el('b', '', 'On the graphics card'), el('small', '', 'Ollama plays safe with a model that does not fit whole. RemAI can try how much more goes on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')];
+  for (const [size, r] of all) out.push(el('p', '', `With ${fmt.n(+size)} tokens of memory: ${r.fits ? 'all of it fits already.' : r.layers ? `${r.speed} tokens a second instead of ${r.was}.` : 'the way Ollama does it is the best.'}`));
+  if (now?.model === model) { out.push(alive(), el('small', '', now.doing), button('Stop', () => remai.stopFit())); }
+  else { if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why)); const row = el('div', 'acts'), b = button(all.length ? 'Try again' : 'Find the best split', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (all.some(([, r]) => r.layers)) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row); }
+  box.replaceChildren(...out);
 }
 // A model needs its own size plus some room for the chat.
 function fit(size) {
@@ -35,7 +45,7 @@ function tunePart(m) {
   const save = async () => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); } catch (e) { bad.textContent = clearError(e); } };
   for (const x of [heat, level, extra, mind]) x.onchange = save;
   box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.levels?.length ? [field('Thinking', 'How much, whenever thinking is on. In a chat, what you pick next to the message goes before this.', level)] : []), field('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
-  return box;
+  box.append(el('div', 'split')); drawFit(); return box;
 }
 // Which model does which kind of work best, from doing earlier jobs once more.
 const WORK = { general: ['Everyday jobs', 'jobModel'], code: ['Code', 'codeModel'], audit: ['Reviews', 'auditModel'] };
