@@ -205,7 +205,12 @@ class Work {
     if (w.place.copy && !(w.place.dir && fs.existsSync(w.place.folder || ''))) this.fresh();
     job.c.job.copy = !!w.place.copy; this.load();
     const verify = step.check ? jobs.checker(step.check) : null;
-    const engine = async how => { const g = game.find(this.folder()), r = await game.build(g, how); return r.ok && step.check === 'test' ? game.test(g, '', how) : r; };
+    const engine = async how => {
+      const g = game.find(this.folder()), c = job.c, doing = c.job.doing;
+      const waited = await game.closed(g, { ...how, look: this.playing, open: async () => { c.job.doing = `Waiting until ${g.name} is closed in Unreal, because it cannot be built while it is open`; jobs.store.save(c); await jobs.ollama.unload([state.model]).catch(() => {}); } });
+      if (waited) { w.slept = (w.slept || 0) + waited; c.job.doing = doing; jobs.store.save(c); }
+      const r = await game.build(g, how); return r.ok && step.check === 'test' ? game.test(g, '', how) : r;
+    };
     const run = doing => { job.verify = { run: how => (slow ? engine(how) : checks.command(step.check, this.folder(), how)) }; return jobs.checked(job, doing); };
     if (verify && !w.before && (step.fails_first || !slow)) {
       const r = await run('Checking how it is before the change'); w.before = { ok: r.ok, text: bothEnds(r.text, 2000) }; this.save();

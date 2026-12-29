@@ -49,6 +49,12 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
   const h = harness(env);
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
+    { // Work that runs alone waits for the editor and the game of this very project
+      const { opens, closed } = require('../lib/unreal'), p = { name: 'MMO', file: 'C:\\Games\\MMO\\MMO.uproject' };
+      for (const [line, want] of [['"C:\\UE\\UnrealEditor.exe" "C:\\Games\\MMO\\MMO.uproject"', true], ['UnrealEditor.exe C:\\Games\\MMO\\Tools\\..\\MMO.uproject -game', true], ['UnrealEditor.exe -Project="C:\\Games\\MMO-zone\\MMO.uproject"', false], ['UnrealEditor.exe MMO.uproject', true], ['UnrealEditor.exe', false]]) assert.equal(opens(p, line), want, line);
+      let left = 2, told = 0; assert.ok(await closed(p, { look: async () => left-- > 0, every: 5, open: () => { told++; } }) > 0); assert.equal(told, 1); assert.equal(await closed(p, { look: async () => false }), 0);
+      const stop = new AbortController(); setTimeout(() => stop.abort(), 20); await assert.rejects(closed(p, { look: async () => true, every: 5000, signal: stop.signal }), /Stopped/); await assert.rejects(closed(p, { look: async () => true, every: 5, most: 10 }), /was open in Unreal/); step('a build waits until the project is closed');
+    }
     await page.waitForSelector('#list h3'); await page.evaluate(async () => { await remai.addProject(); await loadProjects(); });
     const drag = async s => { await page.locator(s).first().click({ clickCount: 3 }); return page.evaluate(() => getSelection().toString()); };
     await page.click('#open-extras'); await page.waitForSelector('#extras .entry');
