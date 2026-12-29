@@ -106,7 +106,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || S.place === 'queue' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], W.giving, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], W.giving, W.use, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const settle = (out, wide) => {
@@ -169,14 +169,16 @@ function drawPage() {
     if (W.adding) out.splice(1, 0, addCard());
   }
   // The top and the code stay in place while jobs move on, so an open list of models or a place in the code is not lost.
-  head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, !jobs.length]);
+  head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, W.use, W.giving, !jobs.length]);
   settle(out, thread);
 }
 
 /* ---------- Work without Claude, and what Claude left ---------- */
 // The user's own Claude does the work that is started here, up to a part of their limits. Off until they switch it on.
 const setClaude = async (p, o) => { W.problem = ''; try { await remai.setClaude(p.id, o); await loadUse(); } catch (e) { W.problem = clearError(e); } await loadProjects(); drawPage(); };
-async function loadUse() { W.use = await remai.claudeUse().catch(() => null); }
+async function loadUse() { W.usedAt = Date.now(); W.use = await remai.claudeUse().catch(() => null); }
+// A round of Claude changes the numbers, so they are read again while the page is open.
+setInterval(() => { if (!document.hidden && W.projects.find(p => p.id === S.place)?.claude?.on && Date.now() - W.usedAt > 5000) loadUse().then(drawPage); }, 2000);
 function claudeSwitch(p) {
   const on = !!p.claude?.on, b = el('button', 'claude-first'), knob = el('i', 'switch'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); knob.setAttribute('aria-checked', on); b.append(el('span', '', 'Use Claude first'), knob);
   if (!on) b.title = 'Work you start here is done by your own Claude Code until your limit is nearly used, and by a local model after that';
@@ -211,7 +213,7 @@ function handPart(p) {
 // A goal or a question for a local model, which then works by itself in the queue.
 const GOALS = ['Fix the bug where ', 'Add tests for ', 'Add a button that '], QUESTIONS = ['Where in the code is decided ', 'How does it work when ', 'What would I have to change to '];
 function giveForm(p) {
-  const f = el('form', 'details entry give'), o = W.gave ||= { what: 'goal', task: '', title: '', check: '' }; f.id = 'give'; f.keep = 'give' + p.id;
+  const f = el('form', 'details entry give'), o = W.gave ||= { what: 'goal', task: '', title: '', check: '' }; f.id = 'give'; f.keep = 'give' + p.id + !!p.claude?.on;
   const part = (n, name, about) => { const s = el('div', 'ask-part'), h = el('b'); h.append(el('i', '', n), name); s.append(h); if (about) s.append(el('small', '', about)); return s; };
   // 1: what kind of work
   const kinds = el('div', 'kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of work');
