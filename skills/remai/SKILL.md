@@ -30,7 +30,7 @@ The model searches the web by itself when a question needs it. There is no butto
 
 Small apps, games, pages, charts and drawings run next to the chat. The model makes them with `show_app` and changes them with `change_app`. The user can also press Run on a block of HTML, SVG or JavaScript. They run closed off: without internet, and without access to files.
 
-In a project, the model can start the program of that project with `start_server`, such as `npm run dev`, and its page on localhost opens there too. The user is asked first. The user can also type a localhost address there.
+In a project, the model can start the program of that project with `start_server`, such as `npm run dev`, and its page on localhost opens there too. The user is asked first. The button for the split screen, at the top right, is there only when the chat has something to show.
 
 Not possible: running Python or other programs in the split screen. In a project the model can run them as a command instead.
 

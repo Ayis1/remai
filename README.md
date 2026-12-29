@@ -55,7 +55,7 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Which model for what**: the window with models can let each model do your earlier jobs once more, in a copy of the project as it was then, and 17 small fixed tasks. A check decides where there was one, otherwise the review model judges against the result Claude got. RemAI shows the scores and suggests a model for each kind of work. It gives way to everything else and can be stopped and continued.
 - **A smaller model first**: once the scores say it is good enough, you can let a quicker model try first on work with a check. When the check fails, the usual model starts over from the files as they were.
 - **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it, or you can turn it on for every goal when the scores show that it helps.
-- **More of a model on the graphics card**: Ollama plays safe with a model that does not fit whole. Under Settings of a model RemAI tries how much more can go on the card before it gets slower, and uses that from then on. When something else holds more of the card, it gives layers back.
+- **More of a model on the graphics card**: Ollama is careful with a model that does not fit whole. In the card of a model RemAI tries how many more of its layers can go on the card before it gets slower, and uses that from then on. When something else holds more of the card, it gives layers back.
 - **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
 - **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
@@ -77,7 +77,7 @@ For you, as a chat app:
 - **Watch it write**: while a model writes code for a tool, such as an app, you see the lines as they come and can fold all of it out. Not in jobs, which leave the tokens out to be faster.
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
 - **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start work" on the project's page gives a question, a review or a goal to a local model, and so can a chat, with your yes.
-- **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.
+- **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there. Its button is there only when there is something to show.
 - **Skills and connectors when they are needed**: the model can look for one, add it or write a skill, each only with your yes. One that needs a key or a sign-in is left to you.
 - **The web when it is needed**: the model decides itself when to search. A switch under Connectors and skills takes the web away.
 - **A plan first**: with Plan on, also without a project, the model looks around and proposes, and has no tool that could change something until you say go ahead.
@@ -127,7 +127,7 @@ For you, as a chat app:
 - Local models change files but are told not to commit or push. A git command that would always asks you, and Claude or you decide what is kept.
 - What Claude did is read from its saved conversations on this PC. If Claude Code changes how it saves them, that stops working, and only the last part is read.
 - Small apps next to the chat are one page without the internet. JavaScript and HTML run there, other languages do not.
-- Only pages on this PC are shown in the split screen. A program started there is stopped when RemAI closes.
+- The split screen shows apps, code from an answer and programs that RemAI started, not a page whose address you type. A program started there is stopped when RemAI closes.
 - A model can know what RemAI is and still get it wrong, or search when it did not need to.
 - Windows only, with Ollama as the only engine.
 

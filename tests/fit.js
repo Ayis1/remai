@@ -15,7 +15,7 @@ const { Fit } = require('../lib/fit');
   const fit = new Fit(dir, { read: async () => ({ used: others, all: 16376 }) });
   const real = global.setTimeout; global.setTimeout = (f, _ms, ...a) => real(f, 0, ...a);
   const r = await fit.measure(ollama, 'big', 16384); global.setTimeout = real;
-  assert.equal(r.usual, 48); assert.ok(r.layers >= 54 && r.layers <= 57, `${r.layers}`); assert.ok(r.speed > r.was); assert.ok(Math.max(...tried) < 62, 'it stops when it gets slower'); assert.ok(down > 3);
+  assert.equal(r.usual, 48); assert.equal(r.total, 66); { const { best } = fit.all(); delete best.big[16384].total; fit.save({ best }); await fit.complete(ollama); assert.equal(fit.of('big')[16384].total, 66, 'older results get it later'); } assert.ok(r.layers >= 54 && r.layers <= 57, `${r.layers}`); assert.ok(r.speed > r.was); assert.ok(Math.max(...tried) < 62, 'it stops when it gets slower'); assert.ok(down > 3);
   assert.equal(await fit.layers('big', 16384, []), r.layers); assert.equal(await fit.layers('big', 32768, []), undefined, 'only for the size it was tried with'); assert.equal(await fit.layers('other', 16384, []), undefined);
   others += 700; const loaded = [{ name: 'big', context: 16384, bytes: 0 }]; assert.equal(await fit.layers('big', 16384, loaded), r.layers, 'a loaded model is left alone');
   const less = await fit.layers('big', 16384, []); assert.ok(less < r.layers && less > 48, 'it gives layers back'); others += 4000; assert.equal(await fit.layers('big', 16384, []), undefined, 'and leaves it to Ollama when little is free'); assert.equal(await fit.layers('big', 16384, loaded), undefined);

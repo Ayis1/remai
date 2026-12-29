@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     for (const [w, tall] of [[1100, 775], [1360, 800], [700, 440], [1360, 1000]]) {
       await h.app.evaluate(({ BrowserWindow }, [w, tall]) => BrowserWindow.getAllWindows()[0].setSize(w, tall), [w, tall]); await wait(300); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 6); await wait(250);
       const at = await page.evaluate(() => { const m = document.querySelector('#models').getBoundingClientRect(), hit = y => !!document.elementFromPoint(m.x + 40, y)?.closest('#models'); return { top: m.top, over: innerHeight - m.bottom, high: m.height, seen: hit(m.top + 12) && hit(m.bottom - 12), column: new Set([...document.querySelectorAll('#models .pickrow')].map(r => r.getBoundingClientRect().x)).size === 1 }; });
-      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen && at.column, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); if (tall === 775) await h.shot('46-models');
+      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen && at.column, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); assert.ok(await page.locator('#models .stay').evaluate(b => { const r = b.getBoundingClientRect(), m = b.parentNode.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + 60, r.y + r.height / 2)) && r.bottom <= m.bottom + 1; }), 'adding models is in view without scrolling'); if (tall === 775) await h.shot('46-models');
       await page.locator('#models button').last().scrollIntoViewIfNeeded(); assert.ok(await page.locator('#models button').last().isVisible()); await page.keyboard.press('Escape');
     }
     models.length = 3; await h.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 800)); await wait(200); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 3); await page.keyboard.press('Escape');
@@ -170,7 +170,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(await page.textContent('#model-name'), 'gamma:3b');
     step('picker by keyboard');
 
-    await page.keyboard.press('Control+m'); await page.click('text=All models and their settings');
+    await page.keyboard.press('Control+m'); await page.click('text=Add more models');
     await until(() => /delta.*A & new one.*1,234 downloads/s.test(document.querySelector('#shop').textContent));
     assert.ok(!/vec/.test(await text('#shop .entry.model')));
     { // Which model for what: the scores of earlier jobs, and a button for what they suggest.
@@ -181,19 +181,19 @@ server.listen(0, '127.0.0.1', () => {
       await page.click('.trial .offer .chip'); await until(async () => (await remai.settings({})).first?.code === 'alpha:1b'); await until(() => /tries first when/.test(document.querySelector('.trial').innerText)); await page.click('.trial .offer .chip'); await until(async () => !(await remai.settings({})).first?.code);
       await page.evaluate(() => remai.settings({ codeModel: '' })); fs.rmSync(path.join(h.data, 'trials.json'));
     }
-    await page.fill('#shop input', 'coder'); await until(() => document.querySelector('.entry.model b')?.textContent === 'big-coder'); await page.click('.entry.model button');
+    await page.fill('#find-model', 'coder'); await until(() => document.querySelector('.entry.model b')?.textContent === 'big-coder'); await page.click('.entry.model button');
     await until(() => document.querySelectorAll('.versions > div').length === 2);
     assert.match(await text('.versions'), /7b4\.7 GBFits your graphics cardDownload900b500\.0 GBToo big/);
     await h.shot('12-models');
     await page.locator('.versions .btn').first().click();
     await until(() => /Installed/.test(document.querySelector('.versions')?.textContent || ''));
     const row = page.locator('#shop .entry', { hasText: 'big-coder:7b' }).first();
-    await row.locator('text=Settings').click(); await page.fill('.tune input', '9'); await page.fill('.tune textarea', 'Be brief.'); await until(() => /0 to 2/.test(document.querySelector('.tune .bad').textContent));
-    await page.fill('.tune input', '0.4'); await page.locator('.tune textarea').focus(); await until(async () => { const t = (await remai.settings({})).tuning?.['big-coder:7b']; return t?.temperature === 0.4 && t.extra === 'Be brief.'; }); await h.shot('tune'); await page.fill('.tune input', ''); await page.fill('.tune textarea', ''); await page.locator('.tune input').focus(); await until(async () => !(await remai.settings({})).tuning['big-coder:7b']); await row.locator('text=Settings').click();
+    await row.locator('.who').click(); await page.fill('.tune input', '9'); await page.fill('.tune textarea', 'Be brief.'); await until(() => /0 to 2/.test(document.querySelector('.tune .bad').textContent));
+    await page.fill('.tune input', '0.4'); await page.locator('.tune textarea').focus(); await until(async () => { const t = (await remai.settings({})).tuning?.['big-coder:7b']; return t?.temperature === 0.4 && t.extra === 'Be brief.'; }); await h.shot('tune'); await page.fill('.tune input', ''); await page.fill('.tune textarea', ''); await page.locator('.tune input').focus(); await until(async () => !(await remai.settings({})).tuning['big-coder:7b']); await row.locator('.who').click();
     await row.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click();
     await until(() => !/big-coder:7b/.test(document.querySelector('#shop').textContent)); assert.equal(models.length, 3);
     // Hugging Face: only what Ollama can load, and a test before jobs may use it.
-    await page.fill('#shop input', ''); await page.click('.sites >> text=Hugging Face'); await until(() => /Popular on Hugging Face now.*some\/Tame-GGUF.*4,321 downloads/s.test(document.querySelector('#shop').innerText)); assert.ok(!/Parts|Draws|Asks/.test(await text('#shop')));
+    await page.fill('#find-model', ''); await page.click('.sites >> text=Hugging Face'); await until(() => /Popular on Hugging Face now.*some\/Tame-GGUF.*4,321 downloads/s.test(document.querySelector('#shop').innerText)); assert.ok(!/Parts|Draws|Asks/.test(await text('#shop')));
     await page.click('text=Only uncensored'); await until(() => /free\/Wild-GGUF.*Made from x\/Wild.*uncensored/s.test(document.querySelector('#shop').innerText)); await page.locator('.entry.model button', { hasText: 'free/Wild-GGUF' }).click(); await until(() => /Q4_K_M\s*4\.5 GB, sees pictures/.test(document.querySelector('.versions')?.innerText)); assert.ok(!/Q8|Q2/.test(await text('.versions'))); await h.shot('12c-hugging');
     await page.locator('.versions .btn').first().click(); await until(() => /hf\.co\/free\/Wild-GGUF:Q4_K_M\s[\s\S]*Did not pass the test, so jobs cannot use it\. It did not answer/.test(document.querySelector('#shop').innerText), null, 15000); assert.equal((await page.evaluate(() => remai.probes())).done['hf.co/free/Wild-GGUF:Q4_K_M'].chat, false); await h.shot('12d-tested');
     const wild = page.locator('#shop .entry', { hasText: 'hf.co/free' }).first(); await wild.locator('[data-act=trash]').click(); await page.locator('#shop .chip.bad').click(); await until(async () => !Object.keys((await remai.probes()).done).length); await page.click('.sites >> text=ollama.com');

@@ -120,7 +120,7 @@ function drawStep(n, p) {
   const pages = p.result && p.tool === 'web_search' && foundPages(p.result);
   if (p.result) d.append(el('h4', '', pages ? `Came back, ${pages.children.length} ${pages.children.length === 1 ? 'page' : 'pages'}` : 'Came back'), pages || cameBack(p.result));
   n.replaceChildren(d);
-  if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
+  if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); if (p.app) b.dataset.run = ''; b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
 }
 

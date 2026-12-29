@@ -5,8 +5,12 @@ const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
 $('open-models').onclick = () => openShop();
-// name: the model whose settings are shown at once.
-function openShop(name) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.tune')?.closest('.entry').scrollIntoView({ block: 'start' }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+// name: the model whose settings are shown at once. add: goes straight to the list of models to download.
+function openShop(name, add) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+
+// What is above the list can still grow while it loads, so it is held in view until the user does something.
+for (const what of ['wheel', 'pointerdown', 'keydown']) shop.addEventListener(what, () => { M.adding = false; }, { capture: true, passive: true });
+const toAdding = () => shop.querySelector('.to-add')?.scrollIntoView({ block: 'start' });
 
 async function findModels() {
   const turn = ++M.turn;
@@ -22,14 +26,35 @@ async function showVersions(name) {
 }
 // How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
 const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) drawShop(); };
-const fittedMark = model => { const t = el('span', 'kept fitted'), at = Math.max(...Object.values(M.fits.best[model]).map(r => r.at || 0)); t.append(icon('check'), 'Fitted'); t.title = `RemAI tried how much of it goes on the graphics card${at ? `, on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}`; return t; };
+const badge = (cls, pic, text, about) => { const t = el('span', 'tag ' + cls); t.append(icon(pic), text); t.title = about; return t; };
+const memoryOf = model => M.tuned[model]?.context || M.fits?.usual || 16384;
+// What RemAI knows about how a model sits on the card. Only what holds for the memory it uses now counts.
+function fitMark(m) {
+  if (!P.pc?.vram || !M.fits) return null;
+  if (M.fits.now?.model === m.name) return badge('', 'cpu', 'Being fitted', M.fits.now.doing);
+  const r = M.fits.best[m.name]?.[memoryOf(m.name)];
+  if (r) return badge('good', 'check', 'Fitted', `${r.layers ? `Up to ${r.layers}${r.total ? ` of ${r.total}` : ''} layers go on the graphics card` : r.fits ? 'All of it fits on the graphics card' : 'The way Ollama does it is the best for this model'}${r.at ? `. Tried on ${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}`);
+  return fit(m.size)[0] === 'good' ? badge('', 'check', 'Fits the card', 'It is small enough for your graphics card, so there is little to gain from fitting it') : badge('can', 'cpu', 'Fitting available', 'It is too big for your graphics card as a whole. RemAI can find out how many of its layers fit, so that it runs faster');
+}
+const TUNED = { temperature: v => `temperature ${v}`, think: v => `thinking ${levelName(v).toLowerCase()}`, context: v => `${fmt.n(v)} tokens of memory`, extra: () => 'extra instructions' };
+const ownMark = name => { const own = Object.entries(M.tuned[name] || {}).filter(([k]) => TUNED[k]); return own.length ? badge('own', 'sliders', 'Customised', `You changed: ${own.map(([k, v]) => TUNED[k](v)).join(', ')}`) : null; };
 function drawFit() {
-  const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return; const now = f.now, all = Object.entries(f.best[model] || {}).sort((a, b) => a[0] - b[0]), button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; };
-  const title = el('b', '', 'On the graphics card'); if (all.length && now?.model !== model) title.append(fittedMark(model));
-  const out = [title, el('small', '', 'Ollama plays safe with a model that does not fit whole. RemAI can try how much more goes on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')];
-  for (const [size, r] of all) out.push(el('p', '', `With ${fmt.n(+size)} tokens of memory: ${r.fits ? 'all of it fits already.' : r.layers ? `${r.speed} tokens a second instead of ${r.was}.` : 'the way Ollama does it is the best.'}`));
-  if (now?.model === model) { out.push(alive(), el('small', '', now.doing), button('Stop', () => remai.stopFit())); }
-  else { if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why)); const row = el('div', 'acts'), b = button(all.length ? 'Fit it again' : 'Find the best split', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (all.some(([, r]) => r.layers)) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row); }
+  const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return;
+  const now = f.now, r = f.best[model]?.[memoryOf(model)], other = !r && f.best[model], button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; }, of = r?.total ? ` of its ${r.total}` : '';
+  const out = [el('b', '', 'Layers on the graphics card')], say = (...t) => out.push(el('p', '', t.join(' ')));
+  if (now?.model === model) { const w = el('p', 'wait'); w.append(alive(), el('span', '', now.doing)); out.push(el('small', '', 'RemAI tries the model with more and more layers on the card, until it gets slower. Chats and jobs wait meanwhile.'), w, button('Stop', () => remai.stopFit())); return box.replaceChildren(...out); }
+  if (r?.fits) say(`All${r.total ? ` ${r.total}` : ''} layers fit on the card already, so there is nothing to gain.`);
+  else if (r?.layers) {
+    say(`Ollama is careful and puts ${r.usual}${of} layers on the card. RemAI found that ${r.layers} work, which makes this model ${Math.round((r.speed / r.was - 1) * 100)}% faster.`);
+    if (r.total) {
+      const bar = el('div', 'layers'), part = (cls, n) => { const i = el('i', cls); i.style.flexGrow = n; bar.append(i); }; part('was', r.usual); part('more', r.layers - r.usual); part('', r.total - r.layers); bar.setAttribute('aria-hidden', true);
+      const key = el('div', 'layer-key'); for (const [cls, text] of [['was', `${r.usual} by Ollama`], ['more', `${r.layers - r.usual} more by RemAI`], ['', `${r.total - r.layers} in normal memory`]]) { const k = el('span'); k.append(el('i', cls), text); key.append(k); } out.push(bar, key);
+    }
+    out.push(el('small', '', `${r.speed} tokens a second instead of ${r.was}. When another program uses much of the card, RemAI takes a few layers off again.`));
+  } else if (r) say(`Ollama puts ${r.usual}${of} layers on the card. RemAI tried more, and none was clearly faster, so it stays that way.`);
+  else { const small = S.models.some(m => m.name === model && fit(m.size)[0] === 'good'); if (other) say(`It was fitted for another size of memory. Fit it again for ${fmt.n(memoryOf(model))} tokens.`); out.push(el('small', '', small ? 'A model is made of layers, and those on the graphics card are fast. This one is small enough for all of them, so there is little to gain here, unless you give it much more memory.' : 'A model is made of layers, and those on the graphics card are fast. Ollama is careful and leaves room. RemAI can try how many more go on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')); }
+  if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why));
+  const row = el('div', 'acts'), b = button(r || other ? 'Fit it again' : 'Fit to the card', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (r?.layers) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row);
   box.replaceChildren(...out);
 }
 // A model needs its own size plus some room for the chat.
@@ -48,7 +73,7 @@ function tunePart(m) {
   level.append(new Option(m.usual ? `Default, ${levelName(m.usual).toLowerCase()}` : 'Default', ''), ...(m.levels || []).map(l => new Option(levelName(l), l))); level.value = own.think && m.levels?.length ? nearest(m, own.think) : '';
   // There is no button to save, so the field that changed says that it is kept.
   const kept = input => { const name = input.closest('label').querySelector('b'); name.querySelector('.kept')?.remove(); const t = el('span', 'kept'); t.setAttribute('role', 'status'); t.append(icon('check'), 'Saved'); name.append(t); setTimeout(() => t.remove(), 2600); };
-  const save = async e => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); kept(e.target); } catch (e) { bad.textContent = clearError(e); } };
+  const save = async e => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); kept(e.target); drawFit(); shop.querySelector('.card.open .name')?.replaceWith(nameOf(m)); } catch (e) { bad.textContent = clearError(e); } };
   for (const x of [heat, level, extra, mind]) x.onchange = save;
   box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.levels?.length ? [field('Thinking', 'How much, whenever thinking is on. In a chat, what you pick next to the message goes before this.', level)] : []), field('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
   box.append(el('div', 'split')); drawFit(); return box;
@@ -57,7 +82,7 @@ function tunePart(m) {
 const WORK = { general: ['Everyday jobs', 'jobModel'], code: ['Code', 'codeModel'], audit: ['Reviews', 'auditModel'] };
 async function lookAtTrial() {
   clearTimeout(M.trialWait); if (!shop.open) return;
-  const t = await remai.trial().catch(() => null), now = JSON.stringify(t); if (t && now !== M.trialWas) { M.trialWas = now; M.trial = t; if (!shop.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') drawShop(); }
+  const t = await remai.trial().catch(() => null), now = JSON.stringify(t); if (t && now !== M.trialWas) { M.trialWas = now; M.trial = t; if (!document.activeElement?.closest('#shop .tune')) drawShop(); }
   if (t?.on || M.starting) M.trialWait = setTimeout(lookAtTrial, 2000);
 }
 function trialPart() {
@@ -65,14 +90,14 @@ function trialPart() {
   const own = Object.values(t.own).reduce((a, b) => a + b, 0), s = t.status, picked = M.picked ||= new Set(S.models.map(m => m.name)), card = el('div', 'entry'), info = el('div');
   info.append(el('b', '', t.on ? `Testing, ${fmt.n(s?.done || 0)} of ${fmt.n(s?.total || 0)} done` : 'Test them on your own work'), el('small', '', t.on ? `${s?.doing || 'Starting'}. It gives way to your chats and jobs, and goes on when RemAI is closed.` : `${own ? `${plural(own, 'earlier job')} can be done again by each model, in a copy of the project as it was then` : 'There are no earlier jobs to do again yet'}${own ? ', and' : '. There are'} 17 small fixed tasks${own ? ' as well' : ' to begin with'}. It can take hours, so it suits the night.`));
   if (s?.state === 'failed' && !t.on) info.append(el('small', 'bad', s.note)); if (t.on && s?.total) { const bar = el('progress'); bar.max = s.total; bar.value = s.done; info.append(bar); }
-  const go = el('button', 'chip', t.on ? 'Stop' : s && s.state !== 'done' ? 'Go on' : 'Start');
+  const go = el('button', 'chip use-it', t.on ? 'Stop' : s && s.state !== 'done' ? 'Go on' : 'Start');
   go.onclick = async () => { go.disabled = true; if (t.on) await remai.stopTrial(); else { M.starting = true; await remai.startTrial({ models: [...picked], plan: M.planner }); setTimeout(() => { M.starting = false; }, 8000); } setTimeout(lookAtTrial, 700); };
-  card.append(info, go); box.append(card);
+  card.classList.add('test'); card.append(info, go); box.append(card);
   if (!t.on) {
-    const list = el('div', 'picks'); for (const m of S.models) { const b = el('button', 'chip', m.name); b.setAttribute('aria-pressed', picked.has(m.name)); b.onclick = () => { if (!picked.delete(m.name)) picked.add(m.name); drawShop(); }; list.append(b); }
+    const list = el('div', 'picks'); list.append(el('small', '', 'Models that take part')); for (const m of S.models) { const b = el('button', 'chip', m.name); b.setAttribute('aria-pressed', picked.has(m.name)); b.onclick = () => { if (!picked.delete(m.name)) picked.add(m.name); drawShop(); }; list.append(b); }
     const plans = S.models.filter(m => m.tools).map(m => m.name);
     if (t.goals && plans.length > 1) { const l = el('label', 'planner', 'Also test with a plan made by '), pickOne = el('select'); pickOne.append(new Option('nobody', ''), ...plans.map(n => new Option(n, n))); pickOne.value = M.planner || ''; pickOne.onchange = () => { M.planner = pickOne.value; }; l.append(pickOne); list.append(l); }
-    go.disabled = !picked.size; box.append(list);
+    go.disabled = !picked.size; card.append(list);
   }
   for (const [kind, [words, setting]] of Object.entries(WORK)) {
     const k = t.scores[kind]; if (!k) continue;
@@ -94,32 +119,34 @@ function trialPart() {
   if (t.skipped) box.append(el('p', 'quiet', `${plural(t.skipped, 'job')} could not be done again, because the files from then are gone or do not fit.`));
   return box;
 }
+const nameOf = m => { const n = el('span', 'name'); n.append(el('b', '', m.name), ...[fitMark(m), ownMark(m.name)].filter(Boolean)); return n; };
+// One model on this PC. The whole top of the card opens its settings.
+function modelCard(m) {
+  const on = m.name === S.model, open = M.tuning === m.name, row = el('div', 'entry card' + (on ? ' used' : '') + (open ? ' open' : '')), top = el('div', 'top'), info = el('button', 'who'), t = P.totals[m.name];
+  const flip = split => { M.tuning = open && !split ? null : m.name; drawShop(); if (split) shop.querySelector('.split')?.scrollIntoView({ block: 'center' }); };
+  info.append(nameOf(m), el('small', '', `${gb(m.size)}${speedOf(m.name)}${t ? ` · ${plural(t.replies, 'reply', 'replies')}, ${fmt.n(t.tokens)} tokens written` : ''}`));
+  info.setAttribute('aria-expanded', open); info.setAttribute('aria-label', `${m.name}, settings`); top.append(info);
+  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (!b || b === info) flip(!open && e.composedPath().some(n => n.matches?.('.tag.can'))); };
+  if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
+    const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
+    if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; top.append(b); }
+  }
+  const use = el('button', 'chip use-it', on ? 'In use' : 'Use'); if (on) { use.prepend(icon('check')); use.disabled = true; } else use.onclick = () => { shop.close(); pick(m.name); };
+  top.append(use, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }), icon('down')); row.append(top);
+  if (open) row.append(tunePart(m)); return row;
+}
 let typingWait;
 function drawShop() {
   if (!shop.open) return;
-  const old = shop.querySelector('input'), focus = document.activeElement === old, y = shop.querySelector('.scroll')?.scrollTop || 0;
+  const old = shop.querySelector('#find-model'), focus = document.activeElement === old, y = shop.querySelector('.scroll')?.scrollTop || 0;
   const head = el('header'), close = el('button', 'icon glass');
   close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => shop.close();
   head.append(el('h2', '', 'Models'), close);
   const body = el('div', 'scroll');
-  if (S.models.length) body.append(el('h3', '', 'On this PC'), ...S.models.map(m => {
-    const row = el('div', 'entry'), info = el('div');
-    info.append(el('b', '', m.name), el('small', '', `${gb(m.size)}${speedOf(m.name)}${P.totals[m.name] ? ` · ${fmt.n(P.totals[m.name].replies)} replies, ${fmt.n(P.totals[m.name].tokens)} tokens written` : ''}`));
-    row.append(info, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }));
-    if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
-      const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
-      if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; row.insertBefore(b, row.lastChild); }
-    }
-    if (m.name === S.model) row.insertBefore(el('small', 'fit good', 'In use'), row.lastChild);
-    else { const b = el('button', 'chip', 'Use'); b.onclick = () => { shop.close(); pick(m.name); }; row.insertBefore(b, row.lastChild); }
-    const set = el('button', 'chip', M.tuned[m.name] ? 'Settings, changed' : 'Settings'); set.setAttribute('aria-expanded', M.tuning === m.name); set.onclick = () => { M.tuning = M.tuning === m.name ? null : m.name; drawShop(); };
-    row.insertBefore(set, row.lastChild);
-    // A model that is too big for the card is the one that gains from a better split, so it says so here.
-    if (P.pc?.vram && m.size * 1.1 + 1e9 > P.pc.vram && m.size < P.pc.vram * 1.6 && M.fits && !M.fits.best[m.name] && M.tuning !== m.name) { const p = el('button', 'text faster', 'This model may run faster. Find the best split'); p.onclick = () => { M.tuning = m.name; drawShop(); shop.querySelector('.split')?.scrollIntoView({ block: 'center' }); }; info.append(p); }
-    if (Object.keys(M.fits?.best[m.name] || {}).length) info.firstChild.append(fittedMark(m.name));
-    if (M.tuning !== m.name) return row;
-    row.append(tunePart(m)); return row;
-  }));
+  if (S.models.length) {
+    const top = el('div', 'title'), more = el('button', 'chip', 'Add more models'); more.prepend(icon('plus')); more.onclick = () => { toAdding(); shop.querySelector('#find-model').focus({ preventScroll: true }); };
+    top.append(el('h3', '', 'On this PC'), more); body.append(top, ...S.models.map(modelCard));
+  }
   if (S.models.length && M.trial) body.append(el('h3', '', 'Which model for what'), trialPart());
   if (S.pull) {
     const row = el('div', 'entry'), info = el('div');
@@ -129,13 +156,13 @@ function drawShop() {
     if (!S.pull.finished) { const b = el('button', 'chip', 'Stop'); b.onclick = () => remai.cancelPull(); row.append(b); }
     body.append(row);
   }
-  const field = el('label', 'field'), input = el('input');
+  const field = el('label', 'field'), input = el('input'); input.id = 'find-model';
   input.placeholder = 'Search all models, for example coder'; input.setAttribute('aria-label', 'Search all models'); input.value = M.q; input.spellcheck = false;
   input.oninput = () => { M.q = input.value.trim(); M.looking = true; field.firstChild.replaceWith(alive()); clearTimeout(typingWait); typingWait = setTimeout(findModels, 350); };
   field.append(M.looking ? alive() : icon('search'), input);
   const sites = el('div', 'picks sites'); for (const [k, name] of Object.entries(SITES)) { const b = el('button', 'chip', name); b.setAttribute('aria-pressed', M.from === k); b.onclick = () => { if (M.from === k) return; Object.assign(M, { from: k, list: null, open: null }); findModels(); }; sites.append(b); }
   if (M.from === 'hugging') { const b = el('button', 'chip', 'Only uncensored'); b.setAttribute('aria-pressed', M.free); b.onclick = () => { M.free = !M.free; findModels(); }; sites.append(b); }
-  body.append(el('h3', '', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'New on ollama.com'), sites, field);
+  body.append(el('h3', 'to-add', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'Add more models, new on ollama.com'), sites, field);
   if (M.from === 'hugging') body.append(el('p', 'quiet', 'Anyone can put a model here. RemAI tests a model for chat and tools after the download, before jobs can use it.'));
   if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ${SITES[M.from]}` : 'Fetching the list'));
   else if (M.problem) body.append(emptyState('globe', 'No list to show', M.problem, [['Try again', 'retry', findModels]]));
@@ -163,7 +190,7 @@ function drawShop() {
     body.append(box);
   }
   shop.replaceChildren(head, body);
-  body.scrollTop = y;
+  body.scrollTop = y; if (M.adding) toAdding();
   if (focus) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 remai.probes().then(p => { M.probes = p; });

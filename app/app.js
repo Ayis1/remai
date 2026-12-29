@@ -85,7 +85,7 @@ function markdown(target, text) {
     const copy = el('button', '', 'Copy');
     copy.dataset.act = 'copy-code';
     head.append(el('span', '', lang), copy);
-    if (target.classList.contains('text') && canRun(lang, code.textContent)) { const run = el('button', '', 'Run'); run.dataset.act = 'run-code'; run.dataset.lang = lang; run.title = 'Runs next to the chat, without internet and closed off from your files'; copy.before(run); }
+    if (target.classList.contains('text') && canRun(lang, code.textContent)) { const run = el('button', '', 'Run'); run.dataset.act = 'run-code'; run.dataset.run = ''; run.dataset.lang = lang; run.title = 'Runs next to the chat, without internet and closed off from your files'; copy.before(run); }
     code.parentNode.replaceWith(box);
     const pre = el('pre');
     pre.append(code);
@@ -498,9 +498,9 @@ function drawModels() {
     out.push(el('hr'), free);
   }
   const more = el('button');
-  more.append(icon(S.models.length ? 'cpu' : 'plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'All models and their settings' : 'Get your first model');
-  more.onclick = e => { e.stopPropagation(); openShop(); };
-  out.push(el('hr'), more);
+  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Add more models' : 'Get your first model');
+  more.onclick = e => { e.stopPropagation(); openShop(null, !(S.pull && !S.pull.finished)); };
+  more.className = 'stay'; out.push(more); // in view, however many models there are
   const at = menu.scrollTop; menu.replaceChildren(...out); fitModels(); menu.scrollTop = at;
   if (focused >= 0) buttons()[focused]?.focus({ preventScroll: true });
 }
@@ -532,6 +532,9 @@ function controls() {
   $('project').setAttribute('aria-pressed', !!S.project); $('project-name').textContent = at || (S.project ? 'All shared folders' : 'Project');
   $('plan').setAttribute('aria-pressed', S.plan); const online = tools && !S.defaults.noWeb;
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
+  offerStage();
+  // In a project that is connected to Claude, a light goes around the box while you write.
+  $('composer').classList.toggle('linked', !!W.projects.find(p => p.id === (S.chat?.project || S.project))?.linked);
   $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat ? S.chat.shared ? 'Claude can read this chat.' : '' : at ? 'Claude can read chats about a project.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
@@ -539,6 +542,8 @@ const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 36
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; }
 
 $('input').oninput = () => { grow(); controls(); };
+// Nothing moves for its own sake while you are in another program.
+addEventListener('blur', () => document.body.classList.add('away')); addEventListener('focus', () => document.body.classList.remove('away'));
 $('input').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!S.busy.has(S.id)) submit(); }
 };
@@ -616,7 +621,7 @@ document.addEventListener('keydown', e => {
     else if (S.busy.has(S.id) && !fromClaude()) remai.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
-  else if (e.ctrlKey && k === 'j') { e.preventDefault(); showStage(!T.open); }
+  else if (e.ctrlKey && k === 'j') { e.preventDefault(); toggleStage(); }
   else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('dock').hidden) return; if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
   else if (e.ctrlKey && k >= '1' && k <= '9') { const m = !$('dock').hidden && S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
   else if (e.ctrlKey && k === 'b') { e.preventDefault(); toggleSide(); }

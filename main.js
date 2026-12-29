@@ -155,12 +155,12 @@ app.whenReady().then(() => {
   handle('testModel', name => { test(String(name)); });
   handle('probes', () => ({ done: probes.all(store.root), now: [...testing] }));
   // Finds how much of a model goes on the card best, for the memory of a chat and for the larger one of big jobs.
-  let fitting = null; const fitted = () => ({ best: fits.all().best, now: fitting && { model: fitting.model, doing: fitting.doing }, bad: fitted.bad });
-  handle('fits', fitted);
+  let fitting = null; const fitted = () => ({ best: fits.all().best, usual: ollama.context, now: fitting && { model: fitting.model, doing: fitting.doing }, bad: fitted.bad });
+  handle('fits', async () => { await fits.complete(ollama); return fitted(); });
   handle('stopFit', () => fitting?.halt.abort());
   handle('findFit', async model => {
     if (fitting) throw new Error(`${fitting.model} is being tried now.`); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = t => { mine.doing = t; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
-    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); for (const context of new Set([tuning.tuning(store.settings(), model).context || ollama.context, 32768])) await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: t => say(`${t}, with ${context.toLocaleString('en-US')} tokens of memory`) }); } finally { end(); } })()
+    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); const usual = tuning.tuning(store.settings(), model).context || ollama.context; for (const context of new Set([usual, 32768])) await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: t => say(context === usual ? t : `${t}, now for big jobs, which use more memory`) }); } finally { end(); } })()
       .catch(e => { if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message }; }).finally(() => { fitting = null; chats.emit({ type: 'fit' }); });
   });
   handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });
@@ -215,7 +215,6 @@ app.whenReady().then(() => {
   handle('appSaid', (id, problems) => heard.get(String(id))?.(problems && { problems: problems.map(String).slice(0, 6) }));
   handle('runCode', (lang, text) => apps.try(crypto.randomUUID(), lang, text));
   handle('appCode', id => apps.read(String(id)));
-  handle('localPage', text => local(text));
   handle('openOutside', url => { const page = local(url); if (page) shell.openExternal(page); });
   handle('saveApp', async (id, name) => {
     const html = apps.read(String(id)), as = `${exported.nameFor({ title: String(name || 'App') })}.html`;

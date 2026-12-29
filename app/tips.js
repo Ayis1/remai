@@ -16,7 +16,7 @@
     tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`; tip.style.top = `${up ? above : Math.min(r.bottom + 8, innerHeight - h - 8)}px`;
     tip.classList.toggle('up', up);
   };
-  const show = () => { if (!on?.isConnected || !words.trim()) return; draw(words); if (!tip.matches(':popover-open')) tip.showPopover(); place(); shownAt = Date.now(); };
+  const show = () => { if (!on?.isConnected || !words.trim() || on.getAttribute('aria-haspopup') && on.getAttribute('aria-expanded') === 'true') return; draw(words); if (!tip.matches(':popover-open')) tip.showPopover(); place(); shownAt = Date.now(); };
   const watch = new MutationObserver(() => { const t = on?.getAttribute('title'); if (!t) return; words = t; on.removeAttribute('title'); if (tip.matches(':popover-open')) show(); });
   const leave = () => {
     clearTimeout(timer); watch.disconnect();
@@ -27,7 +27,7 @@
   const enter = (node, wait) => {
     if (node === on) return; leave(); if (!node) return;
     on = node; words = node.getAttribute('title') || ''; node.removeAttribute('title'); watch.observe(node, { attributeFilter: ['title'] });
-    timer = setTimeout(show, Date.now() - hidAt < NEXT ? 60 : wait); // from one to the next it goes quickly
+    timer = setTimeout(show, node.matches('.explain') || Date.now() - hidAt < NEXT ? 60 : wait); // from one to the next it goes quickly
   };
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') enter(e.target.closest?.('[title]') || (on?.contains(e.target) ? on : null), WAIT); });
   document.addEventListener('pointerout', e => { if (!e.relatedTarget) leave(); });
