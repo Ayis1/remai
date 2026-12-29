@@ -52,9 +52,8 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Memory that fits the job**: a model keeps 16,384 tokens in mind. When the files of a job do not fit in that, but would in 32,768, the job gets that much by itself. Claude can ask for another size (`memory`). The job's page shows how much it had, and which part of the model was on the graphics card.
 - **Files are read once**: what every part of a job needs (`look_at`) stands first, so Ollama can reuse it for the next part.
 - **The graphics card is given back**: a job's model stays loaded for a minute, for the next job. It goes at once when nothing waits and a game or Unreal needs the card. The app does the same with the models it loaded.
-- **Which model for what**: the window with models can let each model do your earlier jobs once more, in a copy of the project as it was then, and 17 small fixed tasks. A check decides where there was one, otherwise the review model judges against the result Claude got. RemAI shows the scores and suggests a model for each kind of work. It gives way to everything else and can be stopped and continued.
-- **A smaller model first**: once the scores say it is good enough, you can let a quicker model try first on work with a check. When the check fails, the usual model starts over from the files as they were.
-- **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it, or you can turn it on for every goal when the scores show that it helps.
+- **Which model for what**: the window with models says which one does everyday jobs, coding and reviews. A project can have its own under Settings.
+- **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it.
 - **More of a model on the graphics card**: Ollama is careful with a model that does not fit whole. In the card of a model RemAI tries how many more of its layers can go on the card before it gets slower, and uses that from then on. A bar shows about how far it is. When something else holds more of the card, it gives layers back.
 - **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
 - **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
@@ -75,7 +74,9 @@ For you, as a chat app:
 - **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
 - **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
 - **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
-- **Claude in a chat**: pick Claude next to the send button, or press "Ask Claude" on a project's page, and your own Claude Code answers there, with the tools of the project and up to the part of your limit you allow. The next message can go to a local model again, which knows what Claude said.
+- **Claude in a chat**: pick Claude next to the send button, or press "Ask Claude" on a project's page, and your own Claude Code answers there, with the tools of the project and up to the part of your limit you allow. How much it thinks is picked right there too. The next message can go to a local model again, which knows what Claude said.
+- **The same chat in Claude Desktop**: a chat with Claude is a real conversation of Claude Code in the folder of its project. "Open in Claude" at the top of the chat goes on with it in the Code tab of Claude Desktop.
+- **Setting up Claude**: the first steps, and the window with models, install Claude Code and sign you in with a press, when it is not there yet. RemAI never sees the sign-in. The same place shows how much of your plan is used. It asks Claude again when the numbers are ten minutes old and you look at them, or when you press the arrow, which costs one very small question to Haiku.
 - **Claude first, then local**: "Prioritise Claude limit" under Settings on a project's page lets your own Claude Code do the goals you start in RemAI, until a part of your limit that you choose there is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
 - **Waits for the card**: when another program fills the graphics card, a goal or a plan waits for up to an hour and goes on where it was. The page of the job says so. A quick job for Claude does not wait: Claude is told, and does that part itself.
 - **Reviews think first**: a model that can think does so before a review, because it found more mistakes that way in every real test. Pass `think: false` to skip it.
@@ -101,7 +102,8 @@ For you, as a chat app:
 
 - Claude can be woken up only where a session of Claude Code is open in the project, is not older than the connection, and is not a one-off `claude -p`. After six hours without a word it is not woken any more, and gets the message with your next one. The Chat tab of Claude Desktop cannot be woken at all: it gets your message when it next uses RemAI.
 - Whether Claude answers is up to Claude. In tests with the real one it always did, but the top of the chat says when it has not.
-- When you pick Claude in a chat it does not see pictures, and it starts anew each time with what was said before, up to about 40,000 characters.
+- When you pick Claude in a chat it does not see pictures. It remembers the chat, but after you change an earlier message, or when its conversation was removed, it begins anew with what was said before, up to about 40,000 characters.
+- What you write in Claude Desktop after "Open in Claude" is not shown in RemAI, though Claude remembers it when you ask it here again. It needs Claude Code 2.1.285 or newer.
 - "Prioritise Claude limit" is only for goals started in RemAI, never for questions or for work Claude itself gave. How much of the limit is used comes from a line Claude Code prints that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
 - The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
 - One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
@@ -152,7 +154,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last. `bridge/hear.js`: what Claude Code runs by itself to hear the user, set up in `.claude/settings.local.json` of the project by `lib/projects.js`. `lib/desktop.js`: the connection in the settings of Claude Desktop. Claude's answers are left in `%APPDATA%\RemAI\answers`, and the app puts them into the chat.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
-- `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/begin.js`: the first steps. `app/writing.js`: a request for a tool while the model writes it.
+- `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/claude.js`: setting it up, and how much of the plan is used. `app/begin.js`: the first steps. `app/writing.js`: a request for a tool while the model writes it.
 - `lib/fit.js`: how much of a model goes on the card, kept in `fit.json`.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
@@ -161,7 +163,6 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/times.js`, `timed.js`: work at set times, kept in `times.json`, with an entry in Windows' task scheduler under `RemAI`. `lib/tell.js`: when Windows shows a message. `lib/tidy.js`: the formatter.
 - `lib/partly.js`: undoing one file or one block of a change.
 - `app/compose.js`: attachments, shortcuts, plans and going back. `lib/export.js`: a chat as Markdown or JSON.
-- `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.
 - `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
 - `app/tokens.css`: every colour, letter size, gap, corner and speed, each a plain value with a name. A token never uses another token.

@@ -12,7 +12,6 @@ const { Chats } = require('./lib/chats');
 const { Line, held } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
 const { Idle } = require('./lib/idle');
-const trial = require('./lib/trial');
 const { spawn, execFile } = require('child_process');
 const hugging = require('./lib/hugging');
 const probes = require('./lib/probe');
@@ -194,7 +193,11 @@ app.whenReady().then(() => {
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
   handle('hear', (id, on) => { const p = projects.list().find(p => p.id === id); if (p) { projects.hear(p.folder, !!on); projects.save(projects.list().map(x => (x.id === id ? { ...x, deaf: !on } : x))); } });
-  handle('claudeReady', () => claude.check());
+  handle('claudeLook', async picked => { const r = await claude.look(); if (picked && r.state === 'ready') claude.note({ bad: null }); return r; });
+  handle('claudeInstall', () => claude.install());
+  handle('claudeSignIn', () => claude.signIn());
+  handle('claudeRefresh', () => claude.ask());
+  handle('openInClaude', id => { const s = store.get(id)?.claude; if (!s) throw new Error('Claude has not answered in this chat yet.'); claude.desktop(s.session, s.folder); });
   handle('desktop', () => desktop.state());
   handle('linkDesktop', on => desktop.link(bridge(), !!on));
   handle('claudeUse', () => claude.state());
@@ -300,7 +303,7 @@ app.whenReady().then(() => {
     part.undone = Date.now(); store.save(c);
   });
   handle('connect', name => connectors.connect(name, true));
-  handle('forget', key => store.settings({ allowed: (store.settings().allowed || []).filter(k => k !== key) }));
+  handle('allowTool', (key, on) => { const rest = (store.settings().allowed || []).filter(k => k !== key); store.settings({ allowed: on ? [...rest, key] : rest }); });
   handle('toggleSkill', (name, on) => { if (skills.list().some(s => s.own && s.name === name)) return; const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });
   handle('skillHome', (name, id) => { store.settings({ skillFor: { ...store.settings().skillFor, [name]: String(id || '') } }); });
   handle('addSkill', async () => {
@@ -339,16 +342,6 @@ app.whenReady().then(() => {
   handle('tune', (model, values) => { const all = { ...store.settings().tuning }, own = tuning.clean(values); if (Object.keys(own).length) all[model] = own; else delete all[model]; store.settings({ tuning: all }); return own; });
   // The comparison of models on earlier work, which is a program of its own.
   const readData = (f, or) => { try { return JSON.parse(fs.readFileSync(path.join(store.root, f), 'utf8')); } catch { return or; } };
-  handle('trial', async () => {
-    const kept = readData('trials.json', {}), on = await held('trial ' + path.resolve(store.root)), status = readData('trial.json', null), names = (await ollama.models().catch(() => [])).map(m => m.name), own = trial.cases({ chats: store.items.values(), projects: projects.list() });
-    return { on, status: status && !on && status.state === 'running' ? { ...status, state: 'stopped' } : status, own: Object.fromEntries(Object.keys(KINDS).map(k => [k, own.filter(c => c.kind === k).length])), goals: own.filter(c => c.wish.tools === 'work').length, scores: trial.scores(kept, store.settings(), names), skipped: Object.values(kept.cases || {}).filter(c => c.skip).length };
-  });
-  handle('startTrial', async o => {
-    if (await held('trial ' + path.resolve(store.root))) return;
-    fs.rmSync(path.join(store.root, 'trial.json'), { force: true });
-    spawn(process.execPath, [path.join(__dirname, 'bridge', 'trial.js'), JSON.stringify({ models: o.models, plan: o.plan || null, judge: modelFor('audit', null, store.settings()) })], { detached: true, windowsHide: true, stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', REMAI_DATA: store.root } }).unref();
-  });
-  handle('stopTrial', () => fs.writeFileSync(path.join(store.root, 'trial.stop'), ''));
   handle('settings', patch => store.settings(patch));
 
   handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });

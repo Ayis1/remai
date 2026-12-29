@@ -174,14 +174,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#model'); await page.click('text=Add models');
     await until(() => /delta.*A & new one.*1,234 downloads/s.test(document.querySelector('#shop').textContent));
     assert.ok(!/vec/.test(await text('#shop .entry.model')));
-    { // Which model for what: the scores of earlier jobs, and a button for what they suggest.
-      const cases = {}, results = { 'alpha:1b': {}, 'beta:2b': {}, 'gamma:3b': {} }; for (let i = 0; i < 9; i++) { cases['c' + i] = { kind: 'code', how: i ? 'checked' : 'judged', title: 'x', fixed: i > 5 }; results['alpha:1b']['c' + i] = { points: i < 6 ? 1 : 0, ms: 9000 }; results['beta:2b']['c' + i] = { points: i < 8 ? 1 : 0, ms: 62000 }; results['gamma:3b']['c' + i] = { points: i < 4 ? 1 : 0, ms: 95000 }; }
-      fs.writeFileSync(path.join(h.data, 'trials.json'), JSON.stringify({ cases, results })); await page.evaluate(() => { M.trialWas = ''; return remai.settings({ codeModel: 'alpha:1b' }).then(lookAtTrial); });
-      await until(() => /Which model for what.*Code.*9 jobs that every model did, 6 of them your own.*beta:2b.*8 of 9.*alpha:1b \(in use\).*6 of 9/s.test(document.querySelector('#shop').innerText)); await page.locator('.trial table').scrollIntoViewIfNeeded(); await h.shot('12b-trial');
-      await page.click('.trial .offer .chip'); await until(async () => (await remai.settings({})).codeModel === 'beta:2b'); await until(() => /alpha:1b is much quicker/.test(document.querySelector('.trial').innerText));
-      await page.click('.trial .offer .chip'); await until(async () => (await remai.settings({})).first?.code === 'alpha:1b'); await until(() => /tries first when/.test(document.querySelector('.trial').innerText)); await page.click('.trial .offer .chip'); await until(async () => !(await remai.settings({})).first?.code);
-      await page.evaluate(() => remai.settings({ codeModel: '' })); fs.rmSync(path.join(h.data, 'trials.json'));
-    }
+    await page.selectOption('#shop [aria-label=Coding]', 'beta:2b'); await until(async () => (await remai.settings({})).codeModel === 'beta:2b'); await h.shot('12b-usual'); await page.selectOption('#shop [aria-label=Coding]', ''); await until(async () => !(await remai.settings({})).codeModel);
     await page.fill('#find-model', 'coder'); await until(() => document.querySelector('.entry.model b')?.textContent === 'big-coder'); await page.click('.entry.model button');
     await until(() => document.querySelectorAll('.versions > div').length === 2);
     assert.match(await text('.versions'), /7b4\.7 GBFits your graphics cardDownload900b500\.0 GBToo big/);

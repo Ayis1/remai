@@ -148,6 +148,15 @@ function tag(text, tone = '', pic, about) { const t = el('span', ('tag ' + tone)
 // How something went, as a small round sign. state: 'done', 'failed', 'running' or nothing for not begun.
 function mark(state, pic = { done: 'check', failed: 'close' }[state]) { const m = el('i', ('mark ' + (state || '')).trim()); if (pic) m.append(icon(pic)); return m; }
 function bar(label, value, max) { const p = el('progress'); if (max) { p.max = max; p.value = value; } p.setAttribute('aria-label', label); return p; }
+// How much is used of what starts anew after a while. windows: [{ name, used, title }], used in percent. limit: a line at the most it may be.
+function usage(windows, limit) {
+  const all = el('div', 'uses');
+  for (const w of windows) {
+    const u = el('span', 'use'), way = el('i'), fill = el('i', limit && w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; way.append(fill);
+    if (limit) { const most = el('em'); most.style.left = limit + '%'; way.append(most); } u.append(el('span', '', w.name), way, el('b', '', w.used + '%')); if (w.title) u.title = w.title; all.append(u);
+  }
+  return all;
+}
 // Code as people read it, with a button to copy it. extra: more buttons before that one. html: the text with its colours.
 function codeBox(name, text, html, ...extra) {
   const box = el('div', 'code'), head = el('header'), copy = button('Copy', null, { cls: '' }), pre = el('pre'), code = el('code', '', text); copy.dataset.act = 'copy-code'; if (html) code.innerHTML = html;

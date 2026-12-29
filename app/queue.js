@@ -12,7 +12,7 @@ function queuePage() {
   const jobs = S.list.filter(c => c.job), place = c => { const at = Q.order.indexOf(c.id); return at < 0 ? 1e9 : at; };
   const running = jobs.filter(c => c.job.state === 'running'), waiting = jobs.filter(c => c.job.state === 'waiting').sort((a, b) => place(a) - place(b) || a.job.startedAt - b.job.startedAt);
   const broken = jobs.filter(c => /failed|stopped|lost/.test(c.job.state) && !c.job.retried && Date.now() - c.updatedAt < 3 * 864e5).slice(0, 20), out = [];
-  const head = el('header'), row = el('div', 'headline'); row.append(el('h2', '', 'Queue')); if (!Q.paused) row.append(pauseButton('chip')); head.append(row, el('p', 'quiet', 'One job uses the graphics card at a time. Your own chats go before all of them.')); if (W.problem) head.append(el('p', 'bad', W.problem));
+  const head = el('header'), row = el('div', 'headline'); row.append(el('h2', '', 'Queue'), answers(...(Q.paused ? [] : [pauseButton('chip')]), button('Settings', openQueueSettings, { pic: 'sliders' }))); head.append(row, el('p', 'quiet', 'One job uses the graphics card at a time. Your own chats go before all of them.')); if (W.problem) head.append(el('p', 'bad', W.problem));
   head.keep = 'head' + Q.paused + W.problem; out.push(head); if (Q.paused) out.push(pausedNote());
   const part = (name, rows) => { const s = el('section', 'now'); s.append(el('h3', '', name), ...rows); s.keep = JSON.stringify([name, rows.map(r => r.keep)]); return s; };
   const act = async (b, fn) => { W.problem = ''; b.disabled = true; try { await fn(); } catch (e) { W.problem = clearError(e); } await refreshList(); };
@@ -26,7 +26,7 @@ function queuePage() {
   })));
   if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude and work you start in a project stand here in line. You can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
   if (broken.length) out.push(part('Did not work', broken.map(c => { const b = button('Try again', () => act(b, () => remai.retryJob(c.id)), { pic: 'retry' }); b.dataset.k = 'again' + c.id; b.setAttribute('aria-label', `Try again: ${c.title}`); return line(c, c.job.state, b); })));
-  if (Q.times.length) out.push(timesPart(part)); out.push(tellPart());
+  if (Q.times.length) out.push(timesPart(part));
   return out;
 }
 
@@ -47,9 +47,10 @@ function timeRow(t, own) {
 function timesPart(part) {
   const s = part('At set times', Q.times.map(t => timeRow(t))); s.classList.add('times'); s.firstChild.after(el('p', 'quiet', 'It runs without the app open, as long as you are signed in to Windows. Claude is told the next time you write to it in that project.')); return s;
 }
-/* ---------- Windows messages ---------- */
-function tellPart() {
-  const s = el('section', 'settings tell'), on = S.defaults.tell || {}; s.append(...[['asks', 'A job or chat waits for you', 'It has a question, or needs your yes.'], ['failed', 'Something did not work', 'A job that failed.'], ['done', 'Something long is done', 'Jobs of more than two minutes, together when the line is empty, and slow answers in your chats.']].map(([k, name, small]) => {
-    const b = toggle(on[k] !== false, name, async now => { S.defaults.tell = { ...S.defaults.tell, [k]: now }; await remai.settings({ tell: S.defaults.tell }); drawPage(); }); b.dataset.k = 'tell' + k; return settingRow(name, small, b);
-  })); const box = el('section', 'now'); box.append(el('h3', '', 'Messages from Windows'), el('p', 'quiet', 'While RemAI is open, but not in front.'), s); box.keep = 'tell' + JSON.stringify(on); return box;
+/* ---------- Its settings: the messages of Windows ---------- */
+const TELLS = [['asks', 'A job or chat waits for you', 'It has a question, or needs your yes.'], ['failed', 'Something did not work', 'A job that failed.'], ['done', 'Something long is done', 'Jobs of more than two minutes, together when the line is empty, and slow answers in your chats.']];
+function openQueueSettings() {
+  const body = el('div', 'scroll'), rows = el('div', 'settings'), on = S.defaults.tell || {};
+  rows.append(...TELLS.map(([k, name, small]) => settingRow(name, small, toggle(on[k] !== false, name, now => { S.defaults.tell = { ...S.defaults.tell, [k]: now }; remai.settings({ tell: S.defaults.tell }); }))));
+  body.append(el('h3', '', 'Messages from Windows'), el('p', 'quiet', 'While RemAI is open, but not in front.'), rows); openWindow($('queue-settings'), 'Settings', 'Queue', body);
 }

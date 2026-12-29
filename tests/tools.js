@@ -159,6 +159,10 @@ server.listen(0, '127.0.0.1', () => {
     steps = await ends(); assert.match(steps[1], /deleted 8/);
     await fresh(); await ask('CALL notes__delete_note {"id":"9"}'); steps = await ends(); assert.match(steps[0], /deleted 9/);
     step('always allow is remembered');
+    // The same can be seen and changed where the connector stands
+    { const may = () => page.evaluate(() => remai.settings({}).then(s => s.allowed.map(k => k.split('/')[1]).sort())), box = '#extras .permissions'; await page.click('#open-extras'); await page.waitForSelector(`${box} >> text=Permissions, 2 always allowed`); await page.click(`${box} summary`); assert.deepEqual(await page.$$eval(`${box} select`, l => l.map(s => s.value)), ['yes', 'yes']); await h.shot('10b-permissions'); await h.shot('10b-permissions-light', 'light');
+      await page.locator(`${box} select`).last().selectOption(''); await page.waitForSelector(`${box}[open] >> text=Permissions, 1 always allowed`); assert.deepEqual(await may(), ['read_note']); await page.locator(`${box} select`).last().selectOption('yes'); await page.waitForSelector(`${box} >> text=Permissions, 2 always allowed`); assert.deepEqual(await may(), ['delete_note', 'read_note']); await page.keyboard.press('Escape'); }
+    step('what is always allowed stands at its connector, and can be changed there');
     // A picture and a file from a connector
     await fresh(); await ask('CALL notes__read_note {"id":"draw"}'); steps = await ends(); const place = path.join(h.data, 'files', 'notes');
     assert.ok(fs.existsSync(path.join(place, 'ship.stl')), 'it saves in a folder of its own'); assert.ok(!fs.existsSync(path.join(__dirname, '..', 'ship.stl')));

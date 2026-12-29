@@ -30,7 +30,7 @@ const proof = require('../lib/proof');
 const { lessons } = require('../lib/lessons');
 const { taken } = require('../lib/partly');
 const { tidy } = require('../lib/tidy');
-const { Edits, undo, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
+const { Edits, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
 
 const roomOf = context => 36000 * context / 16384; // characters of input that leave space for an answer in the model's memory
 const STALL = +process.env.REMAI_STALL || 90000; // no new token for this long means the PC is too full for the model
@@ -119,7 +119,7 @@ class Jobs {
     const wish = this.goesOn({ ...asked });
     if (wish.form) wish.form = form.shape(wish.form);
     if (wish.git) { const p = this.projects.add(this.from.folder); if (!p) throw new Error('A git change belongs to a project, and Claude is not working in one now.'); wish.git = git.which(p.folder, wish.git); }
-    await this.sees(wish); await this.smallFirst(wish);
+    await this.sees(wish);
     const ready = await (wish.tools ? prepareWork(this, wish) : this.prepare(wish));
     return { ...ready, wish, cost: this.cost(wish, ready) };
   }
@@ -131,14 +131,6 @@ class Jobs {
     const models = (await this.ollama.models().catch(() => [])).filter(m => m.sees && !barred(this.root, m.name) && (!wish.tools || m.tools)).map(m => m.name), usual = wish.model || this.defaultModel(wish.kind || 'general');
     if (!models.length) throw new Error('No installed model can see pictures.'); if (wish.model && !models.includes(wish.model)) throw new Error(`${wish.model} cannot see pictures. These can: ${models.join(', ')}.`);
     if (!models.includes(usual)) wish.model = [this.defaultModel('general'), this.defaultModel('audit')].find(m => models.includes(m)) || models[0];
-  }
-  // The user lets a smaller model try first. Only where a check says whether it worked, because then the usual one can take over.
-  async smallFirst(wish) {
-    const kind = wish.kind || 'general', { first, planWith } = this.settings(), small = first?.[kind], usual = this.defaultModel(kind);
-    if (wish.tools === 'work' && !wish.plan_with && planWith && planWith !== (wish.model || usual) && (await this.ollama.models().catch(() => [])).some(m => m.name === planWith && m.tools)) wish.plan_with = planWith;
-    if (!small || wish.model || wish.pictures || small === usual || !(wish.plan?.length ? wish.plan.every(s => s.check || wish.check) : wish.check)) return;
-    const have = (await this.ollama.models().catch(() => [])).filter(m => !barred(this.root, m.name) && (!wish.tools || (m.tools && handy(this.root, m.name)))).map(m => m.name);
-    if (have.includes(small) && have.includes(usual)) Object.assign(wish, { model: small, up: usual });
   }
   // The job goes on from an earlier one: what was asked, what came of it, and the same files as they are now.
   goesOn(wish) {
@@ -291,7 +283,7 @@ class Jobs {
   // What goes back to Claude.
   outcome({ c, edits, rounds = [], stopped = false }, { text = '', changes = [], problem = '', swapped = '', missed = [], saved = null }) {
     const s = c.job;
-    return { id: c.id, text: changes.length ? show(changes) : text, sizes: changes.map(sizeOf), change: !!s.change, model: s.model, small: s.small, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, heard: s.heard, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
+    return { id: c.id, text: changes.length ? show(changes) : text, sizes: changes.map(sizeOf), change: !!s.change, model: s.model, check: s.check, doubts: s.doubts, rounds: rounds.length || s.parts, finished: s.finished, stopped, problem, swapped, missed, rules: s.rules, enough: s.enough, heard: s.heard, read: s.read, wrote: s.wrote, ms: s.ms, saved, place: [c.projectName, s.thread].filter(Boolean).join(' > ') };
   }
 
   // Opens the files and checks everything that can be checked before the model is asked.
@@ -479,11 +471,6 @@ class Jobs {
         const r = await this.checked(job, check === 'test' ? 'Building and testing' : check === 'build' ? 'Building' : `Running ${check}`), before = rec.before;
         const proof = !before ? '' : r.ok ? (before.ok ? ' It passed before the change as well, so it does not show that the new part works.' : ' It failed before the change.') : before.ok ? ' It passed before the change.' : ' It failed before the change as well.';
         state.check = { ok: r.ok, text: bothEnds(r.text.replace('\n', proof + '\n') + (r.text.includes('\n') ? '' : proof), 4000), fixes: n, ...(r.file ? { file: r.file } : {}) };
-        if (!r.ok && n === 1 && wish.up && !job.stopped && takeBack(kept)) { // the smaller model had its chance, so the usual one starts from the files as they were
-          delete state.changes; delete state.check; delete state.doubts; delete rec.changes; Object.assign(rec, { parts: [], wish: { ...rec.wish, model: wish.up, up: undefined } }); this.keep(rec);
-          await this.ollama.unload([state.model]); Object.assign(state, { small: state.model, model: wish.up, finished: 0 }); Object.assign(job, await this.prepare(rec.wish)); this.chats.context = job.context;
-          return this.work(job, rec.wish);
-        }
         if (r.ok || n === 2 || job.stopped) break;
         const reply = await ask(`${task}\n\nThe files already have your changes, but this came back:\n${bothEnds(r.text, 6000)}\n\n${before && !before.ok ? `Before your changes it said this, so some of it may not be yours:\n${before.text}\n\n` : ''}Repair the code so that it does what the task asks. Do not get around the check. Write only the blocks that are still needed.`, [...edits.files.values()].filter(f => f.now != null).map(f => ({ path: f.path, text: f.now })));
         if (reply.stopped || reply.error) break;
@@ -553,8 +540,7 @@ class Jobs {
 // Puts things together in their order, as many as fit.
 const packed = (list, room, size) => list.reduce((out, x) => { const last = out.at(-1); if (last && last.reduce((n, y) => n + size(y), 0) + size(x) <= room) last.push(x); else out.push([x]); return out; }, []);
 // What it takes to do a job once more, to compare models. The point in git says how the other files were.
-const takeBack = kept => { try { undo(kept); return true; } catch { return false; } }; // not when somebody else changed the files meanwhile
-const again = ({ title, thread, after, model, up, plan_with, only_cost, show, wait, ...wish }, folder) => ({ wish, folder, at: folder ? git.here(folder) : null });
+const again = ({ title, thread, after, model, plan_with, only_cost, show, wait, ...wish }, folder) => ({ wish, folder, at: folder ? git.here(folder) : null });
 const sizeOf = f => { const n = t => (t ? t.split('\n').length : 0); return { path: f.path, made: !!f.made, plus: f.blocks.reduce((s, b) => s + n(b.now), 0), minus: f.blocks.reduce((s, b) => s + n(b.old), 0), at: f.blocks.map(b => b.line).filter(Boolean).slice(0, 6) }; };
 const main = part => part.find(f => !f.first) || part[0]; // what a part is about, not what is only read beside it
 const many = (list, f) => { if (list.length > 400) throw new Error(`More than 400 files fit ${f}. Pass a narrower pattern.`); return list; };

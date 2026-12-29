@@ -18,7 +18,7 @@ Nothing is sent anywhere, except what a web search, a connector, a download or a
 Under the message box:
 
 - **Plus**: adds files or pictures. Only some models can see pictures.
-- **Think**: how much the model thinks before it answers. Only for models that can.
+- **Think**: next to the name of the model: how much it thinks before it answers. Only for models that can, and for Claude.
 - **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat when the project is connected to Claude.
 - **Plan**: the model looks and writes a plan first, and changes nothing until the user presses Go ahead. It works with and without a project.
 - **The name of the model**: switches the model, and leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
@@ -42,7 +42,7 @@ A project is a folder on the PC. The plus next to Projects in the sidebar adds o
 - **Ask Claude**: a chat in which Claude answers.
 - **Connect Claude**: lets Claude Code hand over work in this folder, and hear the user when they name Claude in a chat here. It goes away once it is done.
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
-- **Settings**, a button at the top right of the page: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
+- **Settings**, a button at the top right of the page: what Claude does here and hears, which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
 
 **Start or schedule work** on the page of a project hands over a change, a question or a review of what is new, once or again and again on chosen days at a chosen time. For a change, a local model works by itself in a separate copy where possible, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
 
@@ -53,10 +53,10 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 ## The rest of the sidebar
 
 - **Work from Claude**: all jobs, how they went, and how many tokens they saved.
-- **Queue**: what waits, in which order, pause, and work at set times such as every night. One job runs at a time, and chats go first.
+- **Queue**: what waits, in which order, pause, work at set times such as every night, and under Settings the messages from Windows. One job runs at a time, and chats go first.
 - **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`. A connector that is not in the library can be added too: the user pastes its setup (a block with `mcpServers`, a command such as `npx ...`, or an https address) into a chat, and the model adds it with `add_extra`, or into the box under Connectors and skills. The user always says yes first. Pictures a connector returns show up in the chat below the step, not in the split screen, and files it saves go to `Documents\RemAI\<name of the connector>`, with a button below the step that opens the folder. A setup that needs a key is best pasted under Connectors and skills.
 
-The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and a test of which model does which work best.
+The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and which model does everyday jobs, coding and reviews. **Claude** stands there too: installing Claude Code, signing in, and how much of the plan is used.
 
 The button with the pulse at the top shows what goes on behind the scenes: speed, tokens, the odds of every word, and everything that was sent.
 

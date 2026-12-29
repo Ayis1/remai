@@ -56,5 +56,4 @@ async function update() {
 console.log('Waiting until no job or chat uses the model.');
 const end = await new Line(data).take({ at: 0 }); // before waiting jobs, which stay in line meanwhile
 // A comparison of models runs from the program that is swapped. What it has is kept, and it can go on afterwards.
-const trial = 'trial ' + path.resolve(data); if (await held(trial)) { console.log('Stopping the comparison of models. It can go on afterwards.'); fs.writeFileSync(path.join(data, 'trial.stop'), ''); for (let i = 0; i < 60 && await held(trial); i++) await nap(500); }
 try { await update(); } catch (e) { console.error(`Nothing was swapped. ${e.message}`); process.exitCode = 1; } finally { await end(); }

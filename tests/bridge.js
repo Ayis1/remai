@@ -81,11 +81,11 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=A session of Claude Code that is already open here');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
     assert.equal(await page.locator('#page header >> text=New chat').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
-    await page.click('.to-settings'); await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
+    await page.click('.to-settings'); await page.click('text=Remove from RemAI'); await page.click('text=Remove? Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     const rows = page.locator('#list .project');
     await page.click('#home'); await page.click('#add-project'); await page.click('[aria-label="Add website"]'); await until(() => document.querySelector('#page h2')?.textContent === 'website');
     await rows.nth(0).click(); await until(() => document.querySelector('#page h2').textContent === 'game');
-    await rows.nth(1).click({ button: 'right' }); assert.equal(await page.textContent('#ctx'), 'Remove from the list'); await page.click('#ctx button'); assert.equal(await rows.count(), 2, 'asks once more'); await h.shot('34-project-menu');
+    await rows.nth(1).click({ button: 'right' }); assert.equal(await page.textContent('#ctx'), 'Remove from RemAI'); await page.click('#ctx button'); assert.equal(await rows.count(), 2, 'asks once more'); await h.shot('34-project-menu');
     await page.click('#ctx button'); await until(() => document.querySelectorAll('#list .project').length === 1 && document.querySelector('#ctx').hidden); assert.equal(await page.textContent('#page h2'), 'game', 'the page on screen stays');
     // Its jobs stay, and it comes back with the next one
     await rows.nth(0).click({ button: 'right' }); await page.click('#ctx button'); await page.click('#ctx button'); await until(() => !document.querySelector('#list .project') && /Work from Claude.*Fruit/.test(document.querySelector('#page').textContent));

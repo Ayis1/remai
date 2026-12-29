@@ -27,6 +27,7 @@
     <button id="toggle" class="icon glass" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.500 5v14"/></svg></button>
     <h1 id="title"></h1>
     <span id="shared" class="tag own" hidden></span>
+    <button id="in-claude" class="chip" hidden title="Go on with this conversation in Claude Desktop, in the folder of its project. Claude then still knows it here, but what you write there is not shown here."><svg class="i out" viewBox="0 0 24 24"><path d="M13.500 5H19v5.500M19 5l-8.500 8.500M10 6.500H7a2 2 0 0 0-2 2V17a2 2 0 0 0 2 2h8.500a2 2 0 0 0 2-2v-3"/></svg>Open in Claude</button>
     <span class="grow"></span>
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
@@ -46,10 +47,10 @@
       <textarea id="input" rows="1" placeholder="Write a message" aria-label="Message"></textarea>
       <div class="tools">
         <button id="attach" class="icon" title="Add files or pictures" aria-label="Add files or pictures"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="files" type="file" multiple hidden>
-        <button id="think" class="chip" hidden aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="How much the model thinks before it answers. More is slower, and better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg><span>Think <span id="think-level"></span></span><svg id="think-more" class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="project" class="chip" aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="The project this chat is about. The model can then work in its folder, and the chat is kept under it."><svg class="i folder" viewBox="0 0 24 24"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span id="project-name">Project</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="plan" class="chip" aria-pressed="false" title="Let the model make a plan first. It changes nothing until you say so."><svg class="i list" viewBox="0 0 24 24"><path d="M10.500 6.500H20M10.500 12H20M10.500 17.500H20M4 6.500l1.200 1.200L7.500 5.300M4 12l1.200 1.200 2.300-2.400M4 17.500l1.200 1.200 2.300-2.400"/></svg><span>Plan</span></button>
         <span class="grow"></span>
+        <button id="think" class="chip" hidden aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="How much the model thinks before it answers. More is slower, and better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg><span>Think <span id="think-level"></span></span><svg id="think-more" class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="model" class="chip" aria-haspopup="true" aria-expanded="false" title="Switch model"><i id="ready"></i><span id="model-name">No model</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="send" class="btn primary" aria-label="Send"><svg class="i up go" viewBox="0 0 24 24"><path d="M12 19V5.500m0 0L6 11.500M12 5.500l6 6"/></svg><svg class="i halt" viewBox="0 0 24 24"><rect class="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500"/></svg></button>
       </div>
@@ -71,6 +72,7 @@
 <div id="tip" role="tooltip" popover="manual"></div>
 <dialog id="shop" aria-label="Models"></dialog>
 <dialog id="project-settings" aria-label="Settings of the project"></dialog>
+<dialog id="queue-settings" aria-label="Settings of the queue"></dialog>
 <dialog id="giving" aria-label="Start or schedule work"></dialog>
 <dialog id="adding" aria-label="Add a project"></dialog>
 <dialog id="prompts" aria-label="Your shortcuts"></dialog>
@@ -93,6 +95,7 @@
 <script src="work.js"></script>
 <script src="queue.js"></script>
 <script src="models.js"></script>
+<script src="claude.js"></script>
 <script src="network.js"></script>
 <script src="inspect.js"></script>
 <script src="begin.js"></script>

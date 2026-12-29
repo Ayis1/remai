@@ -11,6 +11,7 @@
   W.projects = await remai.projects();
   showChat(); grow(); refreshList(); drawExtras();
   remai.pc().then(pc => { P.pc = pc; });
+  lookForClaude();
   await connect();
   drawPanel(true);
   setInterval(() => { if (!document.hidden && S.list.some(c => c.job?.state === 'running' || c.job?.state === 'waiting')) refreshList(); }, 1000);

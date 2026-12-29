@@ -74,6 +74,8 @@ function updateReply(node, m, writing) {
 
 // Claude can answer in a chat like a model of this PC. It is the user's own Claude Code, see lib/claude.js.
 const CLAUDE = 'Claude', asksClaude = () => S.model === CLAUDE;
+// The one that is picked next to the send button. How much Claude thinks is its own matter, until the user picks a level.
+const CLOUD = { name: CLAUDE, thinking: true, levels: ['low', 'medium', 'high', 'xhigh', 'max'] }, thinker = () => (asksClaude() ? CLOUD : S.models.find(m => m.name === S.model));
 // Where a chat stands with Claude Code: only what really happened, see lib/feed.js. Returns what it says, its tone and what that means.
 function standing(c) {
   if (!c?.shared || c.job) return null; const p = W.projects.find(p => p.id === c.project), s = c.claude || {}, at = s.at ? when(s.at) : '';
@@ -85,6 +87,7 @@ function standing(c) {
   return ['Shared with Claude', 'own', 'Claude Code can read this chat. Write its name in a message when you want an answer from it.'];
 }
 function drawStanding() {
+  $('in-claude').hidden = !S.chat?.claude?.session;
   const c = S.chat, tag = $('shared'), s = c && (c.from === 'claude' ? [c.job?.mine ? 'Started by you' : 'Job from Claude', 'own', ''] : standing(S.list.find(x => x.id === c.id && x.shared === !!c.shared) || c));
   tag.hidden = !c?.shared || !s; if (!s) return; tag.className = 'tag ' + s[1]; tag.textContent = s[0]; tag.title = s[2];
 }
@@ -213,8 +216,8 @@ const LEVEL = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', 
 const nearest = (m, want) => (m.levels.includes(want) ? want : want === 'low' ? m.levels[0] : want === 'high' ? m.levels.at(-1) : m.usual);
 // A model that only knows on and off gets its levels from RemAI: after so many tokens it has to answer from its thoughts so far.
 const MOST = { low: 1000, medium: 4000, high: 0 }, itself = m => !!m?.levels?.length;
-const levelOf = m => { const picked = S.levels[m?.name]; return !m?.thinking ? '' : !S.think ? (m.always ? m.levels[0] : '') : itself(m) ? nearest(m, picked || S.defaults.tuning?.[m.name]?.think) : picked in MOST ? picked : 'high'; };
-const options = () => { const m = S.models.find(m => m.name === S.model), level = levelOf(m); return { model: S.model, think: S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: true, project: S.project, plan: S.plan }; };
+const levelOf = m => { const picked = S.levels[m?.name]; return m === CLOUD ? picked || '' : !m?.thinking ? '' : !S.think ? (m.always ? m.levels[0] : '') : itself(m) ? nearest(m, picked || S.defaults.tuning?.[m.name]?.think) : picked in MOST ? picked : 'high'; };
+const options = () => { const m = thinker(), level = levelOf(m); return { model: S.model, think: m === CLOUD ? level : S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: true, project: S.project, plan: S.plan }; };
 async function send(text) {
   const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
   try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
@@ -263,7 +266,7 @@ remai.onEvent(e => {
     S.busy.delete(e.id); S.asking.delete(e.id);
     if (S.id === e.id && S.chat) {
       const keep = follow;
-      S.chat.messages[S.chat.messages.length - 1] = e.reply;
+      S.chat.messages[S.chat.messages.length - 1] = e.reply; if (e.claude) { S.chat.claude = e.claude; drawStanding(); }
       if (live) { live.message = e.reply; updateReply(live, e.reply, false); live = null; }
       if (keep) toBottom();
       controls();
@@ -321,15 +324,26 @@ function drawList() {
   const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job && !projectName(c.project)));
   const out = [];
   if (!q) {
-    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project', addProjects); add.id = 'add-project'; h.append(add);
-    out.push(h, ...projectRows());
+    const add = iconButton('plus', 'Add a project', addProjects); add.id = 'add-project';
+    out.push(listHead('Projects', W.projects.length, add), ...projectRows());
     if (!W.projects.length) out.push(el('p', '', 'Add a folder you or Claude work in.'));
-    if (items.length) out.push(el('h3', 'gap', 'Your chats'));
+    if (items.length) out.push(listHead('Your chats', items.length));
   }
   out.push(...items.map(c => chatRow(c)));
   if (!items.length && q) out.push(emptyState('search', 'Nothing found', `No work or chat has “${$('search').value.trim()}” in its name.`));
-  $('list').replaceChildren(...out);
+  $('list').replaceChildren(...out); listEdges();
 }
+// The names of both parts stay in sight while the list moves below them, and a press goes there.
+function listHead(name, n, ...more) {
+  const h = el('h3', 'part'), b = button(name, () => { const list = $('list'), before = h.previousElementSibling; list.scrollTo({ top: before ? before.offsetTop + before.offsetHeight - list.firstElementChild.offsetHeight : 0, behavior: 'smooth' }); }, { cls: '' });
+  b.append(el('span', '', fmt.n(n))); h.append(b, ...more); return h;
+}
+// Lines and a shade say that there is more above or below.
+function listEdges() {
+  const list = $('list'), chats = [...list.querySelectorAll('.part')][1], more = list.scrollHeight - list.scrollTop - list.clientHeight > 4;
+  list.classList.toggle('moved', list.scrollTop > 4); $('below').classList.toggle('more', more && !(chats && chats.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom - 2));
+}
+$('list').addEventListener('scroll', listEdges, { passive: true }); new ResizeObserver(listEdges).observe($('list'));
 // One chat of the user in the sidebar, by itself or under its project.
 function chatRow(c, under) {
     const row = inStep(el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : '') + (under ? ' sub' : '')));
@@ -401,7 +415,8 @@ async function refreshModels() {
 // Claude is asked only when it is picked, and that is never kept as the usual model.
 async function pickClaude() {
   const was = S.model; S.model = CLAUDE; $('models').hidden = true; $('notice').hidden = true; $('input').focus(); controls(); drawHeld();
-  try { await remai.claudeReady(); } catch (e) { if (asksClaude()) { S.model = was === CLAUDE ? S.models[0]?.name || null : was; notice(clearError(e)); controls(); } }
+  await lookForClaude(true); if (CL.state === 'ready' || !asksClaude()) return;
+  S.model = was === CLAUDE ? S.models[0]?.name || null : was; controls(); drawHeld(); openShop(); shop.querySelector('.claude-card')?.scrollIntoView({ block: 'center' }); // what is missing stands there, with a button
 }
 function pick(name) {
   $('models').hidden = true;
@@ -414,6 +429,7 @@ function pick(name) {
 }
 
 function openModels() {
+  lookForClaude();
   $('models').hidden = false;
   loadDetails(); controls(); drawModels(); refreshModels(); remai.fits().then(f => { M.fits = f; drawModels(); });
   ($('models').querySelector('[aria-current]') || $('models').querySelector('button'))?.focus();
@@ -435,7 +451,7 @@ function drawModels() {
     return row;
   });
   { const row = el('div', 'pickrow' + (asksClaude() ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), words = el('div', 'words'); if (asksClaude()) b.setAttribute('aria-current', 'true');
-    name.append(el('b', '', CLAUDE)); label.append(name, el('small', '', 'Your own Claude Code, on your Claude plan. In the cloud')); b.append(label); words.append(b); row.append(words); row.onclick = pickClaude; out.push(row); }
+    name.append(el('b', '', CLAUDE)); label.append(name, el('small', '', CL.state && CL.state !== 'ready' ? 'Set it up first' : 'Your own Claude Code, on your Claude plan')); b.append(label); words.append(b); row.append(words); row.onclick = pickClaude; out.push(row); }
   if (S.models.some(m => m.loaded)) {
     out.push(el('hr'), menuItem('Free the graphics memory', async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); }, { under: 'The next message loads the model again.' }));
   }
@@ -467,9 +483,9 @@ function controls() {
   $('ready').className = P.loading?.model === S.model ? 'loading' : S.models.find(m => m.name === S.model)?.loaded ? 'on' : '';
   $('ready').hidden = asksClaude(); $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
-  $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
-  const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker);
-  $('think').setAttribute('aria-pressed', S.think || !!level); $('think-level').textContent = level ? levelName(level) : 'Off';
+  $('think').hidden = !thinker()?.thinking;
+  const level = levelOf(thinker());
+  $('think').setAttribute('aria-pressed', !!level); $('think-level').textContent = level ? levelName(level) : asksClaude() ? 'Usual' : 'Off';
   const tools = S.models.find(m => m.name === S.model)?.tools;
   const at = projectName(S.project); if (S.project && S.project !== true && !at && W.projects.length) S.project = '';
   $('project').setAttribute('aria-pressed', !!S.project); $('project-name').textContent = at || (S.project ? 'All shared folders' : 'Project');
@@ -493,11 +509,11 @@ $('send').onclick = submit;
 $('new').onclick = () => newChat();
 $('search').oninput = drawList;
 $('think').onclick = e => {
-  const m = S.models.find(m => m.name === S.model), set = (on, level) => { S.think = on; if (level) S.levels = { ...S.levels, [m.name]: level }; $('ctx').hidden = true; remai.settings({ think: S.think, levels: S.levels }); controls(); };
+  const m = thinker(), own = m === CLOUD, set = (on, level) => { if (!own) S.think = on; if (level || own) S.levels = { ...S.levels, [m.name]: level }; $('ctx').hidden = true; remai.settings({ think: S.think, levels: S.levels }); controls(); };
   if (!m) return;
   e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
   const now = levelOf(m), pick = (text, on, small, fn) => menuItem(text, fn, { small, on });
-  showMenu(null, $('think'), ...m.always ? [] : [pick('Off', !now, '', () => set(false))], ...(itself(m) ? m.levels : Object.keys(MOST)).map(l => pick(levelName(l), l === now, itself(m) ? l === m.usual ? 'usual' : '' : MOST[l] ? `up to ${fmt.n(MOST[l])} tokens` : 'as long as it needs', () => set(true, l))));
+  showMenu(null, $('think'), ...own ? [pick('Usual', !now, 'as Claude decides', () => set(true, ''))] : m.always ? [] : [pick('Off', !now, '', () => set(false))], ...(itself(m) ? m.levels : Object.keys(MOST)).map(l => pick(levelName(l), l === now, itself(m) ? l === m.usual ? 'usual' : '' : MOST[l] ? `up to ${fmt.n(MOST[l])} tokens` : 'as long as it needs', () => set(true, l))));
   $('think').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
 };
 new MutationObserver(() => { if ($('ctx').hidden) $('think').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });

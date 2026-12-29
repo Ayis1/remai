@@ -40,6 +40,7 @@ const STORIES = {
     ['Tags', 'tag', '', () => show(tag('Backup'), tag('Waiting', 'soon'), tag('Fitted', 'good', 'check'), tag('Customised', 'own', 'sliders'), tag('Being fitted', 'fits-now', 'cpu'))],
     ['How it went', 'mark', 'Not begun, at work, done, did not work.', () => show(mark(), mark('running'), mark('done'), mark('failed'))],
     ['How far', 'bar', '', () => show(bar('How far', 2, 5))],
+    ['How much is used', 'usage', 'With a line at the most it may be, and red beyond it.', () => show(usage([{ name: '5 hours', used: 42 }, { name: 'This week', used: 93 }], 90))],
     ['At work', 'alive, waitLine', '', () => show(alive(), waitLine('Reading src/cart.js'))],
     ['Code', 'codeBox', '', () => { const t = 'const total = lines.reduce((sum, l) => sum + l.price * l.count, 0); // 18'; return show(codeBox('js', t, hljs.highlight(t, { language: 'js' }).value), el('pre', '', 'ok - 28 test groups')); }],
     ['Still coming', 'loadingCards', '', () => show(loadingCards('Looking for connectors', 1))],

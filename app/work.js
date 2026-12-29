@@ -62,7 +62,7 @@ function threadsOf(items) {
 
 // Takes a project off the list, from its page or its menu. Its jobs stay.
 function removeButtonOf(p, cls) {
-  return twice(menuItem('Remove from the list', null, { pic: 'trash', cls }), async () => {
+  return twice(menuItem('Remove from RemAI', null, { pic: 'trash', cls }), async () => {
     $('ctx').hidden = true;
     await remai.removeProject(p.id);
     if (S.place === p.id) go('work'); else loadProjects().then(refreshList);
@@ -120,7 +120,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || S.place === 'queue' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([Q.paused, Q.order, Q.times, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, [...W.folded], W.page, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([Q.paused, Q.order, Q.times, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, [...W.folded], W.page, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const show = (out, wide) => { page.classList.toggle('wide', !!wide); settle(page, page.firstElementChild, out); };
@@ -179,9 +179,6 @@ function drawPage() {
 /* ---------- Work without Claude, and what Claude left ---------- */
 // The user's own Claude does the work that is started here, up to a part of their limits. Off until they switch it on.
 const setClaude = async (p, o) => { W.noClaude = ''; try { await remai.setClaude(p.id, o); await loadUse(); } catch (e) { W.noClaude = clearError(e); } await loadProjects(); drawPage(); };
-async function loadUse() { W.usedAt = Date.now(); W.use = await remai.claudeUse().catch(() => null); }
-// A round of Claude changes the numbers, so they are read again while the page is open.
-setInterval(() => { if (!document.hidden && W.projects.find(p => p.id === S.place)?.claude?.on && Date.now() - W.usedAt > 5000) loadUse().then(drawPage); }, 2000);
 const ABOUT = 'Changes you start here with Start or schedule work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
 function claudeSwitch(p) {
   const on = !!p.claude?.on, can = p.edit !== false, name = el('b', 'set-name', 'Prioritise Claude limit'), ask = el('span', 'explain', '?'), b = toggle(on, 'Prioritise Claude limit', now => { b.disabled = true; if (now) name.textContent = 'Looking for Claude'; return setClaude(p, { on: now }); });
@@ -190,20 +187,20 @@ function claudeSwitch(p) {
   const box = settingRow(line, W.noClaude && el('small', 'bad', W.noClaude), b); box.classList.add('claude-switch'); return box;
 }
 function claudeLine(p) {
-  const can = p.edit !== false, box = el('div', 'may claude-line' + (p.claude?.on && can ? '' : ' off')), words = el('div'), use = W.use, o = p.claude || {}, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = t => new Date(t).toLocaleString('en-GB', { ...(new Date(t).toDateString() !== new Date().toDateString() ? { weekday: 'long' } : {}), hour: '2-digit', minute: '2-digit' });
+  const can = p.edit !== false, box = el('div', 'may claude-line' + (p.claude?.on && can ? '' : ' off')), words = el('div'), use = CL.use, o = p.claude || {}, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = clockOf;
   words.append(el('b', '', !o.on ? 'Your Claude limit' : !over ? 'Work you start here goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', !o.on ? can ? 'Once the switch is on, changes you start here use it first, up to the part you choose.' : 'Claude does changes only, and RemAI may not change files here.' : over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
-  if (use?.windows.length) { const all = el('div', 'uses'); for (const w of use.windows) { const u = el('span', 'use'), way = el('i'), fill = el('i', w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; way.append(fill); const most = el('em'); most.style.left = limit + '%'; way.append(most); u.append(el('span', '', w.name === 'weekly' ? 'This week' : '5 hours'), way, el('b', '', w.used + '%')); u.title = `Starts anew ${at(w.resets)}. As Claude said ${at(use.at)}`; all.append(u); } words.append(all); }
-  else if (use && o.on && !over) words.append(el('small', '', 'How much of your limit is used shows up here after the first round.'));
+  if (CL.state === 'ready') words.append(usageOfClaude(limit)); else if (CL.state && can) { const [about, more] = claudeSetup(); words.append(el('small', 'set-up', about), ...more); }
   const pick = (...x) => { const s = dropdown(...x); s.disabled = !o.on || !can; return s; };
   const picks = el('div', 'picks'); picks.append(pick('How much of the limit it may use', [50, 70, 80, 90, 95].map(n => [n, `Up to ${n}%`]), limit, v => setClaude(p, { limit: +v })), pick('Which Claude', [['', 'Usual model'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], o.model || '', v => setClaude(p, { model: v })));
-  box.append(words, picks); if (!W.use) loadUse().then(() => { if (W.use) drawPage(); }); return box;
+  box.append(words, picks); return box;
 }
+const linkButton = p => primary(p.linked ? 'Update the connection' : 'Connect Claude', async e => {
+  working(e.currentTarget, 'Connecting'); W.problem = '';
+  try { await remai.linkProject(p.id); W.note = 'Connected. A session of Claude Code that is already open here has to be started again once.'; } catch (err) { W.problem = clearError(err); }
+  loadProjects();
+}, { pic: 'plug' });
 function connectCard(p) {
-  const box = settingRow(p.linked ? 'Let Claude hear what you write here' : 'Let Claude and RemAI work together here', p.linked ? 'Claude can hand work to your models here, but it does not hear you. With this it gets a message that names it, answers in the chat, and wakes up when it is open.' : 'Claude Code can then hand work in this folder to your models. And when you name Claude in a chat here, it gets the message and answers in the chat.', primary(p.linked ? 'Update the connection' : 'Connect Claude', async e => {
-    working(e.currentTarget, 'Connecting'); W.problem = '';
-    try { await remai.linkProject(p.id); W.note = 'Connected. A session of Claude Code that is already open here has to be started again once.'; } catch (err) { W.problem = clearError(err); }
-    loadProjects();
-  }, { pic: 'plug' })); box.classList.add('connect'); box.prepend(icon('plug')); return box;
+  const box = settingRow(p.linked ? 'Let Claude hear what you write here' : 'Let Claude and RemAI work together here', p.linked ? 'Claude can hand work to your models here, but it does not hear you. With this it gets a message that names it, answers in the chat, and wakes up when it is open.' : 'Claude Code can then hand work in this folder to your models. And when you name Claude in a chat here, it gets the message and answers in the chat.', linkButton(p)); box.classList.add('connect'); box.prepend(icon('plug')); return box;
 }
 function chatLine(c) {
   const b = el('button', 'job done'), info = el('span', 'about'), end = el('span', 'end');
@@ -272,16 +269,16 @@ function giveForm(o, choose, both) {
 }
 
 /* ---------- The windows of a project: its settings, starting work, and adding one ---------- */
-const WINDOWS = ['project-settings', 'giving', 'adding'];
+const WINDOWS = ['project-settings', 'queue-settings', 'giving', 'adding'];
 for (const id of WINDOWS) closesOutside($(id));
 const needsLook = p => (p.checks || []).some(c => c.state === 'asked');
 function settingsButton(p) {
   const b = button('Settings', () => openSettings(p), { pic: 'sliders', cls: 'chip to-settings' }); if (needsLook(p)) { b.append(el('i', 'dot')); b.title = 'Claude asks to run a check here'; } return b;
 }
-function openSettings(p) { W.settings = p.id; W.settled = W.noClaude = ''; openWindow($('project-settings'), 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
+function openSettings(p) { lookForClaude(); W.settings = p.id; W.settled = W.noClaude = ''; openWindow($('project-settings'), 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
 function drawSettings() {
   const box = $('project-settings'); if (!box.open) return; const p = W.projects.find(p => p.id === W.settings); if (!p) return box.close();
-  const now = JSON.stringify([p, W.use, W.noClaude, S.models.map(m => m.name), M.probes.done]); if (W.settled === now) return; W.settled = now;
+  const now = JSON.stringify([p, CL, W.noClaude, S.models.map(m => m.name), M.probes.done]); if (W.settled === now) return; W.settled = now;
   const body = box.querySelector('.scroll'); settle(body, body, settingsPart(p));
 }
 // A command Claude asks for holds its work up, so it stands on the page itself.
@@ -297,12 +294,13 @@ function commandsRow(p) {
   const now = RUNS[p.commands] ? p.commands : 'listed';
   return settingRow('Commands a model may run by itself', RUNS[now][1], dropdown('Commands a model may run by itself', Object.entries(RUNS).map(([k, [name]]) => [k, name]), now, async v => { await remai.setCommands(p.id, v); loadProjects(); }));
 }
+// On from the moment a project is connected, until the user switches it off.
+const hearsRow = p => settingRow('Claude hears you here', 'A message that names Claude reaches Claude Code in this folder, also while it works, and wakes a session that is open. That uses your Claude plan.', toggle(!!p.hears, 'Claude hears you here', async on => { try { await remai.hear(p.id, on); } catch (e) { W.problem = clearError(e); } loadProjects(); }));
 function settingsPart(p) {
   const group = (title, more, ...rows) => { const g = el('section', 'group'), box = el('div', 'settings'); box.append(...rows.filter(Boolean)); g.append(el('h3', '', title), box); g.keep = JSON.stringify([title, p, S.models.map(m => m.name), more]); return g; };
-  return [group('Claude settings', [W.use, W.noClaude], claudeSwitch(p), claudeLine(p)),
+  return [group('Claude settings', [CL, W.noClaude], p.linked ? hearsRow(p) : settingRow('Claude is not connected here', 'Connected, it can hand work in this folder to your models, and it hears you when you name it in a chat.', linkButton(p)), claudeSwitch(p), claudeLine(p)),
     group('Project settings', null, modelsPart(p), rulesPart(p),
-      p.linked && settingRow('Claude hears you here', 'A message that names Claude reaches Claude Code in this folder, also while it works, and wakes a session that is open. That uses your Claude plan.', toggle(!!p.hears, 'Claude hears you here', async on => { try { await remai.hear(p.id, on); } catch (e) { W.problem = clearError(e); } loadProjects(); })),
-      settingRow('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. You can do that on the page of the project.', removeButtonOf(p, 'chip'))),
+      settingRow('Remove this project', `Takes ${p.name} out of RemAI. The folder and its files stay as they are, and its jobs are kept under Work from Claude.`, removeButtonOf(p, 'chip'))),
     group('What models may do', null,
       settingRow('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
       commandsRow(p), checksPart(p), formatPart(p))];

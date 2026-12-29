@@ -20,7 +20,7 @@ Claude gets RemAI as a connector. On the page of a project, "Connect Claude" set
 
 There are two ways, and the user picks one:
 
-1. **Claude answers here, now.** The user picks **Claude** in the list of models next to the send button, or presses **Ask Claude** on the page of a project. Their own Claude Code answers in the chat, with the same tools a local model has here. It uses their Claude plan, up to the part of the limit set for the project.
+1. **Claude answers here, now.** The user picks **Claude** in the list of models next to the send button, or presses **Ask Claude** on the page of a project. Their own Claude Code answers in the chat, with the same tools a local model has here. It uses their Claude plan, up to the part of the limit set for the project. When Claude Code is not installed or not signed in, picking Claude opens the window with models, where both are done with a press. **Open in Claude** at the top of such a chat goes on with the same conversation in Claude Desktop, in the folder of the project. What is written there is not shown in RemAI.
 2. **Claude Code hears of it.** In a chat about a project that is connected, the user names Claude in a message. A session of Claude Code in that folder gets the message: an open one wakes up, one that works gets it at the end of its turn, and otherwise the next one that starts gets it first. It answers in the same chat.
 
 The top of the chat says how it stands: waiting for Claude, Claude got your message, Claude read it, Claude answered, or that Claude is not connected here.

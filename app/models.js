@@ -5,7 +5,7 @@ const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 $('open-models').onclick = () => openShop();
 // name: the model whose settings are shown at once. split: goes to how it sits on the card. add: goes straight to the list of models to download.
-function openShop(name, add, split) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (split) toSplit(); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+function openShop(name, add, split) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; M.adding = !!add; shop.showModal(); lookForClaude(); drawShop(); if (M.tuning) shop.querySelector('.card.open')?.scrollIntoView({ block: 'start' }); if (split) toSplit(); if (add) shop.querySelector('#find-model').focus({ preventScroll: true }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
 
 // What is above the list can still grow while it loads, so it is held in view until the user does something.
 for (const what of ['wheel', 'pointerdown', 'keydown']) shop.addEventListener(what, () => { M.adding = false; }, { capture: true, passive: true });
@@ -91,43 +91,11 @@ function tunePart(m) {
   box.append(labelled('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.levels?.length ? [labelled('Thinking', 'How much, whenever thinking is on. In a chat, what you pick next to the message goes before this.', level)] : []), labelled('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), labelled('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
   box.append(el('div', 'split')); drawFit(); return box;
 }
-// Which model does which kind of work best, from doing earlier jobs once more.
-const WORK = { general: ['Everyday jobs', 'jobModel'], code: ['Code', 'codeModel'], audit: ['Reviews', 'auditModel'] };
-async function lookAtTrial() {
-  clearTimeout(M.trialWait); if (!shop.open) return;
-  const t = await remai.trial().catch(() => null), now = JSON.stringify(t); if (t && now !== M.trialWas) { M.trialWas = now; M.trial = t; if (!document.activeElement?.closest('#shop .tune')) drawShop(); }
-  if (t?.on || M.starting) M.trialWait = setTimeout(lookAtTrial, 2000);
-}
-function trialPart() {
-  const t = M.trial, box = el('div', 'trial'); if (!t) return box;
-  const own = Object.values(t.own).reduce((a, b) => a + b, 0), s = t.status, picked = M.picked ||= new Set(S.models.map(m => m.name)), card = entry(t.on ? `Testing, ${fmt.n(s?.done || 0)} of ${fmt.n(s?.total || 0)} done` : 'Test them on your own work', [t.on ? `${s?.doing || 'Starting'}. It gives way to your chats and jobs, and goes on when RemAI is closed.` : `${own ? `${plural(own, 'earlier job')} can be done again by each model, in a copy of the project as it was then` : 'There are no earlier jobs to do again yet'}${own ? ', and' : '. There are'} 17 small fixed tasks${own ? ' as well' : ' to begin with'}. It can take hours, so it suits the night.`, s?.state === 'failed' && !t.on && el('small', 'bad', s.note), t.on && s?.total && bar('How far the test is', s.done, s.total)]);
-  const go = button( t.on ? 'Stop' : s && s.state !== 'done' ? 'Go on' : 'Start', null, { cls: 'chip use-it' });
-  go.onclick = async () => { go.disabled = true; if (t.on) await remai.stopTrial(); else { M.starting = true; await remai.startTrial({ models: [...picked], plan: M.planner }); setTimeout(() => { M.starting = false; }, 8000); } setTimeout(lookAtTrial, 700); };
-  card.classList.add('test'); card.append(go); box.append(card);
-  if (!t.on) {
-    const list = el('div', 'picks'); list.append(el('small', '', 'Models that take part')); for (const m of S.models) list.append(pressed(m.name, picked.has(m.name), () => { if (!picked.delete(m.name)) picked.add(m.name); drawShop(); }));
-    const plans = S.models.filter(m => m.tools).map(m => m.name);
-    if (t.goals && plans.length > 1) { const l = el('label', 'planner', 'Also test with a plan made by '); l.append(dropdown('Who makes the plan', [['', 'nobody'], ...plans.map(n => [n, n])], M.planner, v => { M.planner = v; })); list.append(l); }
-    go.disabled = !picked.size; card.append(list);
-  }
-  for (const [kind, [words, setting]] of Object.entries(WORK)) {
-    const k = t.scores[kind]; if (!k) continue;
-    const part = el('div', 'entry'), inner = el('div'), table = el('table'), body = el('tbody'), top = el('tr'); part.append(inner);
-    inner.append(el('b', '', words), el('small', '', `${plural(k.jobs, 'job')} that every model did, ${fmt.n(k.own)} of them your own${k.judged ? `. ${fmt.n(k.judged)} had no check, so another model judged them, which is less certain` : ''}.`));
-    top.append(...['Model', 'Right', 'Time for one'].map(x => el('th', '', x))); const head = el('thead'); head.append(top); table.append(head, body);
-    const line = (name, r, of) => { const tr = el('tr'); tr.append(el('td', '', name), el('td', '', `${+r.points.toFixed(1)} of ${of}`), el('td', '', fmt.s(r.ms))); body.append(tr); return tr; };
-    for (const r of k.rows) line(r.name + (r.name === k.now ? ' (in use)' : ''), r, k.jobs); for (const p of k.plans || []) line(`${p.model}, planned by ${p.plan} (${+p.without.toFixed(1)} without)`, p, p.jobs);
-    inner.append(table);
-    const offer = (text, label, act) => { const row = el('p', 'offer', text + ' '), b = button(label); b.onclick = async () => { b.disabled = true; const s = await remai.settings({}); await remai.settings(act(s)); M.trialWas = ''; await refreshModels(); lookAtTrial(); M.now = await remai.settings({}); drawShop(); }; row.append(b); inner.append(row); };
-    const set = M.now || {}, first = set.first?.[kind];
-    if (k.best) offer(`${k.best} did better here, or as well in much less time.`, `Use it for ${words.toLowerCase()}`, () => ({ [setting]: k.best }));
-    if (first) offer(`${first} tries first when a check can say whether it worked.`, 'Stop that', s => ({ first: { ...s.first, [kind]: undefined } }));
-    else if (k.first) offer(`${k.first} is much quicker and often good enough. It can try first when a check says whether it worked, and ${k.now} takes over when it did not.`, 'Let it try first', s => ({ first: { ...s.first, [kind]: k.first } }));
-    if (kind === 'code' && set.planWith) offer(`${set.planWith} makes the plan for every goal.`, 'Stop that', () => ({ planWith: '' })); else if (k.plan) offer(`${k.now} did better with a plan by ${k.plan}.`, 'Always plan with it', () => ({ planWith: k.plan }));
-    if (k.jobs < 5) inner.append(el('p', 'quiet', 'That is too little to suggest anything.'));
-    box.append(part);
-  }
-  if (t.skipped) box.append(el('p', 'quiet', `${plural(t.skipped, 'job')} could not be done again, because the files from then are gone or do not fit.`));
+// Which model does which kind of work, where a project does not say so itself.
+const USUAL = { general: ['Everyday jobs', 'jobModel', 'The one you chat with'], code: ['Coding', 'codeModel', 'Same as everyday jobs'], audit: ['Reviews', 'auditModel', 'Same as everyday jobs'] };
+function usualPart() {
+  const box = el('div', 'settings');
+  for (const [name, key, without] of Object.values(USUAL)) box.append(settingRow(name, null, dropdown(name, [['', without], ...S.models.map(m => [m.name, m.name, fromHugging(m.name) && !M.probes.done[m.name]?.chat])], S.models.some(m => m.name === S.defaults[key]) ? S.defaults[key] : '', async v => { S.defaults[key] = v; await remai.settings({ [key]: v }); loadProjects(); })));
   return box;
 }
 const nameOf = m => { const n = el('span', 'name'); n.append(el('b', '', m.name), ...[fitMark(m), ownMark(m.name)].filter(Boolean)); return n; };
@@ -156,7 +124,8 @@ function drawShop() {
     const top = el('div', 'title');
     top.append(el('h3', '', 'On this PC'), button('Add models', () => { toAdding(); shop.querySelector('#find-model').focus({ preventScroll: true }); }, { pic: 'plus' })); body.append(top, ...S.models.map(modelCard));
   }
-  if (S.models.length && M.trial) body.append(el('h3', '', 'Which model for what'), trialPart());
+  body.append(el('h3', '', 'Claude'), claudeCard());
+  if (S.models.length) body.append(el('h3', '', 'Which model for what'), usualPart());
   if (S.pull) {
     body.append(S.pull.finished ? entry(S.pull.message) : entry(`Downloading ${S.pull.name}`, [S.pull.total && `${gb(S.pull.completed)} of ${gb(S.pull.total)}`, bar('Download', S.pull.completed, S.pull.total)], button('Stop', () => remai.cancelPull())));
   }

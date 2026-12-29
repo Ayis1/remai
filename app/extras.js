@@ -1,7 +1,7 @@
-// The window for connectors, skills and what is always allowed.
+// The window for connectors with what they may do, and skills.
 const box = closesOutside($('extras'));
 $('open-extras').onclick = () => { X.found = null; X.tab = 'yours'; L.done = K.done = ''; box.showModal(); drawExtras(); };
-const X = { tab: 'yours', data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
+const X = { open: new Set(), tab: 'yours', data: null, name: '', text: '', found: null, problem: '', skillProblem: '', busy: false };
 
 // Shows at once what is known, and again when the app has answered with something new.
 async function drawExtras() {
@@ -19,7 +19,7 @@ function paintExtras() {
   const top = box.querySelector('.scroll')?.scrollTop || 0;
   const body = el('div', 'scroll');
   const tabs = segment('Pages', [['yours', 'Yours'], ['browse', 'Browse'], ['make', 'Make your own']], X.tab, id => { X.tab = id; X.moved = true; drawExtras(); }); tabs.classList.add('pages');
-  body.append(...(!d ? [loadingCards('Reading your connectors')] : X.tab === 'browse' ? browsePart(d) : X.tab === 'make' ? makePart() : [...connectorsPart(d), ...skillsPart(d), ...foldersPart(d), ...searchPart(d), ...allowedPart(d)]));
+  body.append(...(!d ? [loadingCards('Reading your connectors')] : X.tab === 'browse' ? browsePart(d) : X.tab === 'make' ? makePart() : [...connectorsPart(d), ...skillsPart(d), ...foldersPart(d), ...searchPart(d)]));
   openWindow(box, 'Connectors and skills', '', tabs, body);
   body.scrollTop = X.moved ? 0 : top; X.moved = false;
   const again = typing && box.querySelector(`[data-keep="${typing}"]`);
@@ -32,18 +32,23 @@ const DOING = { 'Sign in': 'Waiting for your browser', 'Try again': 'Connecting'
 const clearError = e => e.message.replace(/^Error invoking remote method '\w+': (\w*Error: )?/, '');
 
 const STATE = { idle: 'Connects when it is needed', connecting: 'Connecting', 'sign-in': 'Needs you to sign in', off: 'Off' };
+// Which tools of a connector RemAI need not ask about. Those of one that is not connected now are known only when they are allowed.
+function permissions(c, allowed) {
+  const yes = allowed.filter(k => k.startsWith(c.name + '/')), all = [...c.tools.map(t => [t.title, t.key, t.readOnly]), ...yes.filter(k => !c.tools.some(t => t.key === k)).map(k => [k.slice(c.name.length + 1).split('/')[0], k])]; if (c.own || !all.length) return null;
+  const box = el('details', 'permissions'), rows = el('div', 'settings'); box.open = X.open.has(c.name); box.ontoggle = () => { if (box.isConnected) X.open[box.open ? 'add' : 'delete'](c.name); };
+  rows.append(...all.map(([name, key, reads]) => settingRow(name, reads ? 'It says it only reads' : null, dropdown(`${c.name}, ${name}`, [['', 'Ask me first'], ['yes', 'Always allow']], yes.includes(key) ? 'yes' : '', redo(v => remai.allowTool(key, !!v))))));
+  box.append(el('summary', '', yes.length ? `Permissions, ${fmt.n(yes.length)} always allowed` : 'Permissions, it asks first'), rows); return box;
+}
 function connectorsPart(d) {
   const out = [el('h3', '', 'Connectors'), el('p', 'quiet', 'Give the model tools from other apps and services. These are MCP servers, the same kind Claude uses. RemAI asks you before it uses one, except the Unreal one that comes with it.')];
   for (const c of d.connectors) {
     let state = el('small', c.state === 'failed' ? 'bad' : '', c.state === 'failed' ? `Did not connect: ${c.problem}` : c.state === 'ready' ? '' : STATE[c.state]);
-    if (c.state === 'ready') {
-      const t = el('details'); t.append(el('summary', '', `Connected, ${c.tools.length} ${c.tools.length === 1 ? 'tool' : 'tools'}`), el('small', '', c.tools.map(x => x.title).join(', ')));
-      state = t;
-    } else if (c.state === 'connecting') state = waitLine('Connecting', 'small');
+    if (c.state === 'ready') state = el('small', '', `Connected, ${plural(c.tools.length, 'tool')}`);
+    else if (c.state === 'connecting') state = waitLine('Connecting', 'small');
     const row = entry(c.name, [c.where, state]);
     if (c.state === 'sign-in') row.append(act('Sign in', () => remai.connect(c.name)));
     if (c.state === 'failed') row.append(act('Try again', () => remai.connect(c.name)));
-    row.append(removeButton(`Remove ${c.name}`, redo(() => remai.removeConnector(c.name))), toggle(c.on, c.name, redo(on => remai.toggleConnector(c.name, on))));
+    row.append(removeButton(`Remove ${c.name}`, redo(() => remai.removeConnector(c.name))), toggle(c.on, c.name, redo(on => remai.toggleConnector(c.name, on)))); const may = permissions(c, d.allowed); if (may) row.append(may);
     out.push(row);
   }
   if (!d.connectors.length) out.push(emptyState('plug', 'No connectors yet', 'Pick one from the library, or paste a setup below.', [['Browse connectors', 'search', () => browse('connectors')]]));
@@ -139,10 +144,3 @@ function keyForm(s) {
   return form;
 }
 
-function allowedPart(d) {
-  if (!d.allowed.length) return [];
-  return [el('h3', '', 'Always allowed'), ...d.allowed.map(key => {
-    const [server, tool] = key.split('/');
-    return entry(tool, server, act('Ask again', () => remai.forget(key)));
-  })];
-}

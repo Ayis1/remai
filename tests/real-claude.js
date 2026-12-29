@@ -24,7 +24,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(0, '127.0.0.1', () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'shop'); fs.mkdirSync(home);
   fs.writeFileSync(path.join(home, 'price.js'), 'exports.price = n => n * 1.25;\n'); fs.writeFileSync(path.join(home, 'README.md'), '# Shop\nA small shop.\n');
-  const h = harness({ REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}` }), P = new Projects(h.data), p = P.add(home, true); P.hear(home); P.setClaude(p.id, { on: true, limit: 100 });
+  const h = harness({ REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_CLAUDE: 'claude', REMAI_CLAUDE_HOME: require('os').homedir() }), P = new Projects(h.data), p = P.add(home, true); P.hear(home); P.setClaude(p.id, { on: true, limit: 100 });
   fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [home] })); fs.writeFileSync(path.join(h.data, 'settings.json'), JSON.stringify({ model: 'tool:1b' }));
   // A session of Claude Code the way "Connect Claude" sets it up. It stays open, as in a terminal.
   const open = first => {
@@ -43,8 +43,12 @@ server.listen(0, '127.0.0.1', () => {
     const idle = open('What does price.js do? One sentence.');
     await page.locator('#list .project button').first().click(); await page.click('text=Ask Claude'); await until(() => document.querySelector('#model-name').textContent === 'Claude'); await h.ask('Which factor does price.js use? Look, and answer with the number only.'); await h.finished(90000);
     assert.match(await last(), /1\.25/); assert.ok(await page.locator('.reply .step, .reply [class*=tool]').count(), 'it looked into the file'); await h.shot('real-claude-picked'); say(await last()); step('the real Claude answers in a chat, and can look into the project');
+    await page.click('#think'); await page.click('#ctx >> text=Low'); await h.ask('And which word did I use for that number in my first message? One word.'); await h.finished(90000); assert.match(await last(), /factor/i); say(await last()); step('a second question goes on in the same conversation, with a level of thinking');
     await h.model(1); await h.ask('And what do you think?'); await h.finished(); assert.match(await last(), /local model/);
+    await page.click('#model'); await page.click('#models .pickrow:has(b:text-is("Claude"))'); await h.ask('What did the other one just say? Quote it.'); await h.finished(90000); assert.match(await last(), /local model/); step('Claude hears what a local model said in between');
+    await page.click('#open-models'); await page.waitForSelector('.claude-card >> text=Connected, on your'); await page.click('.claude-card [data-act=retry]'); await until(() => /5 hours\d+%This week\d+%As Claude said at/.test(document.querySelector('.claude-card').textContent), null, 20000); say((await page.textContent('.claude-card')).slice(0, 300)); await h.shot('real-claude-card'); await page.keyboard.press('Escape'); step('how much of the plan is used comes from Claude itself');
 
+    await h.model(1);
     await idle.turn(1); await new Promise(r => setTimeout(r, 2500)); const from = Date.now();
     await page.click('#new'); await h.about('shop'); await h.ask('just saying hello to claude, claude if you can read this please answer: should the price be rounded to whole cents?'); await h.finished();
     await answered(90000); say(`${Math.round((Date.now() - from) / 1000)} s:`, await last()); assert.ok(idle.used.includes('mcp__remai__answer_chat')); await h.shot('real-claude-woken'); step('an open, idle session of the real Claude Code wakes up and answers in the chat'); await idle.turn(2); await idle.end();
@@ -53,6 +57,6 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#new'); await h.about('shop'); const busy = open('Add a function vat(n) to price.js that gives only the tax part, and mention it in README.md.'); await new Promise(ok => { busy.onUse = ok; });
     await h.ask('Claude, which name do you give the new function?'); await h.finished(); await answered(120000); say(await last()); assert.match(await last(), /vat/i); step('one that is at work answers at the end of its turn'); await busy.turn(1); await busy.end();
     await page.click('#new'); await h.about('shop'); await h.ask('Hello Claude, what is this project? One sentence.'); await h.finished(); const late = open('Is there a function vat in price.js? One word.'); await answered(120000); say(await last()); await late.turn(1); say(late.turns[0]); await late.end(); step('a session that starts later answers first');
-    await h.app.close(); server.close();
+    await h.app.close(); server.close(); fs.rmSync(path.join(require('os').homedir(), '.claude', 'projects', home.replace(/[^a-zA-Z0-9]/g, '-')), { recursive: true, force: true }); // its conversations
   });
 });
