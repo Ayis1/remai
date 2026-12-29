@@ -73,6 +73,11 @@ server.listen(0, '127.0.0.1', async () => {
   const all = [go(b, 'late', { at: 9 }), go(a, 'early', { at: 7 }), go(b, 'chat', { rank: 0, at: 20 })];
   const ctrl = new AbortController(), given = b.take({ at: 1, signal: ctrl.signal }); ctrl.abort(); await assert.rejects(given);
   await nap(400); assert.deepEqual(order, []); await end(); await Promise.all(all); assert.deepEqual(order, ['chat', 'early', 'late']);
+  { // the end of a job is noticed, also when Windows does not tell of it
+    const eye = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), other = new Store(eye.root), heard = []; eye.watch(() => false, c => heard.push(c.job.state));
+    const c = Object.assign(other.create('a job'), { beat: Date.now(), job: { state: 'running' } }); other.save(c); for (let i = 0; i < 40 && !heard.length; i++) await nap(100); assert.deepEqual(heard.slice(-1), ['running']);
+    await nap(300); eye.watcher.close(); delete c.beat; c.job.state = 'done'; other.save(c); for (let i = 0; i < 40 && heard.at(-1) !== 'done'; i++) await nap(100); assert.equal(heard.at(-1), 'done'); fs.rmSync(eye.root, { recursive: true, force: true });
+  }
   const one = await a.together(), two = await a.together(); assert.ok(!await a.busy() && await b.busy()); one(); one(); assert.ok(await b.busy()); two(); await nap(50); assert.ok(!await b.busy());
   assert.deepEqual(fs.readdirSync(a.dir), []);
   console.log('ok - one turn at a time, chats before jobs, and then who asked first\nall passed');
