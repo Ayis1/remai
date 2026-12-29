@@ -72,12 +72,13 @@ server.listen(0, '127.0.0.1', () => {
     const told = () => chats.at(-1).messages.findLast(m => m.role === 'tool').content;
     await until(() => document.querySelector('#model-name').textContent === 'tool:1b');
 
-    await page.click('#new'); await page.waitForSelector('#web:visible');
+    const web_ = on => page.evaluate(on => { S.defaults.noWeb = !on; controls(); return remai.settings({ noWeb: !on }); }, on);
+    await page.click('#new'); await web_(false);
     await ask('hi'); await finished();
-    assert.ok(!chats.at(-1).tools && chats.at(-1).messages.length === 1, 'no tools and no hidden instructions while everything is off');
+    assert.deepEqual(chats.at(-1).tools.map(t => t.function.name), ['show_app', 'change_app', 'use_skill', 'make_skill'], 'nothing that goes online while that is off'); assert.match(chats.at(-1).messages[0].content, /You are the assistant inside RemAI.*because the user switched that off/s);
     assert.match(await page.textContent('#foot'), /Nothing you type leaves it/);
-    await page.click('#web');
-    assert.match(await page.textContent('#foot'), /Exa/);
+    await web_(true);
+    assert.match(await page.textContent('#foot'), /searches the web when a question needs it/);
     await fresh();
     await ask('CALL web_search {"query":"cats"}\nCALL open_page {"url":"https://news.example/today"}');
     let steps = await ends();
@@ -141,13 +142,13 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(web.length, 0); assert.match(steps[0], /note 7/);
     assert.ok(/NOTES_KEY/.test(steps[0]) && !/SECRET_TOKEN|REMAI/.test(steps[0]), 'a program gets only its own settings');
     step('private data cannot slip out through a search');
-    await page.click('#web'); await fresh();
+    await web_(false); await fresh();
     await ask('CALL notes__read_note {"id":"8"}\nCALL notes__delete_note {"id":"8"}');
     await asking(); assert.match(await page.textContent('.ask'), /may change something/); await press('always');
     steps = await ends(); assert.match(steps[1], /deleted 8/);
     await fresh(); await ask('CALL notes__delete_note {"id":"9"}'); steps = await ends(); assert.match(steps[0], /deleted 9/);
     step('always allow is remembered');
-    await page.click('#web'); await fresh();
+    await web_(true); await fresh();
     await ask('CALL web_search {"query":"x"}\nCALL notes__delete_note {"id":"10"}');
     await asking(); assert.match(await page.textContent('.ask'), /has read web pages/); assert.equal(await page.locator('[data-answer=always]').count(), 0);
     await page.click('#new'); assert.equal(await page.locator('.item.asks').count(), 1, 'the list shows which chat waits');
@@ -188,7 +189,7 @@ server.listen(0, '127.0.0.1', () => {
     tavilyDown = 432; await search('all out'); const seen = hits.tavily; await search('all out'); assert.equal(hits.tavily, seen); assert.match(await page.textContent('#foot'), /out until/);
     exaDown = tavilyDown = 0; await page.click('#open-extras');
     for (const n of [1, 2]) { await page.locator('#extras button:text-is("Try now")').nth(1).click(); await until(n => [...document.querySelectorAll('#extras button')].filter(b => b.textContent === 'Try now').length === 3 - n, n); }
-    await page.keyboard.press('Escape'); steps = await search('back'); assert.match(steps[0], /about back/); assert.match(await page.textContent('#foot'), /Exa/);
+    await page.keyboard.press('Escape'); steps = await search('back'); assert.match(steps[0], /about back/); assert.match(await page.textContent('#foot'), /searches the web when/);
     step('both out, then back again');
     await page.click('#open-extras'); await service('Tavily').getByText('Change key').click(); await page.click('.drop'); await until(() => /TavilyBackupNot set up/.test(document.querySelector('#extras').textContent)); assert.ok(!fs.existsSync(path.join(h.data, 'search-tavily.dat'))); await page.keyboard.press('Escape');
     step('a key can be removed');
@@ -205,8 +206,8 @@ server.listen(0, '127.0.0.1', () => {
     step('signs in to a connector');
     await page.keyboard.press('Escape');
 
-    await page.keyboard.press('Control+2'); assert.ok(await page.locator('#web').isHidden());
-    await fresh(); await ask('CALL web_search {"query":"x"}'); await finished(); assert.ok(!chats.at(-1).tools);
+    await page.keyboard.press('Control+2'); 
+    await fresh(); await ask('CALL web_search {"query":"x"}'); await finished(); assert.ok(!chats.at(-1).tools); assert.match(chats.at(-1).messages[0].content, /cannot use tools, so in this chat you can only talk/);
     await page.keyboard.press('Control+1');
     step('a model without tool support just chats');
 

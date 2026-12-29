@@ -49,10 +49,8 @@ server.listen(0, '127.0.0.1', () => {
   const h = harness(env);
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
-    await page.click('#new'); await page.waitForSelector('#web:visible');
-    assert.ok(await page.locator('#project').isHidden());
+    await page.click('#new'); await page.click('#project'); assert.ok(!/All shared folders/.test(await page.textContent('#ctx'))); await page.keyboard.press('Escape');
     await page.click('#open-extras'); await page.click('#extras >> text=Add a folder'); await until(() => /game/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
-    assert.ok(await page.locator('#project').isVisible());
 
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
@@ -82,7 +80,7 @@ server.listen(0, '127.0.0.1', () => {
     await h.shot('17-add-project');
     await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
-    assert.equal(await page.locator('#page >> text=New chat').count(), 0); assert.match(await page.textContent('#list'), /^Claude's projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
+    assert.equal(await page.locator('#page >> text=New chat here').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('text=Settings >> nth=0'); await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     const rows = page.locator('#list .project');
     await page.click('#home'); await page.click('#add-project'); await page.click('[aria-label="Add website"]'); await until(() => document.querySelector('#page h2')?.textContent === 'website');
@@ -135,9 +133,8 @@ server.listen(0, '127.0.0.1', () => {
 
     const note = await use('share_note', { name: '../../plan', text: 'Ship the mango.' }); assert.equal(path.dirname(note), path.join(fs.realpathSync(h.data), 'shared'));
     assert.notEqual(await use('share_note', { name: 'plan', text: 'second' }), note);
-    await page.click('#project');
     for (const [call, want] of [['search_files {"text":"mango"}', /Ship the mango/], ['read_file {"path":"src/a.cpp"}', /int apple/], ['find_files {"pattern":"*"}', /b\.cpp/], ['read_file {"path":".env"}', /can hold secrets/]]) {
-      await page.click('#new'); await until(() => !document.querySelector('.reply')); await h.ask('CALL ' + call); await h.finished();
+      await page.click('#new'); await until(() => !document.querySelector('.reply')); await h.about('All shared folders'); await h.ask('CALL ' + call); await h.finished();
       const s = await page.textContent('.step'); assert.match(s, want); assert.ok(!/hush/.test(s));
     }
     step('the local model reads the project and notes from Claude');

@@ -2,7 +2,7 @@
 (async () => {
   const prefs = await remai.settings();
   S.think = prefs.think ?? true; S.levels = prefs.levels || {};
-  S.web = !!prefs.web; S.project = !!prefs.project;
+  T.wide = prefs.stage || 0;
   S.openThought = !!prefs.openThought;
   S.defaults = prefs; S.prompts = prefs.prompts || null;
   S.shut = new Set(prefs.shut || []);

@@ -108,13 +108,14 @@ function skillsPart(d) {
     const row = el('div', 'entry'), info = el('div');
     const about = el('small', 'two', s.description); about.title = s.description;
     info.append(el('b', '', s.name), about);
-    if (d.projects.length) {
+    if (s.own) { info.append(el('small', '', 'Comes with RemAI')); }
+    else if (d.projects.length) {
       const where = el('select', 'where'); where.setAttribute('aria-label', `Where ${s.name} is used`);
-      where.append(new Option('In every chat', ''), ...d.projects.map(p => new Option(`Only for ${p.name}, with Project on`, p.id))); where.value = s.home;
+      where.append(new Option('In every chat', ''), ...d.projects.map(p => new Option(`Only in chats about ${p.name}`, p.id))); where.value = s.home;
       where.onchange = async () => { await remai.skillHome(s.name, where.value); drawExtras(); };
       info.append(where);
     }
-    row.append(info, removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name)), toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
+    row.append(info, ...s.own ? [] : [removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name))], toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
     out.push(row);
   }
   if (!d.skills.length) out.push(emptyState('book', 'No skills yet', 'Pick one from the library, or write one with a model on this PC.', [['Browse skills', 'search', () => browse('skills')]]));
@@ -126,7 +127,7 @@ function skillsPart(d) {
 }
 
 function foldersPart(d) {
-  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude and your own chats can also change files without asking, unless you switch that off on the page of the project. You can undo every change. The Project button in a chat lets your model use them.')];
+  const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude and your own chats can also change files without asking, unless you switch that off on the page of the project. You can undo every change. Pick a project under the message box, and your model works in it too.')];
   for (const f of d.folders) {
     const row = el('div', 'entry'), info = el('div');
     info.append(el('b', '', f.split(/[\\/]/).pop()), el('small', '', f));
@@ -142,6 +143,8 @@ function foldersPart(d) {
 // One card, a line per service. The key field only opens when it is asked for.
 const KEY_PAGE = { exa: 'https://dashboard.exa.ai/api-keys', tavily: 'https://app.tavily.com' };
 function searchPart(d) {
+  const may = el('div', 'entry'), words = el('div'); words.append(el('b', '', 'Chats may search the web'), el('small', '', 'The model decides by itself when a question needs it. Under each search you can unfold who found it.'));
+  may.append(words, toggle(!S.defaults.noWeb, 'Chats may search the web', async on => { S.defaults.noWeb = !on; await remai.settings({ noWeb: !on }); controls(); }));
   const card = el('div', 'services');
   for (const [i, s] of d.search.services.entries()) {
     const row = el('div', 'service'), info = el('div'), name = el('b', '', s.name), open = X.editing === s.id;
@@ -156,7 +159,7 @@ function searchPart(d) {
     if (open) row.append(keyForm(s));
     card.append(row);
   }
-  return [el('h3', '', 'Web search'), el('p', 'quiet', 'RemAI searches and reads pages in a hidden browser of its own, without your logins. When that finds nothing useful, the backup is asked. If all are out, the model answers from what it knows.'), card];
+  return [el('h3', '', 'Web search'), el('p', 'quiet', 'RemAI searches and reads pages in a hidden browser of its own, without your logins. When that finds nothing useful, the backup is asked. If all are out, the model answers from what it knows.'), may, card];
 }
 function keyForm(s) {
   const form = el('form', 'keyform'), line = el('div', 'keyline'), key = el('input'), save = el('button', 'btn primary', 'Save'), under = el('div', 'under');

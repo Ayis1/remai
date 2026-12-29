@@ -6,7 +6,6 @@ const h = harness();
 h.run(async () => {
   const page = await h.start();
   await h.until(() => document.querySelector('#model-name').textContent !== 'Choose a model');
-  await page.click('#web');
   for (const model of ['qwen3.5:9b', 'gemma4:12b']) {
     await page.click('#new');
     await page.click('#model');

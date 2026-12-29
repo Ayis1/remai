@@ -10,6 +10,9 @@ const ICONS = {
   'copy-mine': 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  chat: 'M20 11.500a7.500 7 0 0 1-7.500 7H5.500l1.300-2.600A7 7 0 0 1 5 11.500a7.500 7 0 0 1 15 0z',
+  save: 'M12 4.500v10m0 0 4-4M12 14.500l-4-4M5 16.500v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1',
+  out: 'M13.500 5H19v5.500M19 5l-8.500 8.500M10 6.500H7a2 2 0 0 0-2 2V17a2 2 0 0 0 2 2h8.500a2 2 0 0 0 2-2v-3',
   search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
   globe: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16',
   plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
@@ -48,8 +51,7 @@ const S = {
   models: [],
   model: null,
   think: true, levels: {},
-  web: false,
-  project: false,
+  project: '',         // what the chat is about: the id of a project, true for all shared folders
   plan: false,         // look and propose first, for the next message
   held: new Map(),     // files and pictures for the next message, chat by chat
   prompts: null,       // your shortcuts, null for the ones it starts with
@@ -80,6 +82,7 @@ function markdown(target, text) {
     const copy = el('button', '', 'Copy');
     copy.dataset.act = 'copy-code';
     head.append(el('span', '', lang), copy);
+    if (target.classList.contains('text') && canRun(lang, code.textContent)) { const run = el('button', '', 'Run'); run.dataset.act = 'run-code'; run.dataset.lang = lang; run.title = 'Runs next to the chat, without internet and closed off from your files'; copy.before(run); }
     code.parentNode.replaceWith(box);
     const pre = el('pre');
     pre.append(code);
@@ -137,7 +140,7 @@ function showChat() {
   drawTalk();
   $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = c ? fromClaude() : !!S.place;
   $('title').textContent = c ? c.title : '';
-  $('shared').textContent = c?.from === 'claude' ? 'Job from Claude' : 'Shared with Claude';
+  $('shared').textContent = c?.from === 'claude' ? c.job?.mine ? 'Started by you' : 'Job from Claude' : 'Shared with Claude';
   $('shared').hidden = !c?.shared;
   document.title = c ? `${c.title} - RemAI` : 'RemAI';
   const nodes = [c && jobCard(c)].filter(Boolean);
@@ -154,7 +157,7 @@ function showChat() {
       if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
       if (m.pictures?.length) { const f = el('span', 'seen'); for (const p of m.pictures) { const i = el('img'); i.alt = p.name; i.title = p.path || p.name; remai.picture(p.file).then(d => { if (d) i.src = d; else i.replaceWith(el('small', '', p.name)); }); i.onclick = () => f.classList.toggle('big'); f.append(i); } bubble.append(f); }
       // A job in parts asks the same for each part, so it is written out once.
-      if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', m.alone === true ? 'Claude' : m.alone === 'check' ? 'RemAI, to check a finding' : 'RemAI, to join the parts')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
+      if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', m.alone === true ? c.job?.mine ? 'You' : 'Claude' : m.alone === 'check' ? 'RemAI, to check a finding' : 'RemAI, to join the parts')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
       row.append(bubble, mineActions(m, i, row)); nodes.push(row);
     } else {
       const writing = S.busy.has(c.id) && i === c.messages.length - 1;
@@ -231,14 +234,14 @@ function paint() {
 }
 
 /* ---------- Chats ---------- */
-async function open(id) {
+async function open(id, project = '') {
   S.drafts.set(S.id, $('input').value);
   S.id = id; S.place = S.thread = null;
   live = null; // text for the chat being left must not land in the next one
   const chat = id ? await remai.open(id) : null;
   if (S.id !== id) return; // another chat was picked meanwhile
-  S.chat = chat;
-  $('input').value = S.drafts.get(id) || '';
+  S.chat = chat; S.project = chat ? chat.project || !!chat.all : project;
+  stageFor(id); $('input').value = S.drafts.get(id) || '';
   showChat(); grow(); drawList();
   if (chat?.job?.changes) { follow = false; scroller.scrollTop = 0; } // what changed stands at the top
   $('input').focus();
@@ -258,7 +261,7 @@ const nearest = (m, want) => (m.levels.includes(want) ? want : want === 'low' ? 
 // A model that only knows on and off gets its levels from RemAI: after so many tokens it has to answer from its thoughts so far.
 const MOST = { low: 1000, medium: 4000, high: 0 }, itself = m => !!m?.levels?.length;
 const levelOf = m => { const picked = S.levels[m?.name]; return !m?.thinking ? '' : !S.think ? (m.always ? m.levels[0] : '') : itself(m) ? nearest(m, picked || S.defaults.tuning?.[m.name]?.think) : picked in MOST ? picked : 'high'; };
-const options = () => { const project = S.project && !$('project').hidden; const m = S.models.find(m => m.name === S.model), level = levelOf(m); return { model: S.model, think: S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: S.web, project, plan: S.plan && project }; };
+const options = () => { const m = S.models.find(m => m.name === S.model), level = levelOf(m); return { model: S.model, think: S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: true, project: S.project, plan: S.plan }; };
 async function send(text) {
   const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
   try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
@@ -266,7 +269,7 @@ async function send(text) {
 }
 function begin(chat) {
   if (!chat) return;
-  S.drafts.delete(S.id);
+  S.drafts.delete(S.id); T.chat = chat.id; // what the split screen shows stays with it
   S.id = chat.id; S.chat = chat; S.place = S.thread = null;
   S.busy.add(chat.id);
   showChat(); refreshList();
@@ -275,6 +278,7 @@ function begin(chat) {
 remai.onEvent(e => {
   if (e.type === 'show') { if (S.id !== e.id) open(e.id); return; }
   if (e.type === 'told') return;
+  if (e.type === 'stage' || e.type === 'servers') return stageEvent(e);
   if (e.type === 'probed') { lookAtProbes(); return; }
   if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
   if (e.type === 'loading') {
@@ -358,18 +362,23 @@ function drawList() {
   const q = $('search').value.trim().toLowerCase();
   $('home').classList.toggle('on', S.place === 'work'); $('queue').classList.toggle('on', S.place === 'queue');
   // Jobs live in their projects. A search finds everything.
-  const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job));
+  const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job && !projectName(c.project)));
   const out = [];
   if (!q) {
-    const h = el('h3', 'with', 'Claude\'s projects'), add = iconButton('plus', 'Add a project Claude works in'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
+    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
     out.push(h, ...projectRows());
-    if (!W.projects.length) out.push(el('p', '', 'Add a folder Claude works in.'));
+    if (!W.projects.length) out.push(el('p', '', 'Add a folder you or Claude work in.'));
     if (items.length) out.push(el('h3', 'gap', 'Your chats'));
   }
-  for (const c of items) {
-    const row = inStep(el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : '')));
+  out.push(...items.map(c => chatRow(c)));
+  if (!items.length && q) out.push(emptyState('search', 'Nothing found', `No work or chat has “${$('search').value.trim()}” in its name.`));
+  $('list').replaceChildren(...out);
+}
+// One chat of the user in the sidebar, by itself or under its project.
+function chatRow(c, under) {
+    const row = inStep(el('div', 'item' + (c.id === S.id ? ' on' : '') + (S.busy.has(c.id) ? ' busy' : '') + (S.asking.has(c.id) ? ' asks' : '') + (under ? ' sub' : '')));
     const b = el('button', '', c.title);
-    if (c.shared && !c.job) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
+    if (under) { const i = icon('chat'); i.classList.add('mark'); b.prepend(i); } else if (c.shared && !c.job) { const i = icon('share'); i.classList.add('mark'); b.prepend(i); }
     b.title = S.asking.has(c.id) ? `${c.title} (waiting for your answer)` : c.title;
     b.onclick = () => open(c.id);
     const more = iconButton('more', 'Rename or delete');
@@ -377,10 +386,7 @@ function drawList() {
     more.onclick = e => { e.stopPropagation(); chatMenu(c, row, more); };
     row.oncontextmenu = e => { e.preventDefault(); chatMenu(c, row, more); };
     row.append(b, el('time', '', when(c.updatedAt)), more);
-    out.push(row);
-  }
-  if (!items.length && q) out.push(emptyState('search', 'Nothing found', `No work or chat has “${$('search').value.trim()}” in its name.`));
-  $('list').replaceChildren(...out);
+    return row;
 }
 
 function chatMenu(c, row, anchor) {
@@ -515,13 +521,11 @@ function controls() {
   const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker);
   $('think').setAttribute('aria-pressed', S.think || !!level); $('think-level').textContent = level ? levelName(level) : 'Off';
   const tools = S.models.find(m => m.name === S.model)?.tools;
-  $('web').hidden = !tools;
-  $('web').setAttribute('aria-pressed', S.web);
-  $('project').hidden = !tools || !X.data?.folders.length;
-  $('project').setAttribute('aria-pressed', S.project);
-  $('plan').hidden = $('project').hidden || !S.project; $('plan').setAttribute('aria-pressed', S.plan);
+  const at = projectName(S.project); if (S.project && S.project !== true && !at && W.projects.length) S.project = '';
+  $('project').setAttribute('aria-pressed', !!S.project); $('project-name').textContent = at || (S.project ? 'All shared folders' : 'Project');
+  $('plan').setAttribute('aria-pressed', S.plan); const online = tools && !S.defaults.noWeb;
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
-  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat?.shared ? 'Claude can read this chat.' : '', tools && S.web ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC. It searches the web from this PC, and asks Exa when that is not enough.') : '',
+  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat ? S.chat.shared ? 'Claude can read this chat.' : '' : at ? 'Claude can read chats about a project.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
@@ -545,9 +549,17 @@ $('think').onclick = e => {
 new MutationObserver(() => { if ($('ctx').hidden) $('think').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });
 new MutationObserver(() => $('model').setAttribute('aria-expanded', !$('models').hidden)).observe($('models'), { attributeFilter: ['hidden'] });
 $('ctx').onkeydown = e => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$('ctx').querySelectorAll('button')]; if (step) { e.preventDefault(); all.at((all.indexOf(document.activeElement) + step) % all.length).focus(); } };
-$('web').onclick = () => { S.web = !S.web; remai.settings({ web: S.web }); controls(); };
 $('plan').onclick = () => { S.plan = !S.plan; controls(); };
-$('project').onclick = () => { S.project = !S.project; remai.settings({ project: S.project }); controls(); };
+// The project a chat is about. It decides what the model sees, and where the chat is kept.
+$('project').onclick = e => {
+  e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
+  const set = id => { S.project = id; $('ctx').hidden = true; controls(); $('input').focus(); }, loose = X.data?.folders.some(f => !W.projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
+  const pick = (text, id, small) => { const b = el('button'), words = el('span', 'grow', text), on = S.project === id; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(document.createElement('br'), el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = () => set(id); return b; };
+  const add = el('button'); add.append(icon('plus'), 'Add a project'); add.onclick = () => { $('ctx').hidden = true; addProjects(); };
+  showMenu(null, $('project'), pick('No project', ''), ...W.projects.map(p => pick(p.name, p.id)), ...loose ? [pick('All shared folders', true, 'Every project and folder you shared')] : [], el('hr'), add);
+  $('project').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
+};
+new MutationObserver(() => { if ($('ctx').hidden) $('project').setAttribute('aria-expanded', 'false'); }).observe($('ctx'), { attributeFilter: ['hidden'] });
 // The list opens to the side with more room, and scrolls when even that is too little.
 function fitModels() {
   const menu = $('models'); if (menu.hidden) return;
@@ -558,7 +570,7 @@ addEventListener('resize', fitModels);
 $('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
-const togglePanel = () => { if (!panelOf()) return; showPanel(!P.open); };
+const togglePanel = () => { if (!panelOf()) return; if (T.open && !P.open) showStage(false); showPanel(!P.open); };
 $('peek').onclick = togglePanel;
 $('models').onkeydown = e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -578,9 +590,10 @@ $('thread').onclick = async e => {
   if (!b) return;
   const node = b.closest('.reply');
   if (b.dataset.act === 'copy-code') copied(b, b.closest('.code').querySelector('code').textContent);
+  if (b.dataset.act === 'run-code') runCode(b.dataset.lang, b.closest('.code').querySelector('code').textContent);
   if (b.dataset.act === 'copy') copied(b, node.message.content);
   if (b.dataset.act === 'look') { showPanel(true); inspect(node.message); }
-  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ ...options(), id: S.id, ...(node.message.plan ? { plan: true, project: true } : {}) }));
+  if (b.dataset.act === 'retry' && S.model) begin(await remai.retry({ ...options(), id: S.id, ...(node.message.plan ? { plan: true } : {}) }));
   if (b.dataset.answer) { b.closest('.ask').inert = true; remai.decide(b.dataset.step, b.dataset.answer); }
 };
 
@@ -596,6 +609,7 @@ document.addEventListener('keydown', e => {
     else if (S.busy.has(S.id) && !fromClaude()) remai.stop(S.id);
   } else if (e.ctrlKey && k === 'n') { e.preventDefault(); newChat(); }
   else if (e.ctrlKey && k === 'i') { e.preventDefault(); togglePanel(); }
+  else if (e.ctrlKey && k === 'j') { e.preventDefault(); showStage(!T.open); }
   else if (e.ctrlKey && k === 'm') { e.preventDefault(); if ($('dock').hidden) return; if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); $('input').focus(); } }
   else if (e.ctrlKey && k >= '1' && k <= '9') { const m = !$('dock').hidden && S.models[k - 1]; if (m) { e.preventDefault(); pick(m.name); } }
   else if (e.ctrlKey && k === 'b') { e.preventDefault(); toggleSide(); }

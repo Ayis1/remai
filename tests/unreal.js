@@ -63,7 +63,7 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     await page.keyboard.press('Escape');
     step('adds the Unreal connector and what Claude uses here');
 
-    const run = async (call, answer) => { await page.click('#new'); await until(() => !document.querySelector('.reply')); await h.ask('CALL ' + call); if (answer) await page.click(`[data-answer=${answer}]`); await h.finished(30000); return page.textContent('.step'); };
+    let project_ = false; const run = async (call, answer) => { await page.click('#new'); await until(() => !document.querySelector('.reply')); if (project_) await h.about(path.basename(project)); await h.ask('CALL ' + call); if (answer) await page.click(`[data-answer=${answer}]`); await h.finished(30000); return page.textContent('.step'); };
     assert.match(await run('unreal__editor_status'), /open and ready.*Game\.uproject.*Playtests: run/s);
     assert.match(await run('unreal__editor_toolsets {"search":"asset"}'), /AssetTools: assets/);
     assert.match(await run('unreal__editor_call {"tool":"ActorTools.Move","arguments":{"x":1}}'), /moved the lamp/); assert.deepEqual(asked.at(-1), { name: 'call_tool', arguments: { toolset_name: 'ActorTools', tool_name: 'ActorTools.Move', arguments: { x: 1 } } });
@@ -73,7 +73,7 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     assert.match(await run('unreal__read_log {"search":"error"}'), /Error: two/);
     assert.equal(await page.locator('[data-answer]').count(), 0); step('works in the editor, builds, tests and plays, without asking');
 
-    await page.click('#new'); await page.click('#project');
+    project_ = true;
     assert.match(await run('edit_file {"path":"src/a.cpp","old":"int one;","new":"int uno;"}'), /Changed a file/); assert.equal(text('src/a.cpp'), 'int uno;\r\nint two;\r\n');
     await page.click('.step >> text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.step').textContent)); assert.equal(text('src/a.cpp'), 'int one;\r\nint two;\r\n');
     assert.match(await run(`edit_file ${JSON.stringify({ path: path.join(project, 'src', 'b.h'), old: '', new: '#pragma once' })}`), /new file/); assert.equal(text('src/b.h'), '#pragma once\n');
@@ -92,8 +92,8 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     await claude.close();
     step('a job builds what it made, repairs it, and can be undone as one');
 
-    assert.equal(await page.locator('.sub').count(), 1); await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub').count(), 0); assert.equal(await page.textContent('#page h2'), 'My game');
-    await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub').count(), 1);
+    assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 1); await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 0); assert.equal(await page.textContent('#page h2'), 'My game');
+    await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 1);
     step('the whole project pill folds');
     assert.deepEqual(h.problems, []);
     await h.app.close(); fs.rmSync(dir, { recursive: true, force: true });

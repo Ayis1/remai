@@ -52,6 +52,15 @@ const STEP = {
   look_back: ['search', 'Looking at a long result', 'Looked at a long result', 'Look at a long result'],
   summary: ['book', 'Memory is nearly full, summing up the earlier part', 'Summed up the earlier part', ''],
   note: ['rename', 'Hearing a note', 'Heard a note', ''],
+  show_app: ['play', 'Making an app', 'Made an app', 'Make an app'],
+  change_app: ['play', 'Changing the app', 'Changed the app', 'Change the app'],
+  start_server: ['play', 'Starting the program of the project', 'Started the program of the project', 'Start this program'],
+  stop_server: ['play', 'Looking after the program', 'Looked after the program', 'Look after the program'],
+  claude_progress: ['book', 'Reading where Claude left off', 'Read where Claude left off', 'Read where Claude left off'],
+  start_work: ['tray', 'Handing over work', 'Handed over work', 'Hand over this work'],
+  find_extras: ['plug', 'Looking for skills and connectors', 'Looked for skills and connectors', 'Look for skills and connectors'],
+  add_extra: ['plug', 'Adding it', 'Added', 'Add this'],
+  make_skill: ['book', 'Keeping a skill', 'Kept a skill', 'Keep this skill'],
   use_skill: ['book', 'Reading a skill', 'Read a skill', 'Read this skill']
 };
 // Who searched or read, from the last line of what came back. See run in lib/search.js.
@@ -65,19 +74,20 @@ function drawStep(n, p) {
   n.state = state;
   const own = p.type !== 'connector' && STEP[p.tool];
   const [pic, doing, did, wish] = own || ['plug', `Using ${p.server || 'a tool'}`, `Used ${p.server || 'a tool'}`, `Use ${p.server}`];
-  const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.command ?? p.args.text ?? p.args.pattern ?? p.args.name ?? p.args.question ?? '') : p.tool;
+  const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.command ?? p.args.text ?? p.args.pattern ?? p.app?.name ?? p.args.name ?? p.args.title ?? p.args.id ?? p.args.question ?? '') : p.tool;
   if (p.status === 'asking') { n.replaceChildren(askCard(p, own ? `${wish}?` : `${wish}: ${p.tool}?`, pic)); return; }
   const d = el('details');
   const label = el('summary');
   const way = own && p.type !== 'connector' && /^(web_search|open_page)$/.test(p.tool) ? through(p.result) : null;
   const end = { failed: 'did not work', refused: 'blocked', denied: 'you said no', stopped: 'stopped' }[p.status];
-  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), ...way ? [Object.assign(el('span', 'via' + (way.backup ? ' backup' : ''), way.name), { title: way.why })] : [], el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
+  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
   label.title = what;
   d.className = p.status;
   d.append(label, el('h4', '', 'Asked for'), el('pre', '', JSON.stringify(p.args, null, 2)));
   if (way) d.append(el('h4', '', p.tool === 'open_page' ? 'Read by' : 'Found by'), el('p', 'by', way.name + (way.why ? `. ${way.why}` : '')));
   if (p.result) d.append(el('h4', '', 'Came back'), el('pre', '', p.result));
   n.replaceChildren(d);
+  if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
 }
 

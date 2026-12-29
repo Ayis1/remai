@@ -133,7 +133,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.deepEqual([...loaded], ['beta:2b'], 'the old model made room');
     await ask('and now');
     await finished();
-    assert.equal(calls.findLast(c => c[0] === '/api/chat')[1].messages.length, 3, 'the new model gets the whole chat');
+    assert.equal(calls.findLast(c => c[0] === '/api/chat')[1].messages.length, 4, 'the new model gets the whole chat, after what RemAI says about itself');
     assert.match(await text('.switched'), /Switched to beta:2b/);
     step('switch model inside a chat');
 
@@ -228,7 +228,7 @@ server.listen(0, '127.0.0.1', () => {
     await mine(0).hover(); await mine(0).locator('[data-act=edit]').click();
     await page.fill('.rewrite textarea', 'hello again'); await h.shot('20-edit'); await page.keyboard.press('Enter');
     await until(() => document.querySelectorAll('.user').length === 1 && document.querySelector('.reply.live')); await finished();
-    assert.deepEqual(calls.findLast(c => c[0] === '/api/chat')[1].messages.map(m => m.content), ['hello again']);
+    assert.deepEqual(calls.findLast(c => c[0] === '/api/chat')[1].messages.slice(1).map(m => m.content), ['hello again']);
     assert.match(await text('.mine'), /2 \/ 2/);
     await page.click('[data-act=before]'); await until(() => document.querySelectorAll('.reply').length === 2 && /1 \/ 2/.test(document.querySelector('.mine').textContent));
     assert.match(await mine(0).textContent(), /^hello1/); assert.match(await mine(1).textContent(), /and now/);

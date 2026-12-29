@@ -1,0 +1,67 @@
+---
+name: remai
+description: What RemAI is, what it can and cannot do, and where everything is in the app. Read it before answering any question about RemAI itself, its buttons, projects, models, settings, connectors or skills.
+---
+
+# RemAI
+
+RemAI is a desktop app for Windows. It runs open language models on the user's own graphics card, through a program called Ollama. It does two things:
+
+1. **Chat.** The user talks to a local model, alone or about a project.
+2. **Work for Claude.** Claude, Anthropic's assistant, runs in the cloud and costs tokens. Through RemAI it can hand work to the local models, which cost nothing. See the skill `working-with-claude`.
+
+Nothing is sent anywhere, except what a web search, a connector, a download or a chat shared with Claude needs.
+
+## A chat
+
+Under the message box:
+
+- **Plus**: adds files or pictures. Only some models can see pictures.
+- **Think**: how much the model thinks before it answers. Only for models that can.
+- **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat.
+- **Plan**: the model looks and writes a plan first, and changes nothing until the user presses Go ahead. It works with and without a project.
+- **The name of the model**: switches the model, also with Ctrl M or Ctrl 1 to 9.
+
+The model searches the web by itself when a question needs it. There is no button for that. It can be switched off under Connectors and skills.
+
+`/` in an empty message box opens the user's shortcuts. A message can be edited and sent again, answered again, or the chat can go back to before it, with the files as they were. A chat can be saved as Markdown or JSON.
+
+## The split screen
+
+Small apps, games, pages, charts and drawings run next to the chat. The model makes them with `show_app` and changes them with `change_app`. The user can also press Run on a block of HTML, SVG or JavaScript. They run closed off: without internet, and without access to files.
+
+In a project, the model can start the program of that project with `start_server`, such as `npm run dev`, and its page on localhost opens there too. The user is asked first. The user can also type a localhost address there.
+
+Not possible: running Python or other programs in the split screen. In a project the model can run them as a command instead.
+
+## Projects
+
+A project is a folder on the PC. The plus next to Projects in the sidebar adds one. The page of a project has two sides:
+
+- **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
+- **Settings**: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
+
+**Start work here** on the page of a project hands over a goal. A local model then works by itself in a separate copy, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
+
+Local models never commit or push by themselves in a chat. Changes stay in the folder. Claude or the user looks at them and decides what goes into git.
+
+## The rest of the sidebar
+
+- **Work from Claude**: all jobs, how they went, and how many tokens they saved.
+- **Queue**: what waits, in which order, pause, and work at set times such as every night. One job runs at a time, and chats go first.
+- **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`.
+
+The window for models opens from the name of the model, then Get more models. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and a test of which model does which work best.
+
+The button with the pulse at the top shows what goes on behind the scenes: speed, tokens, the odds of every word, and everything that was sent.
+
+## Limits
+
+- Local models are smaller than the ones in the cloud. They make mistakes and sound sure. What matters has to be checked.
+- One model at a time fits on most cards. A model larger than the memory of the card is slow.
+- A model keeps about 16,000 tokens in mind, unless its settings say more. In long chats the earlier part is summed up.
+- RemAI makes no pictures, sound or video by itself. A connector can add that.
+- Scripts that come with a skill are never run.
+- A chat does not remember other chats.
+- It does not pay, sign in or fill in passwords anywhere.
+- It works on Windows only.

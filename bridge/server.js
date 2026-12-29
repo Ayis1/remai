@@ -6,6 +6,7 @@ const { StdioServerTransport } = require('@modelcontextprotocol/server/stdio');
 const { Jobs } = require('./jobs');
 const { READY, ready } = require('../lib/ready');
 const { unread } = require('../lib/times');
+const feed = require('../lib/feed');
 
 const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
@@ -23,7 +24,7 @@ const n = v => Math.round(v).toLocaleString('en-US');
 function instructions() {
   const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
     'Good for: reading and summarising long files or logs, describing screenshots, a first review, drafts (local_job); finding where or how something works (local_search); looking something up on the web, with sources (local_web); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe.',
-    'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went.',
+    'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went. When a larger piece of work stops halfway or the user\'s tokens run low, leave a handover with share_note, so that local models can go on.',
     'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'];
   try {
     const p = jobs.projects.at(jobs.from.folder), kinds = [['general', 'everyday'], ['code', 'code'], ['audit', 'review']].map(([k, name]) => [name, jobs.defaultModel(k)]).filter(k => k[1]);
@@ -32,7 +33,9 @@ function instructions() {
       const rules = jobs.rules(), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
       if (yes.length) out.push(`Checks the user allows: ${yes.join(', ')}.`);
       const news = unread(jobs.records(), id => { const c = jobs.store.load(id); jobs.store.items.delete(id); return c; }, jobs.from.folder);
-      if (news.length) out.splice(1, 0, `Done here at a time the user set, and not read yet: ${news.map(r => `${r.title.slice(0, 60)}, job ${r.id.slice(0, 8)}${r.error ? ', which failed' : ''}`).join('; ')}. Tell the user in a sentence that it is there, and read it with follow_job when they want it or it matters for what they ask.`);
+      const chats = feed.news(jobs.root, jobs.sharedChats(), p.id).slice(0, 4);
+      if (chats.length) out.splice(1, 0, `While you were away the user worked here in RemAI: ${chats.map(c => `"${c.title.slice(0, 50)}", chat ${c.id.slice(0, 8)}${c.files.length ? `, ${c.files.length} ${c.files.length === 1 ? 'file' : 'files'} changed` : ''}`).join('; ')}. Read it with shared_chats before you work on. Small models did it and nothing is committed: check the changes, correct them, and decide with the user what goes into git.`);
+      if (news.length) out.splice(1, 0, `Done here without you, at a set time or started by the user in RemAI, and not read yet: ${news.map(r => `${r.title.slice(0, 60)}, job ${r.id.slice(0, 8)}${r.error ? ', which failed' : ''}`).join('; ')}. Tell the user in a sentence that it is there, and read it with follow_job when they want it or it matters for what they ask.`);
       if (p.edit === false) out.push('The user switched off local_edit in this project.');
       if (rules && !rules.items.length) out.push('This project has no rules for the local models yet. Before the first job here, draft them with project_rules.');
       else if (rules?.stale().length) out.push('The project rules need a look: call project_rules.');
@@ -283,33 +286,40 @@ function toldWork(r, how) {
 
 tool('shared_chats', {
   title: 'Read chats shared from RemAI',
-  description: 'Chats the user shared with Claude in RemAI, and earlier local jobs. Without an id it lists them.',
+  description: 'What the user did in RemAI without you: their chats with local models, with the files those changed, and earlier local jobs. Without an id it lists them.',
   inputSchema: object({ id: { type: 'string' }, from: { type: 'integer', minimum: 0, description: 'Character to start at' }, search: { type: 'string' } }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
-  const all = jobs.sharedChats();
+  const all = jobs.sharedChats(), was = feed.seen(jobs.root), at = jobs.projects.at(jobs.from.folder)?.id, fresh = c => c.from !== 'claude' && c.project === at && !(was[c.id] >= c.updatedAt);
   if (!a.id) {
     const q = (a.search || '').toLowerCase();
     const hit = all.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.content.toLowerCase().includes(q))).slice(0, 30);
-    return hit.map(c => `${c.id}  ${new Date(c.updatedAt).toISOString().slice(0, 16)}  ${c.from === 'claude' ? `job${c.job ? `, ${c.job.state}, ${[c.projectName, c.job.thread].filter(Boolean).join(' > ')}` : ''}` : 'user'}  ${c.title}`).join('\n') || 'No shared chats fit.';
+    return hit.map(c => `${c.id}  ${new Date(c.updatedAt).toISOString().slice(0, 16)}  ${c.from === 'claude' ? `job${c.job ? `, ${c.job.state}, ${[c.projectName, c.job.thread].filter(Boolean).join(' > ')}` : ''}` : `user${c.project ? `, ${jobs.projects.list().find(p => p.id === c.project)?.name || ''}` : ''}${fresh(c) ? ', new' : ''}`}  ${c.title}`).join('\n') || 'No shared chats fit.';
   }
-  const c = all.find(c => c.id === a.id);
+  const fits = all.filter(c => /^[0-9a-f-]{8,36}$/.test(a.id) && c.id.startsWith(a.id)), c = fits.length === 1 && fits[0];
   if (!c) throw new Error('There is no shared chat with that id.');
   const answers = c.messages.filter(m => m.role === 'assistant').map(m => m.content.trim());
   // For a job only the answers count, joined the way local_job returned them.
   const text = c.from === 'claude' && c.messages.every(m => m.role === 'assistant' || m.alone)
     ? c.messages.flatMap((m, i) => (m.role === 'assistant' && c.messages[i - 1]?.alone !== 'check' ? [(c.messages[i - 1]?.alone === 'join' ? '## All parts joined\n' : '') + (c.messages.length > 2 && c.messages[i - 1]?.files?.[0] ? `## ${c.messages[i - 1].files[0].label || c.messages[i - 1].files[0].path}\n` : '') + (m.content.trim() || '(no answer)')] : [])).join('\n\n')
-    : c.messages.map(m => `${m.role === 'user' ? 'User' : m.model}: ${m.content}${m.files?.length ? `\n[files: ${m.files.map(f => f.label || f.path).join(', ')}]` : ''}`).join('\n\n');
-  const from = a.from || 0;
+    : c.messages.map(m => `${m.role === 'user' ? 'User' : m.model}: ${m.content}${m.files?.length ? `\n[files: ${m.files.map(f => f.label || f.path).join(', ')}]` : ''}${changes(m)}`).join('\n\n');
+  const from = a.from || 0; if (c.from !== 'claude') feed.see(jobs.root, c.id, c.updatedAt);
   return text.slice(from, from + SHOW) + (text.length > from + SHOW ? `\n[continues at ${from + SHOW}]` : '');
 });
 
+// What a reply changed in files, in a line for each.
+const changes = m => { const l = (m.parts || []).filter(p => p.changes).flatMap(p => p.changes.map(f => `${f.path}${p.undone || f.undone ? ', undone by the user' : f.made ? ' (new)' : ''}`)); return l.length ? `\n[changed: ${[...new Set(l)].join('; ')}]` : ''; };
+
 tool('share_note', {
-  title: 'Share a note with RemAI',
-  description: 'Save text where the user and the local model can read it in RemAI, for example a plan, findings or a status. Returns the path.',
-  inputSchema: object({ name: { type: 'string' }, text: { type: 'string' } }, ['name', 'text']),
+  title: 'Leave something for RemAI',
+  description: 'Save text where the user and the local models can read it in RemAI, for example a plan, findings or a status. Returns the path. With handover: true it is the state of this project, for whoever goes on when you cannot: what is done, what comes next in small steps, which files, how to check it, and what to leave to you. Every chat in this project then starts from it. Leave one when a larger piece of work stops halfway, or when the user says their tokens run low.',
+  inputSchema: object({ name: { type: 'string', description: 'The name of the note. Not needed for a handover' }, text: { type: 'string', description: 'A handover has at most 4,000 characters, and an empty one takes the last away' }, handover: { type: 'boolean' } }, ['text']),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-}, async a => jobs.shared.write(a.name, a.text));
+}, async a => {
+  if (!a.handover) { if (!a.name?.trim()) throw new Error('Give the note a name.'); return jobs.shared.write(a.name, a.text); }
+  const p = jobs.projects.add(jobs.from.folder); if (!p) throw new Error('A handover belongs to a project, and Claude is not working in one now.');
+  feed.leave(jobs.root, p, a.text); return a.text.trim() ? `Every chat in ${p.name} starts from this now. It replaces the one before.` : 'The handover is gone.';
+});
 
 // The ready-made jobs as commands the user can type in Claude Code.
 for (const [name, r] of Object.entries(READY)) server.registerPrompt(name, { title: r.title, description: `${r.title} by the local model, ${r.about}`, argsSchema: object({ about: { type: 'string', description: 'What it is about: a git change, files, or anything special' } }) }, a => ({ messages: [{ role: 'user', content: { type: 'text', text: `Let the local model do this with the RemAI tool ready_job, what: ${name}.${a?.about?.trim() ? ` The user says: ${a.about.trim()}` : ''} Work out git, files and the other fields from that and from what we are working on. Then check the result, show it to me, and tell follow_job how it went. Commit nothing unless I ask.` } }] }));

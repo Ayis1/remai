@@ -17,31 +17,34 @@ async function go(place, thread) {
   live = null; if (W.tabOf !== place) { W.tab = 'work'; W.tabOf = place; } W.drawn = W.note = ''; W.adding = null; W.problem = '';
   showChat(); drawList(); drawPage();
   $('page').scrollTop = 0;
-  loadProjects();
+  loadProjects(); W.hand = null; if (projectName(place)) remai.handover(place).then(h => { if (S.place === place) { W.hand = h; drawPage(); } });
 }
 
 /* ---------- Sidebar ---------- */
-const THREADS = 6; // shown under a project before "All threads"
+const THREADS = 6, CHATS = 4; // shown under a project before "All"
+const chatsOf = id => S.list.filter(c => !c.job && c.project === id);
 function projectRows() {
   const out = [], now = S.chat && S.list.find(c => c.id === S.id)?.job;
   for (const p of W.projects) {
-    const jobs = S.list.filter(c => c.job?.project === p.id), threads = threadsOf(jobs), shut = S.shut.has(p.id);
+    const jobs = S.list.filter(c => c.job?.project === p.id), chats = chatsOf(p.id), threads = threadsOf(jobs), inside = threads.length + chats.length, shut = S.shut.has(p.id);
     const row = inStep(el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : '')));
     const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder;
     const flip = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
-    b.onclick = () => { if (threads.length) flip(); go(p.id); }; // the whole pill folds, and its page opens
-    row.append(b);
+    b.onclick = () => { if (inside) flip(); go(p.id); }; // the whole pill folds, and its page opens
+    const fresh = iconButton('plus', `New chat about ${p.name}`); fresh.classList.add('fresh'); fresh.onclick = () => newChat(p.id);
+    row.append(b, fresh);
     row.oncontextmenu = e => { e.preventDefault(); showMenu(row, b, removeButtonOf(p, 'bad')); };
-    if (threads.length) {
-      const fold = iconButton('down', shut ? `Show the threads of ${p.name}` : `Hide the threads of ${p.name}`);
+    if (inside) {
+      const fold = iconButton('down', shut ? `Show what is in ${p.name}` : `Hide what is in ${p.name}`);
       fold.classList.add('fold'); fold.setAttribute('aria-expanded', !shut);
       fold.onclick = flip;
       row.append(fold);
     }
     out.push(row);
-    if (shut || !threads.length) continue;
+    if (shut || !inside) continue;
     const box = el('div', 'threads');
     const add = (name, on, fn, title = name) => { const sub = el('div', 'item sub' + (on ? ' on' : '')), t = el('button', '', name); t.title = title; t.onclick = fn; sub.append(t); box.append(sub); return sub; };
+    box.append(...chats.slice(0, CHATS).map(c => chatRow(c, true))); if (chats.length > CHATS) add(`All ${chats.length} chats`, false, () => go(p.id));
     for (const t of threads.slice(0, THREADS)) {
       const sub = add(t.name, S.place === p.id && S.thread === t.name || now?.project === p.id && now.thread === t.name, () => go(p.id, t.name));
       if (t.jobs.some(c => active(c.job))) inStep(sub).classList.add('busy');
@@ -103,7 +106,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || S.place === 'queue' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], W.giving, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const settle = (out, wide) => {
@@ -128,7 +131,8 @@ function drawPage() {
       try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
       loadProjects();
     }, 'btn primary'));
-    if (tools.firstChild) head.append(tools);
+    tools.append(pageButton('New chat here', 'chat', () => newChat(project.id)), pageButton('Start work here', 'play', () => { W.giving = project.id; W.tab = 'work'; drawPage(); document.querySelector('#give textarea')?.focus(); }));
+    head.append(tools);
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
@@ -146,6 +150,9 @@ function drawPage() {
   else if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
   if (project && !thread && W.tab === 'settings') { /* only the settings */ }
   else if (project && !thread) {
+    if (W.giving === project.id) out.push(giveForm(project));
+    if (W.hand) out.push(handPart(project));
+    const chats = chatsOf(project.id); if (chats.length) { const s = el('section'); s.append(el('h3', '', 'Your chats'), ...chats.slice(0, 30).map(chatLine)); s.keep = JSON.stringify(['chats', chats]); out.push(s); }
     for (const t of threadsOf(jobs)) {
       const s = el('details', 'workthread'), label = el('summary'), done = t.jobs.filter(c => !active(c.job));
       s.dataset.name = t.name; s.open = !W.folded.has(project.id + t.name);
@@ -155,7 +162,7 @@ function drawPage() {
       s.append(label, ...done.map(c => jobRow(c)));
       out.push(s);
     }
-    if (!jobs.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Ask Claude in this project to hand something to RemAI. It shows up here by itself.' : 'Let Claude send work from here first, with the button above.'));
+    if (!jobs.length && !chats.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Start a chat or a piece of work here, or ask Claude in this project to hand something to RemAI. It all shows up here by itself.' : 'Start a chat or a piece of work here, or let Claude send work with the button above.'));
   } else {
     if (thread) out.push(threadCode(jobs));
     let last;
@@ -169,6 +176,28 @@ function drawPage() {
   // The top and the code stay in place while jobs move on, so an open list of models or a place in the code is not lost.
   head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, !jobs.length]);
   settle(out, thread);
+}
+
+/* ---------- Work without Claude, and what Claude left ---------- */
+function chatLine(c) {
+  const b = el('button', 'job done'), info = el('span', 'about'), mark = el('i', 'mark'), end = el('span', 'end'); mark.append(icon('chat'));
+  info.append(el('b', '', c.title), el('small', '', c.shared ? 'Claude can read it' : 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark, info, end); b.onclick = () => open(c.id); return b;
+}
+function handPart(p) {
+  const s = el('section'), d = el('details', 'details entry hand'), body = el('div', 'md'), gone = el('button', 'chip', 'Remove'); markdown(body, W.hand.text);
+  d.append(el('summary', '', `Where Claude left off, ${when(W.hand.at)}`), el('small', '', 'Every chat about this project starts from it.'), body, gone); s.append(d); s.keep = 'hand' + p.id + W.hand.at;
+  gone.onclick = async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }; return s;
+}
+// A goal or a question for a local model, which then works by itself in the queue.
+function giveForm(p) {
+  const f = el('form', 'details entry'), named = (text, n, small) => { const l = el('label'); l.append(el('span', '', text), ...(small ? [el('small', '', small)] : []), n); return l; };
+  const what = el('select'), task = el('textarea'), title = el('input'), check = el('select'), wrong = el('p', 'bad'), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command); f.id = 'give'; task.rows = 4; title.maxLength = 60;
+  what.append(new Option('Work on a goal', 'goal'), new Option('Find something out', 'ask')); check.append(new Option(yes.length ? 'None' : 'None. Allow one in the settings of the project', ''), ...yes.map(c => new Option(c, c)));
+  const about = el('small'), checks = named('The check that says it is reached', check), text = named('', task), row = el('div', 'answers'), go = el('button', 'btn primary', 'Start'), no = el('button', 'chip', 'Cancel'); no.type = 'button'; no.onclick = () => { W.giving = null; drawPage(); }; row.append(go, no);
+  const fit = () => { const goal = what.value === 'goal'; checks.hidden = !goal; text.firstChild.textContent = goal ? 'What has to be true in the end' : 'The question'; about.textContent = goal ? 'A local model works on it by itself, in a copy of the project. The result is put into the folder when it is finished, and nothing is committed. Claude hears of it in its next session here, and can check it.' : 'A local model searches the project and answers with files and lines. It changes nothing.'; }; what.onchange = fit; fit();
+  const two = el('div', 'pairs'); two.append(named('What', what), named('Name (optional)', title)); f.append(el('b', '', `Start work in ${p.name}`), about, two, text, checks, wrong, row);
+  f.onsubmit = async e => { e.preventDefault(); if (!task.value.trim()) return task.focus(); working(go, 'Starting'); wrong.textContent = ''; try { const id = await remai.giveWork(p.id, { what: what.value, task: task.value, title: title.value, check: check.value }); W.giving = null; await refreshList(); if (id) open(id); } catch (err) { wrong.textContent = clearError(err); go.disabled = false; go.classList.remove('working'); go.replaceChildren('Start'); } };
+  f.keep = 'give' + p.id; return f;
 }
 
 /* ---------- The two sides of a project: its work and its settings ---------- */
@@ -549,5 +578,6 @@ function refreshJobCard() {
   drawTalk();
   if (fresh && fresh.textContent !== old.textContent) old.replaceWith(fresh);
 }
-function newChat() { open(null); }
+// From the page of a project it is about that project.
+function newChat(project) { return open(null, project ?? (projectName(S.place) ? S.place : '')); }
 $('home').onclick = () => go('work');

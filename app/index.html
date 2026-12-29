@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src remai-app: http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*">
 <title>RemAI</title>
 <script src="look.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -26,6 +26,7 @@
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
       <button id="save" class="icon" title="Save this chat as a file" aria-label="Save this chat as a file"><svg class="i" viewBox="0 0 24 24"><path d="M12 4.500v10m0 0 4-4M12 14.500l-4-4M5 16.500v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg></button>
+      <button id="split" class="icon" aria-pressed="false" title="Show or hide the split screen, for apps and pages of this PC (Ctrl J)" aria-label="Show or hide the split screen"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM13 5v14"/></svg></button>
       <button id="peek" class="icon" aria-pressed="true" title="Show or hide the stats of this chat (Ctrl I)" aria-label="Show or hide the stats of this chat"><svg class="i pulse" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg></button>
     </div>
   </header>
@@ -40,9 +41,8 @@
       <div class="tools">
         <button id="attach" class="icon" title="Add files or pictures" aria-label="Add files or pictures"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="files" type="file" multiple hidden>
         <button id="think" class="chip" hidden aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="How much the model thinks before it answers. More is slower, and better on hard questions."><svg class="i bulb" viewBox="0 0 24 24"><path d="M9.500 17.500h5M10.500 21h3M9 17.500c0-2-3-3.200-3-7a6 6 0 1 1 12 0c0 3.800-3 5-3 7"/></svg><span>Think <span id="think-level"></span></span><svg id="think-more" class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
-        <button id="web" class="chip" hidden aria-pressed="false" title="Let the model search the web and read pages"><svg class="i globe" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/></svg>Web</button>
-        <button id="project" class="chip" hidden aria-pressed="false" title="Let the model look things up in the folders you share"><svg class="i folder" viewBox="0 0 24 24"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Project</button>
-        <button id="plan" class="chip" hidden aria-pressed="false" title="Let the model look and make a plan first. It changes nothing until you say so."><svg class="i list" viewBox="0 0 24 24"><path d="M10.500 6.500H20M10.500 12H20M10.500 17.500H20M4 6.500l1.200 1.200L7.500 5.300M4 12l1.200 1.200 2.300-2.400M4 17.500l1.200 1.200 2.300-2.400"/></svg>Plan</button>
+        <button id="project" class="chip" aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="The project this chat is about. The model can then work in its folder, and the chat is kept under it."><svg class="i folder" viewBox="0 0 24 24"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span id="project-name">Project</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
+        <button id="plan" class="chip" aria-pressed="false" title="Let the model make a plan first. It changes nothing until you say so."><svg class="i list" viewBox="0 0 24 24"><path d="M10.500 6.500H20M10.500 12H20M10.500 17.500H20M4 6.500l1.200 1.200L7.500 5.300M4 12l1.200 1.200 2.300-2.400M4 17.500l1.200 1.200 2.300-2.400"/></svg><span>Plan</span></button>
         <span class="grow"></span>
         <button id="model" class="chip" aria-haspopup="true" aria-expanded="false" title="Switch model (Ctrl M, or Ctrl 1 to 9)"><i id="ready"></i><span id="model-name">No model</span><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
         <button id="send" class="btn primary" aria-label="Send"><svg class="i up go" viewBox="0 0 24 24"><path d="M12 19V5.500m0 0L6 11.500M12 5.500l6 6"/></svg><svg class="i halt" viewBox="0 0 24 24"><rect class="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500"/></svg></button>
@@ -55,12 +55,14 @@
   <div id="talk" hidden></div>
   <button id="down" class="icon floating" aria-label="Go to the latest message" hidden><svg class="i down" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button>
 </main>
+<section id="stage" aria-label="Split screen" hidden></section>
 <aside id="panel" aria-label="Behind the curtains">
   <div class="bar drag"><span class="name">Behind the scenes</span></div>
   <div id="tabs" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="network">Network</button><button role="tab" data-tab="raw">Raw</button></div>
   <div id="panel-body"></div>
 </aside>
 <div id="ctx" class="menu" hidden></div>
+<div id="tip" role="tooltip" popover="manual"></div>
 <dialog id="shop" aria-label="Models"></dialog>
 <dialog id="prompts" aria-label="Your shortcuts"></dialog>
 <dialog id="extras" aria-label="Connectors and skills"></dialog>
@@ -70,10 +72,12 @@
 <script src="measure.js"></script>
 <script src="savings.js"></script>
 <script src="app.js"></script>
+<script src="tips.js"></script>
 <script src="alive.js"></script>
 <script src="steps.js"></script>
 <script src="extras.js"></script>
 <script src="compose.js"></script>
+<script src="stage.js"></script>
 <script src="library.js"></script>
 <script src="work.js"></script>
 <script src="queue.js"></script>

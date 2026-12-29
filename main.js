@@ -2,7 +2,7 @@
 // The hidden browser that reads pages is this same program, started without a window.
 if (process.argv.some(a => a.startsWith('--reader='))) { require('./reader'); return; }
 if (process.argv.some(a => a.startsWith('--at='))) { require('./timed'); return; } // Windows starts it for work at a set time
-const { app, BrowserWindow, Notification, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, Notification, ipcMain, nativeTheme, shell, Menu, dialog, safeStorage, protocol, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
@@ -36,7 +36,11 @@ const { Times } = require('./lib/times');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const { draft } = require('./lib/draft');
-const { Toolbox, badAddress } = require('./lib/toolbox');
+const { Toolbox, badAddress, MINE } = require('./lib/toolbox');
+const { Extras } = require('./lib/extras');
+const { Apps } = require('./lib/apps');
+const { Servers, local } = require('./lib/servers');
+const feed = require('./lib/feed');
 
 // Whoever started the app may be gone, and then a line for the console has nowhere to go. That is no reason
 // for an error on screen. A test copy closes itself, because nobody is watching it any more.
@@ -46,7 +50,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.remai');
 
 const STALL = +process.env.REMAI_STALL || 120000; // a chat with no new word for this long is stuck
-let win, store, ollama, chats, machine, connectors, skills, shared, search, projects;
+let win, store, ollama, chats, machine, connectors, skills, shared, search, projects, apps, servers;
+protocol.registerSchemesAsPrivileged([{ scheme: 'remai-app', privileges: { standard: true, secure: true } }]); // each app of a model has an address of its own
 
 const overlay = () => ({
   color: '#00000000',
@@ -73,6 +78,8 @@ function createWindow() {
   // Links in replies open in the normal browser, never inside the app.
   const openOutside = url => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  // The split screen may show apps and pages of this PC, and nothing else.
+  win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame && !/^(remai-app:|about:blank)/.test(e.url) && !local(e.url)) e.preventDefault(); });
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); openOutside(url); });
 }
 
@@ -88,7 +95,7 @@ app.on('before-quit', e => {
   cleaned = true;
   chats.stopAll();
   machine.stop();
-  Promise.race([Promise.all([ollama.unloadUsed(), connectors.close(), search.web.close()]), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
+  Promise.race([Promise.all([ollama.unloadUsed(), servers.stopAll(), connectors.close(), search.web.close()]), new Promise(r => setTimeout(r, 2000))]).finally(() => app.quit());
 });
 
 app.whenReady().then(() => {
@@ -116,7 +123,19 @@ app.whenReady().then(() => {
   if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
   const line = new Line(app.getPath('userData'));
-  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects }), emit, { take: o => line.together(o), busy: () => line.busy() }, STALL);
+  // The split screen next to the chat: small apps of the models, and pages of programs that run in a project.
+  apps = new Apps(store.root); servers = new Servers(() => emit({ type: 'servers', list: servers.list() }));
+  protocol.handle('remai-app', r => apps.answer(r.url));
+  // What runs in the split screen gets no camera, no microphone, no place and no messages.
+  session.defaultSession.setPermissionRequestHandler((_w, what, ok, about) => ok(/^file:/.test(about.requestingUrl || '') || /^(fullscreen|pointerLock)$/.test(what)));
+  const heard = new Map(), stage = { show: async (chat, page, signal) => {
+    if (!page.app) { send({ type: 'stage', chat, page }); return null; }
+    // It says what goes wrong while it loads. Nothing comes back when the user looks at another chat.
+    const said = new Promise(ok => { heard.set(page.app, ok); setTimeout(ok, 6000, null); signal?.addEventListener('abort', () => ok(null), { once: true }); });
+    send({ type: 'stage', chat, page }); try { return await said; } finally { heard.delete(page.app); }
+  } };
+  const give = async (folder, wish) => { return ask({ give: { folder, wish } }); };
+  chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects, extras: new Extras({ store, skills, connectors }), apps, stage, servers, give }), emit, { take: o => line.together(o), busy: () => line.busy() }, STALL);
   store.watch(id => chats.running.has(id), chat => { send({ type: 'outside', chat, working: Store.working(chat) }); tell.job(chat, [...store.items.values()].some(c => c.id !== chat.id && /^(waiting|running)$/.test(c.job?.state) && Store.working(c))); });
 
   machine = new Machine(chats.emit);
@@ -177,6 +196,23 @@ app.whenReady().then(() => {
   // Jobs are given by a program of its own, because the app itself runs none.
   const ask = o => new Promise((ok, no) => execFile(process.execPath, [path.join(__dirname, 'bridge', 'ask.js'), JSON.stringify(o)], { windowsHide: true, timeout: 60000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', REMAI_DATA: store.root } }, (e, out) => { let r; try { r = JSON.parse(out.trim().split('\n').at(-1)); } catch { return no(new Error('The job could not be given. Try again.')); } if (r.error) no(new Error(r.error)); else ok(r.id); }));
   const times = new Times(store.root, { program: [process.execPath, ...(app.isPackaged ? [] : [app.getAppPath()])], ...(process.env.REMAI_DATA ? { system: { put: async (id, xml) => fs.writeFileSync(path.join(store.root, `task-${id}.xml`), xml), drop: async id => fs.rmSync(path.join(store.root, `task-${id}.xml`), { force: true }) } } : {}) });
+  handle('appSaid', (id, problems) => heard.get(String(id))?.(problems && { problems: problems.map(String).slice(0, 6) }));
+  handle('runCode', (lang, text) => apps.try(crypto.randomUUID(), lang, text));
+  handle('appCode', id => apps.read(String(id)));
+  handle('localPage', text => local(text));
+  handle('openOutside', url => { const page = local(url); if (page) shell.openExternal(page); });
+  handle('saveApp', async (id, name) => {
+    const html = apps.read(String(id)), as = `${exported.nameFor({ title: String(name || 'App') })}.html`;
+    const file = process.env.REMAI_TEST_SAVE ? path.join(process.env.REMAI_TEST_SAVE, as) : (await dialog.showSaveDialog(win, { title: 'Save this app', defaultPath: path.join(app.getPath('documents'), as), filters: [{ name: 'Web page', extensions: ['html'] }] })).filePath;
+    if (!file) return null; fs.writeFileSync(file, html); return path.basename(file);
+  });
+  handle('servers', () => servers.list());
+  handle('stopServer', project => servers.stop(String(project)));
+  handle('serverSaid', project => servers.said(String(project)));
+  // Work the user hands over here, without Claude.
+  handle('giveWork', (id, w) => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); return give(p.folder, { ...(w.what === 'ask' ? { tools: 'search', kind: 'general' } : { tools: 'work', kind: 'code', ...(w.check ? { check: String(w.check) } : {}) }), title: String(w.title || w.task).split('\n')[0].slice(0, 60), task: String(w.task), thread: MINE }); });
+  handle('handover', id => feed.left(store.root, String(id)));
+  handle('leaveHandover', (id, text) => { const p = projects.list().find(p => p.id === id); if (p) feed.leave(store.root, p, text, 'you'); });
   handle('times', () => times.list());
   handle('saveTime', t => times.save(t, projects.list()));
   handle('removeTime', id => times.remove(String(id)));
@@ -185,7 +221,7 @@ app.whenReady().then(() => {
   handle('sayToJob', (id, text) => { if (theirs(id)) store.say(id, text, 'you'); });
   handle('applyJob', id => { if (!theirs(id)) apply({ root: store.root, store }, id); });
   handle('removeProject', id => projects.remove(id));
-  handle('open', id => store.get(id));
+  handle('open', id => store.get(id) || (/^[0-9a-f-]{36}$/.test(id) ? store.load(id) : null)); // a job that has just begun
   handle('rename', (id, title) => store.rename(id, String(title)));
   const theirs = id => !chats.running.has(id) && Store.working(store.get(id)); // a job Claude's connector is running
   const closed = id => theirs(id) || store.get(id)?.from === 'claude'; // work from Claude is steered from Claude
