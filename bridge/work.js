@@ -160,7 +160,10 @@ class Work {
       let reply = await this.ask(before + wish.task, desk);
       const first = reply.content.trim(), { good, unread } = desk.sources(first);
       if (first && !job.stopped && (!good.length || unread.length)) {
-        const again = await this.ask(`${before}${wish.task}\n\nYou answered this before:\n${bothEnds(first, 5000)}\n\nThat answer does not hold. ${unread.length ? `You never opened these addresses: ${unread.slice(0, 8).join(', ')}.` : desk.opened.size ? 'It names no source.' : 'You had not opened a single page, so it is a guess.'} ${desk.opened.size ? `You opened these: ${[...desk.opened.keys()].slice(0, 12).join(', ')}. ` : ''}Open what you need with open_page, and answer the question again with the address of a page you opened behind every fact.`, desk);
+        // Nothing opened: a small model then tends to repeat what it remembers, so it is not shown its answer, but gets a first search from RemAI.
+        const found = desk.opened.size ? '' : await search.run({ query: `${wish.title || ''} ${wish.task}`.replace(/https?:\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160) }, job.halt.signal).catch(() => ''); if (found) desk.learn(found);
+        const again = await this.ask(found ? `${before}${wish.task}\n\nA first search gave this:\n${bothEnds(found, 6000)}\n\nThese are only hints. Open the one or two addresses that fit best with open_page before you write anything, and then answer from what those pages say, with the address of the page behind every fact.`
+          : `${before}${wish.task}\n\nYou answered this before:\n${bothEnds(first, 5000)}\n\nThat answer does not hold. ${unread.length ? `You never opened these addresses: ${unread.slice(0, 8).join(', ')}.` : desk.opened.size ? 'It names no source.' : 'You had not opened a single page, so it is a guess.'} ${desk.opened.size ? `You opened these: ${[...desk.opened.keys()].slice(0, 12).join(', ')}. ` : ''}Open what you need with open_page, and answer the question again with the address of a page you opened behind every fact.`, desk);
         if (again.content.trim()) reply = again;
       }
       if (job.stopped) return this.jobs.outcome(job, {});

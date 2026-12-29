@@ -64,7 +64,7 @@ server.listen(0, '127.0.0.1', async () => {
   r = await call('local_web', { task: 'How long is the dodge cooldown?', title: 'Dodge' }); assert.match(r, /3 seconds \(http.*\/web\/a\)\./s); assert.ok(!/NEVER OPENED/.test(r)); assert.deepEqual(sought, ['dodge cooldown']);
   assert.deepEqual(bodies[0].tools.map(t => t.function.name), ['web_search', 'open_page']); assert.ok(!/src\/|A map of/.test(bodies[0].messages[0].content), 'nothing of the project goes along');
   assert.match(bodies.at(-1).messages.at(-1).content, /That answer does not hold\. You never opened these addresses: http.*\/web\/b\. You opened these: http.*\/web\/a\./s); assert.match(results(3)[0], /did not come from a search/); assert.match(results(3)[2], /cooldown is 3 seconds/);
-  script = [say(`It is so (${web}/z).`), say(`It is so (${web}/z).`)]; assert.match(await call('local_web', { task: 'Is it?', title: 'Is it' }), /NEVER OPENED THESE ADDRESSES.*\/web\/z.*It opened no page/s);
+  script = [say(`It is so (${web}/z).`), say(`It is so (${web}/z).`)]; assert.match(await call('local_web', { task: 'Is it?', title: 'Is it' }), /NEVER OPENED THESE ADDRESSES.*\/web\/z.*It opened no page/s); assert.match(bodies.at(-1).messages.at(-1).content, /A first search gave this:.*\/web\/a.*Open the one or two/s, "RemAI searches when the model did not"); assert.ok(!/It is so/.test(bodies.at(-1).messages.at(-1).content));
   console.log('ok - a question for the web is answered from pages it opened, and nothing of the project goes along');
 
   put('shot.png', require('./fake/picture').png(3000, 1500)); put('fake.png', 'text'); bodies.length = 0; script = [say('A red square.')];

@@ -8,7 +8,7 @@ description: What RemAI is, what it can and cannot do, and where everything is i
 RemAI is a desktop app for Windows. It runs open language models on the user's own graphics card, through a program called Ollama. It does two things:
 
 1. **Chat.** The user talks to a local model, alone or about a project.
-2. **Work for Claude.** Claude, Anthropic's assistant, runs in the cloud and costs tokens. Through RemAI it can hand work to the local models, which cost nothing. See the skill `working-with-claude`.
+2. **Work for Claude.** Claude, Anthropic's assistant, runs in the cloud and costs tokens. Through RemAI it can hand work to the local models, which cost nothing. It is never the other way round: RemAI cannot give work to Claude. See the skill `working-with-claude`.
 
 Nothing is sent anywhere, except what a web search, a connector, a download or a chat shared with Claude needs.
 

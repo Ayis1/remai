@@ -146,6 +146,41 @@ const PARTS = {
     put('src/users.js', "const db = require('./db');\n\nasync function find(name) {\n  return db.query(\"SELECT * FROM users WHERE name = '\" + name + \"'\");\n}\nfunction average(list) {\n  let sum = 0;\n  for (let i = 0; i <= list.length; i++) sum += list[i].age;\n  return sum / list.length;\n}\nasync function remove(id) {\n  const user = await db.get(id);\n  if (user.role = 'admin') throw new Error('Admins stay');\n  db.delete(id);\n  return true;\n}\nmodule.exports = { find, average, remove };\n");
     for (const think of [false, true]) { const a = await c.job('Review this file. List real bugs only, one line each with the line number.', { files: ['src/users.js'], kind: 'audit', think }), hits = [/inject/i, /<=|off.by.one|out of (bounds|range)|undefined/i, /assign|===?/i, /await|promise/i].map(r => r.test(a.split('Local work')[0])); say(`finds planted bugs, think ${think}: ${hits.filter(Boolean).length} of 4`, hits.every(Boolean), a, { ms: last().ms }); }
   },
+  // A picture of an interface. It needs shots of tests/real-aware.js.
+  async picture(c, say) {
+    const shot = fs.readdirSync(path.join(__dirname, 'shots')).find(f => /^real-app-.*\.png$/.test(f)); fs.copyFileSync(path.join(__dirname, 'shots', shot), path.join(project, 'app.png'));
+    const a = await c.job('This is a screenshot. What small app is open on the right, and which text is on the button that clears it? One line.', { pictures: ['app.png'], ...ONLY }); say('reads a screenshot', /calculator/i.test(a) && /\bA?C\b/.test(a), a, { ms: last().ms, model: last().model });
+  },
+  async web(c, say) {
+    const a = await c.use('local_web', { task: 'Which year was the first public release of Git, and who wrote it? Two lines, with the source.', title: 'Git', ...ONLY }); say('answers from pages it opened', /2005/.test(a) && /Torvalds/.test(a) && /https:\/\//.test(a) && !/NEVER OPENED/i.test(a), a, { ms: last().ms });
+  },
+  // Files that need more memory than usual, with a fact in the middle.
+  async memory(c, say) {
+    put('notes/big.md', Array.from({ length: 1900 }, (_, i) => (i === 900 ? '- The gate code is 7319.' : `- ${i}: ${['stock counted', 'two orders sent', 'shelf repaired', 'nothing happened'][i % 4]} in week ${i % 52}`)).join('\n'));
+    const a = await c.job('What is the gate code? Only the number.', { files: ['notes/big.md'], ...ONLY }), s = last(); say('takes more memory by itself and finds the fact', /7319/.test(a), a, { memory: s.memory, ms: s.ms, read: s.read });
+  },
+  // Work so long that the earlier part has to be summed up, and a fact from the start is still needed at the end.
+  async long(c, say) {
+    shop(); for (let i = 1; i <= 9; i++) put(`log/${i}.md`, Array.from({ length: 330 }, (_, k) => `- ${i}.${k}: ${['stock counted', 'two orders sent', 'shelf repaired', 'nothing happened'][(i + k) % 4]} in week ${k % 52}`).join('\n') + `\n- The word of file ${i} is ${['plum', 'cherry', 'fig', 'lime', 'kiwi', 'peach', 'grape', 'mango', 'olive'][i - 1]}.\n`);
+    const a = await c.use('local_search', { task: 'Every file log/1.md to log/9.md ends with a line that gives its word. Read the last lines of every file, one after the other, and list the nine words in order.', title: 'Nine words', ...ONLY }), n = ['plum', 'cherry', 'fig', 'lime', 'kiwi', 'peach', 'grape', 'mango', 'olive'].filter(w => a.includes(w)).length;
+    say(`${n} of 9 facts after long work`, n === 9, a, { ms: last().ms, read: last().read });
+  },
+  // One model plans, another writes, against the same goal without a plan.
+  async planwith(c, say) {
+    shop(); const a = await c.use('local_work', { task: 'Cart gets a method discount(percent) that lowers the total by that percentage. More than 100 or less than 0 throws an error with the word percent in it. The total has to count how many of each thing there are.', title: 'Discount', check: 'node test/discount.js', fails_first: true, max_hours: 0.3, model: mine.jobModel, plan_with: mine.auditModel });
+    say('one plans, another writes', /^Done/.test(a) && ran('discount'), a, { ms: last().ms });
+  },
+  // The quicker model tries first. When it fails the usual one takes over.
+  async smaller(c, say) {
+    shop(); const f = path.join(data, 'settings.json'), s = JSON.parse(fs.readFileSync(f)); fs.writeFileSync(f, JSON.stringify({ ...s, first: { code: mine.jobModel } }));
+    try { const a = await c.edit('The total of a cart has to count how many of each thing there are.', { files: ['src/cart.js'], look_at: ['test/total.js'], check: 'node test/total.js', fails_first: true }); say('the smaller model tries first', ran('total'), a, { by: last().model, small: last().small, ms: last().ms }); } finally { fs.writeFileSync(f, JSON.stringify(s)); }
+  },
+  // What a job costs when what it shares with the one before is read again or not.
+  async again(c, say) {
+    put('shared/base.md', Array.from({ length: 500 }, (_, i) => `- rule ${i}: ${['count the stock', 'send two orders', 'repair the shelf'][i % 3]} in week ${i % 52}`).join('\n')); for (const n of ['a', 'b', 'c']) put(`shared/${n}.md`, `The word is ${n}${n}${n}.\n`);
+    const a = await c.job('What is the word? Only the word.', { files: ['shared/a.md', 'shared/b.md', 'shared/c.md'], look_at: ['shared/base.md'], each: true, ...ONLY }), chatOf = chat(records()[0].id), t = chatOf.messages.filter(m => m.role === 'assistant').map(m => m.stats?.promptMs ?? m.stats?.firstMs);
+    say('the shared part is read once', /aaa/.test(a) && /ccc/.test(a), a, { readingMs: t, stats: Object.keys(chatOf.messages.at(-1).stats || {}) });
+  },
   // The same small changes with the maker's temperature and with RemAI's for code.
   async heat(c, say) {
     const model = mine.codeModel || mine.jobModel, set = t => { const s = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'))); s.tuning = t == null ? {} : { [model]: { temperature: t } }; fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify(s)); };
