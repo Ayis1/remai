@@ -6,7 +6,7 @@ const FIRSTMODELS = [['gemma4:12b', 7.7e9, 11e9, 'Good at most things, and sees 
 const beginning = () => !!B.state && (B.state !== 'ready' || (B.counted && !S.models.length));
 
 function drawBegin() {
-  const box = $('begin'), on = beginning() && !S.id; $('dock').classList.toggle('beginning', on); box.hidden = !on; if (!on) { box.replaceChildren(); return; }
+  const box = $('begin'), on = beginning() && !S.id; was = !box.hidden; $('dock').classList.toggle('beginning', on); box.hidden = !on; if (!on) { box.replaceChildren(); if (was) grow(); return; }
   const got = B.state === 'ready', card = P.pc?.vram || 0, fits = FIRSTMODELS.filter(([, , need]) => need <= card), picks = (fits.length ? fits : FIRSTMODELS.slice(-1)).slice(0, 2), pulling = S.pull && !S.pull.finished;
   const now = JSON.stringify([B, picks, S.pull]); if (B.drawn === now && box.firstChild) return; B.drawn = now;
   const step = (n, pic, name, about, state) => { const s = el('li', state), mark = el('i', 'mark'), words = el('div'); mark.append(icon(state === 'done' ? 'check' : pic)); words.append(el('b', '', name), el('p', '', about)); s.append(mark, words); if (state) s.setAttribute('aria-current', state === 'now' ? 'step' : 'false'); return s; };

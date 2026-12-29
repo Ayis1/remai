@@ -537,7 +537,7 @@ function controls() {
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
-function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; }
+function grow() { const i = $('input'); i.style.height = 'auto'; if (i.scrollHeight) i.style.height = i.scrollHeight + 'px'; } // hidden, it has no height to take over
 
 $('input').oninput = () => { grow(); controls(); };
 // Nothing moves for its own sake while you are in another program.
