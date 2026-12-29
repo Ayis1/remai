@@ -121,7 +121,7 @@ kbd span { display: grid; place-items: center; height: 24px; min-width: 24px; pa
 .item > time { flex: none; margin-right: 14px; color: var(--soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .item:is(:hover, :focus-within, .busy, .asks) > time { display: none; }
 .item .fold { width: 30px; height: 30px; margin-right: 5px; border-radius: 50%; } .item .fold .i { width: 15px; height: 15px; }
-.item .fold[aria-expanded=false] .i { rotate: -90deg; }
+.item .fold[aria-expanded=false] .i { rotate: -90deg; } .item .fold:hover > .i { translate: 0; } /* it only turns when it is pressed */
 .item.project.busy::after { order: 1; margin-right: 4px; } .item.project .fold { order: 2; }
 .threads { margin: 2px 0 10px 22px; padding-left: 8px; border-left: 1px solid var(--line); }
 .project > button { display: flex; align-items: center; gap: 10px; }
