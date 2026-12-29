@@ -91,6 +91,17 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(net, /Requests to the internet1/); assert.match(net, /web_search_exa200/); assert.match(net, /"query":"cats"/); assert.match(net, /about cats/);
     await h.shot('13-network'); await page.click('[data-tab=stats]');
     await h.shot('8-web');
+    // The same gap everywhere in a reply, also before the line that says it is busy
+    const gaps = await page.evaluate(() => {
+      const at = Date.now(), T = { kind: 'thinking', text: 'Hm.', from: at - 900, to: at, tokens: 9 }, W = { kind: 'tool', tool: 'web_search', args: { query: 'x' }, status: 'done', result: 'r', ms: 9 }, X = { kind: 'text', text: 'So.' }, box = document.querySelector('.reply').parentNode;
+      return [[T, W], [T], [X], [W, W, X, W], [T, X, T, W], [X, T, X]].flatMap(parts => {
+        const n = replyNode({ role: 'assistant', model: 'x', at: at - 5000, parts }, true); box.append(n); for (const a of n.getAnimations({ subtree: true })) a.cancel();
+        const rows = [...n.querySelector('.parts').children, n.querySelector('.wait')].filter(r => r.offsetHeight).map(r => r.getBoundingClientRect()); n.remove(); return rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom));
+      });
+    });
+    assert.ok(gaps.length > 9 && gaps.every(g => g === 12), 'gaps: ' + gaps);
+    await page.evaluate(() => { const at = Date.now(), n = replyNode({ role: 'assistant', model: 'x', at: at - 28000, parts: [{ kind: 'thinking', text: 'Hm.', from: at - 13100, to: at, tokens: 9 }, { kind: 'tool', tool: 'web_search', args: { query: 'green backpack' }, status: 'done', result: 'r', ms: 2700 }] }, true); n.id = 'gap-test'; document.querySelector('.reply').parentNode.append(n); n.scrollIntoView(); });
+    await page.waitForTimeout(500); await h.shot('117-gaps'); await page.evaluate(() => document.querySelector('#gap-test').remove());
     step('searches and reads a result without asking');
     await ask('and more'); await finished();
     assert.ok(chats.at(-1).messages.some(m => m.role === 'tool' && /Page text/.test(m.content)), 'a follow-up still knows what was read');

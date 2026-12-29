@@ -76,7 +76,7 @@ marked.use({ gfm: true, breaks: true });
 function markdown(target, text) {
   // Blocks that change files (lib/edits.js) are shown as the code they change, not read as headings and quotes.
   if (/^<{5,9} ?OLD/m.test(text)) { target.replaceChildren(...codeWritten(text)); return; }
-  target.innerHTML = DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: ['style', 'form', 'input', 'button'], FORBID_ATTR: ['style', 'class', 'id'], ADD_ATTR: ['data-lang'] });
+  target.innerHTML = DOMPurify.sanitize(marked.parse(text).trim(), { FORBID_TAGS: ['style', 'form', 'input', 'button'], FORBID_ATTR: ['style', 'class', 'id'], ADD_ATTR: ['data-lang'] });
   for (const code of target.querySelectorAll('pre > code')) {
     const lang = code.dataset.lang || '';
     if (hljs.getLanguage(lang)) code.innerHTML = hljs.highlight(code.textContent, { language: lang }).value;

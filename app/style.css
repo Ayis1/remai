@@ -279,8 +279,10 @@ code { font: 13px/1.65 'Cascadia Code', Consolas, monospace; }
 .hljs-deletion { color: var(--bad); }
 
 /* Tool steps */
-.parts > .md.text { margin-bottom: 14px; }
-.parts > :last-child { margin-bottom: 0; }
+/* The same gap between all parts of a reply, and before the line that says it is busy */
+.parts > :is(.thought, .step, .md) { margin-bottom: 0; } .parts > * + :is(.thought, .step, .md), .parts:not(:empty) + .wait { margin-top: 12px; }
+/* That line looks like the one of a thought, so nothing jumps when one follows the other */
+.reply > .wait { gap: 8px; min-height: 30px; font-size: 14.5px; }
 .step { margin-bottom: 12px; font-size: 14px; }
 .step summary { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); list-style: none; cursor: pointer; transition: .15s ease-out; }
 .step summary:hover { border-color: var(--soft); }
