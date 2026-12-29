@@ -1,0 +1,47 @@
+/* Every value of the look that is used more than once has one name here.
+   The rule: a token is a plain value and never uses another token. What is put together from tokens is a
+   component, in components.css. tests/look.js checks this, and npm run storybook shows all of them. */
+:root {
+  /* Letters */
+  --font: 'Lexend Variable', sans-serif; --font-code: 'Cascadia Code', Consolas, monospace;
+  --size-xs: 12px; --size-s: 13px; --size-m: 14px; --size-l: 15px; --size-xl: 17px; --size-2xl: 21px; --size-3xl: 24px; --size-4xl: 32px; --size-hero: clamp(30px, 4vw, 46px);
+  --weight: 350; --weight-medium: 500; --weight-bold: 600;
+  --lead-tight: 1.12; --lead: 1.45; --lead-loose: 1.6;
+  --close: -.02em; --closer: -.04em;
+  /* Room */
+  --space-1: 2px; --space-2: 4px; --space-3: 6px; --space-4: 8px; --space-5: 10px; --space-6: 12px; --space-7: 14px; --space-8: 16px; --space-9: 18px; --space-10: 24px; --space-11: 30px; --space-12: 44px;
+  /* Corners */
+  --corner-xs: 4px; --corner-s: 8px; --corner-m: 12px; --corner-l: 16px; --corner-xl: 20px; --round: 99px;
+  /* What can be pressed, drawings, dots and bars */
+  --tap-s: 30px; --tap: 36px; --tap-l: 40px;
+  --icon-s: 14px; --icon-m: 16px; --icon-l: 18px; --icon-xl: 20px; --dot: 8px; --track: 6px;
+  /* Movement */
+  --quick: .15s; --smooth: .3s; --bounce: cubic-bezier(.34, 1.6, .64, 1);
+  --dim: .4;
+}
+[data-theme=light] {
+  --canvas: #fafafa; --surface: #ffffff; --sunken: #f0f0f1; --raised: #ffffff; --line: #dcdce0; --text: #19191b; --soft: #5d5d66;
+  --accent: #b5246f; --on-accent: #ffffff; --accent-soft: rgb(181 36 111 / .15); --accent-line: #c777a2;
+  --good: #0f7350; --good-soft: rgb(15 115 80 / .15); --bad: #b8223c; --bad-soft: rgb(184 34 60 / .16);
+  --warn: #7a5200; --glow: #f5b400; --glow-soft: rgb(245 180 0 / .26);
+  --veil: rgb(25 25 27 / .05); --veil-strong: rgb(25 25 27 / .09); --edge: rgb(25 25 27 / .12); --edge-strong: rgb(25 25 27 / .3);
+  --code-number: #b34a06; --code-name: #1d5fd1;
+  --chart-1: #c9447f; --chart-2: #257de0; --chart-3: #c98400; --chart-4: #1f7a4d; --chart-5: #7a4fd8;
+  --shade: rgb(0 0 0 / .45); --paper: #ffffff;
+  --nudge: 0 1px 3px rgb(0 0 0 / .22);
+  --lift: 0 1px 2px rgb(0 0 0 / .1), 0 6px 14px -3px rgb(0 0 0 / .2);
+  --pop: 0 2px 6px rgb(0 0 0 / .05), 0 22px 48px -18px rgb(0 0 0 / .28);
+}
+[data-theme=dark] {
+  --canvas: #19191b; --surface: #232326; --sunken: #2c2c30; --raised: #46464d; --line: #414147; --text: #f3f3f4; --soft: #adadb6;
+  --accent: #ff9dcb; --on-accent: #17171a; --accent-soft: rgb(255 157 203 / .15); --accent-line: #aa7490;
+  --good: #5fcf9f; --good-soft: rgb(95 207 159 / .15); --bad: #ff8f9f; --bad-soft: rgb(255 143 159 / .16);
+  --warn: #f5c451; --glow: #f5c451; --glow-soft: rgb(245 196 81 / .26);
+  --veil: rgb(243 243 244 / .05); --veil-strong: rgb(243 243 244 / .09); --edge: rgb(243 243 244 / .12); --edge-strong: rgb(243 243 244 / .3);
+  --code-number: #ffab70; --code-name: #8ab8ff;
+  --chart-1: #e24d8b; --chart-2: #338ced; --chart-3: #d28e05; --chart-4: #2ca36c; --chart-5: #a184f5;
+  --shade: rgb(0 0 0 / .45); --paper: #ffffff;
+  --nudge: 0 1px 3px rgb(0 0 0 / .3);
+  --lift: 0 1px 2px rgb(0 0 0 / .5), 0 8px 18px -3px rgb(0 0 0 / .65);
+  --pop: 0 2px 6px rgb(0 0 0 / .3), 0 24px 50px -16px rgb(0 0 0 / .7);
+}

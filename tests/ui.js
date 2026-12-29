@@ -146,7 +146,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#new');
     await ask('slow please'); assert.ok(await page.locator('#panel').isHidden(), 'open in one chat is not open in the next'); await h.stats();
     await until(() => document.querySelectorAll('.reply.live').length && document.querySelector('.thought .md')?.textContent.length > 20);
-    await page.locator('.item.busy').hover(); assert.deepEqual(await page.locator('.item.busy').evaluate(n => { const R = n.getBoundingClientRect(), v = n.querySelector('.more svg').getBoundingClientRect(); return [v.width, R.right - v.right, getComputedStyle(n, '::after').display]; }), [18, 11, 'none'], 'the three dots sit inside the row, in place of the working dot');
+    await page.locator('.item.busy').hover(); assert.deepEqual(await page.locator('.item.busy').evaluate(n => { const R = n.getBoundingClientRect(), v = n.querySelector('.more svg').getBoundingClientRect(); return [v.width, R.right - v.right, getComputedStyle(n, '::after').display]; }), [18, 12, 'none'], 'the three dots sit inside the row, in place of the working dot');
     await h.model(2);
     await wait(900);
     assert.ok(loaded.has('alpha:1b'), 'a model that is writing is not unloaded');
