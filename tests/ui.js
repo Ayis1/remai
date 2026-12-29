@@ -91,7 +91,7 @@ server.listen(0, '127.0.0.1', () => {
     { const line = page.locator('.thought .line').first(), folded = !await page.locator('.thought.open').count(); await line.hover(); await until(to => getComputedStyle(document.querySelector('.thought .line .down')).translate === to, folded ? '2px' : '0px 2px'); /* the arrow moves the way it points */ }
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.reply .alive')].filter(b => b.checkVisibility()).length), 0, 'it rests when the reply is done');
     assert.match(await text('.thought .line'), /Thought for .*101 tokens/); assert.ok(!await page.locator('.thought .md').isVisible(), 'folds when it is done');
-    await page.click('.thought .line'); assert.ok(await page.locator('.thought .md').evaluate(d => d.clientHeight === d.scrollHeight && d.textContent.split('idea').length === 91), 'opens to every word');
+    await page.click('.thought .line'); await until(() => { const d = document.querySelector('.thought .md'); return d?.checkVisibility() && d.clientHeight === d.scrollHeight && d.textContent.split('idea').length === 91; }); /* opens to every word */
     await h.shot('18-thought'); await page.click('.thought .line');
     assert.equal(await page.locator('.thought strong').count(), 10, 'thinking is formatted');
     const stats = await text('#panel-body');

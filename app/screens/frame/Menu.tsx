@@ -1,5 +1,5 @@
 // The small menu that opens at what was pressed, for a row in the list or a button by the message box.
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { get, set, useApp } from '../../state/store';
 
 /** owner: a name for what it belongs to. A second press on that closes it. */
@@ -22,6 +22,6 @@ export function Menu() {
     <div id="ctx" className="menu" hidden={!menu} ref={box} onKeyDown={e => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...box.current!.querySelectorAll('button')];
       if (step) { e.preventDefault(); all.at((all.indexOf(document.activeElement as HTMLButtonElement) + step) % all.length)!.focus(); }
-    }}><div key={menu?.owner} style={{ display: 'contents' }}>{menu?.items}</div></div>
+    }}><Fragment key={menu?.owner}>{menu?.items}</Fragment></div>
   );
 }

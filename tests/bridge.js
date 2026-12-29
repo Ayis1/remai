@@ -163,7 +163,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(text('src/c.cpp'), 'int uno;\r\nint extra;\r\nint two;\r\nint two;\r\n'); assert.equal(text('src/new.h'), '#pragma once\n');
     await page.click('#home'); await page.click('.job >> text=Rename one'); await until(() => /2 files changed \+3 −2.*c\.cpp\+2−2.*new\.hnew file\+1−0.*c\.cpp\+2−2.*int uno;/.test(document.querySelector('.changes')?.textContent || ''));
     assert.equal(await page.locator('#thread .reply h1, #thread .reply h2, #thread .reply blockquote').count(), 0); assert.ok(await page.locator('.changes').isVisible());
-    await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
+    assert.ok(await page.locator('#down').isVisible(), 'there is more below'); await h.shot('26-changes'); await page.click('text=Undo these changes'); await until(() => /then undone/.test(document.querySelector('.changes').textContent));
     assert.equal(text('src/c.cpp'), 'int one;\r\nint two;\r\nint two;\r\nend\r\n'); assert.ok(!fs.existsSync(file('src/new.h')));
     assert.match(await page.textContent('#thread .reply .file'), /c\.cpp\+2−1int one;int uno;int extra;/);
     step('changes files for Claude, shows the change and undoes it');

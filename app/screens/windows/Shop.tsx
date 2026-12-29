@@ -25,7 +25,7 @@ function Body() {
   const held = useRef(!!shop?.adding), toAdding = () => body.current!.querySelector('.to-add')!.scrollIntoView({ block: 'start' }), hold = () => { if (held.current && body.current) toAdding(); };
   const find = () => { toAdding(); body.current!.querySelector<HTMLElement>('#find-model')!.focus({ preventScroll: true }); };
   useLayoutEffect(hold);
-  useLayoutEffect(() => { if (held.current) find(); else body.current!.querySelector(shop?.claude ? '.claude-card' : '.card.open')?.scrollIntoView({ block: 'start' }); }, []);
+  useLayoutEffect(() => { if (held.current) find(); else body.current!.querySelector(shop?.claude ? '.claude-card' : '.card.open')?.scrollIntoView({ block: shop?.claude ? 'center' : 'start' }); }, []);
   const let_go = () => { held.current = false; };
   return (
     <div className="scroll" ref={body} onWheelCapture={let_go} onPointerDownCapture={let_go} onKeyDownCapture={let_go}>

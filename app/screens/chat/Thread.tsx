@@ -35,7 +35,7 @@ export function Thread() {
   // Follows the text, unless the reader moved up.
   useLayoutEffect(() => {
     if (shown.at === 'bottom') toBottom();
-    if (shown.at === 'top') { follow.current = false; scroller.current!.scrollTop = 0; }
+    if (shown.at === 'top') { scroller.current!.scrollTop = 0; moved(); }
   }, [shown]);
   useLayoutEffect(() => { if (chat && follow.current) toBottom(); }, [chat]);
   const moved = () => { const s = scroller.current!; follow.current = s.scrollHeight - s.scrollTop - s.clientHeight < 40; set({ down: !follow.current && !!chat }); };

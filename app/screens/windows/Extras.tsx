@@ -62,8 +62,10 @@ function Permissions({ c, allowed }: { c: any; allowed: string[] }) {
   );
 }
 interface Read { name: string; command?: string; url?: string; secrets: string[] }
+let begun = { text: '', name: '' }; // what was typed stays when the window is closed
 function AddConnector() {
-  const [text, setText] = useState(''), [name, setName] = useState(''), [found, setFound] = useState<Read[] | null>(null), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  const [text, setText] = useState(begun.text), [name, setName] = useState(begun.name), [found, setFound] = useState<Read[] | null>(null), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  begun = { text, name };
   const check = async (e: FormEvent) => {
     e.preventDefault(); setProblem('');
     try { const l = await remai.readConnector(name, text); if (!l.length) throw new Error('There is no connector in that.'); setFound(l); } catch (err) { setProblem(clearError(err)); }

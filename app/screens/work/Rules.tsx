@@ -87,8 +87,8 @@ function TopicForm({ open, setOpen, change, children }: { open: boolean; setOpen
         {field('heading', 'Heading', 'How damage works', 'The part under this heading is given to the model')}
         {field('when', 'For work on (optional)', 'Source/Combat/, *.json', 'Files or folders, with commas between them. Without any, a model reads it when it sees fit.')}
         <Answers><Button kind="primary" type="submit">Add topic</Button><Button kind="edged" onClick={() => { setT(BLANK); setOpen(false); }}>Cancel</Button></Answers>
+        {children}
       </form>
-      {children}
     </div>
   );
 }

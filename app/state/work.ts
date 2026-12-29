@@ -44,7 +44,7 @@ export async function loadAdvice(id: string) { const a = await remai.advice(id).
 /** The user's own Claude does the work that is started here, up to a part of their limits. Off until they switch it on. */
 export async function setClaude(p: Project, how: object) {
   set({ noClaude: '' });
-  try { await remai.setClaude(p.id, how); await loadUse(); } catch (e) { set({ noClaude: clearError(e) }); }
+  try { await remai.setClaude(p.id, how); await loadUse(); } catch (e) { set({ noClaude: clearError(e) }); lookForClaude(true); }
   await loadProjects();
 }
 export async function connectClaude(p: Project) {
