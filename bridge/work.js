@@ -25,6 +25,7 @@ const game = require('../lib/unreal');
 const { barred, handy } = require('../lib/probe');
 const { Claude, wants } = require('../lib/claude');
 const { card, busy } = require('../lib/idle');
+const boss = require('./boss');
 const { LOOK_BACK } = require('../lib/toolbox');
 
 const HOUR = 3600000, STILL = 3; // rounds without anything new before an attempt is given up
@@ -66,7 +67,7 @@ async function prepare(jobs, wish) {
   }
   return { edits: null, rounds: steps, context: await jobs.memory(model, wish.memory), model, names, files: 0, given, project, home, rules };
 }
-const stepsOf = w => (w.plan?.length ? w.plan.map(s => ({ ...s, check: (s.check ?? w.check)?.trim() || undefined })) : [{ title: w.title, goal: w.task, check: w.check?.trim() || undefined, fails_first: w.fails_first, may_change: w.may_change }]);
+const stepsOf = w => (w.boss ? [{ ...(w.given || { title: w.title, goal: w.task }), check: w.given?.check || w.check?.trim() || undefined }] : w.plan?.length ? w.plan.map(s => ({ ...s, check: (s.check ?? w.check)?.trim() || undefined })) : [{ title: w.title, goal: w.task, check: w.check?.trim() || undefined, fails_first: w.fails_first, may_change: w.may_change }]);
 
 /* ---------- Doing it ---------- */
 class Work {
@@ -112,23 +113,30 @@ class Work {
   // Work the user started in RemAI goes to their own Claude first, when they switched that on for this project. A job Claude gave never does.
   // Returns nothing when a local model has to do this round, and says why on the page of the job.
   async claude(text, desk) {
-    const { jobs, job, state, wish } = this; if (!wish.mine && !wish.timed) return null;
+    const { jobs, state, wish } = this; if (wish.boss || !wish.mine && !wish.timed) return null;
     const o = wants(jobs.projects.at(this.home)); if (!o.on) return null;
     const claude = new Claude(jobs.root), part = state.byClaude ||= { rounds: 0 }, free = claude.free(o.limit), away = (why, until) => { part.why = why; part.until = until; this.save(); };
     if (!free.ok) { away(free.why, free.until); return null; }
+    delete part.why; delete part.until; part.now = true;
+    let r; try { r = await this.lend(claude, o, text, desk); } finally { delete part.now; } if (this.job.stopped) return r.reply;
+    if (r.away) { away(r.away, claude.free(o.limit).until); if (![...this.files].some(([, f]) => !same(f.before, f.after))) return null; }
+    part.rounds++; r.reply.cut ||= !!(r.away || r.cut); this.save(); return r.reply;
+  }
+  // Claude answers on the page of this job, with the tools of the desk. Returns { reply, cut, away }, away: why it could not. Look at job.stopped first.
+  async lend(claude, { limit, model }, text, desk) {
+    const { jobs, job, state } = this;
     // It needs no graphics card, so another job can have it meanwhile.
-    await job.turn?.(); job.turn = null; state.state = 'running'; state.startedAt ||= Date.now(); delete part.why; delete part.until; part.now = true; this.save();
-    let r; try { r = await jobs.chats.lend(job.c, text, desk, box => { box.offered.set('look_back', { spec: LOOK_BACK, kind: 'kept' }); box.specs = [...box.specs, LOOK_BACK]; }, w => claude.run({ ...w, limit: o.limit, model: o.model })); } finally { delete part.now; }
+    await job.turn?.(); job.turn = null; state.state = 'running'; state.startedAt ||= Date.now(); this.save();
+    const r = await jobs.chats.lend(job.c, text, desk, box => { box.offered.set('look_back', { spec: LOOK_BACK, kind: 'kept' }); box.specs = [...box.specs, LOOK_BACK]; }, w => claude.run({ ...w, limit, model }));
     const stuck = job.stalled; if (stuck) { Object.assign(job, { stalled: false }); claude.fails('Claude gave no sign of life for a while'); }
-    Object.assign(job, { since: Date.now(), count: -1 }); if (r.reply.stopped && !stuck) { job.stopped = true; return r.reply; }
-    if (r.limit || r.error || stuck) { away(r.limit || r.error || 'Claude gave no sign of life for a while', claude.free(o.limit).until); if (![...this.files].some(([, f]) => !same(f.before, f.after))) return null; }
-    part.rounds++; r.reply.cut ||= !!(r.limit || r.error || stuck || r.cut); this.save(); return r.reply;
+    Object.assign(job, { since: Date.now(), count: -1 }); if (r.reply.stopped && !stuck) job.stopped = true;
+    return { ...r, away: r.limit || r.error || (stuck ? 'Claude gave no sign of life for a while' : '') };
   }
   desk(more) {
     const { jobs } = this, topics = this.rules.of('topic').map(t => `- ${t.name}: under "${t.heading}" in ${t.file}${t.when.length ? `, for work on ${t.when.join(', ')}` : ''}`);
     const about = [this.wish.task, more.about].filter(Boolean).join('\n'), folder = more.folder || this.home;
     const map = mapOf(jobs.root, this.project, Object.assign(Object.create(jobs.shared), { roots: () => [fs.realpathSync(folder)] }), fs.realpathSync(folder), { about });
-    const system = [more.write ? WORK : SEARCH, this.given.text, topics.length && `The project's own documents say more. Read what fits before you work on it:\n${topics.join('\n')}`, map].filter(Boolean).join('\n\n');
+    const system = [more.how || (more.write ? WORK : SEARCH), this.given.text, topics.length && `The project's own documents say more. Read what fits before you work on it:\n${topics.join('\n')}`, map].filter(Boolean).join('\n\n');
     return new Desk({ store: jobs.store, shared: jobs.shared, projects: jobs.projects, rules: this.rules, home: this.home, folder: this.home, files: new Map(), system, rounds: 40, took: text => this.took(text), scrap: path.join(jobs.root, 'work', this.rec.id + '.tmp'), news: () => this.news(), ask: this.w.asked ? null : (q, o, pause) => this.question(q, o, pause), ...more });
   }
   // What it read, each thing once: about what Claude would have had to read instead.
@@ -204,6 +212,7 @@ class Work {
   async plan() {
     const { w, state, job } = this; let problem = '';
     state.change = true; this.save();
+    if (this.wish.boss && !this.wish.given) { const none = await boss.hand(this); if (none) return none; if (job.stopped) return this.jobs.outcome(job, {}); this.steps = stepsOf(this.wish); w.done[0].title = this.wish.given.title; }
     while (w.step < this.steps.length && !job.stopped) {
       const one = w.done[w.step]; one.state = 'running'; this.save();
       let r; try { r = await this.step(this.steps[w.step], one); } catch (e) { if (job.stopped) break; r = { problem: e.message }; if (w.place?.copy && this.files) { this.waits(e.message, this.steps[w.step]); this.away(); } }
@@ -269,14 +278,22 @@ class Work {
       if (verify) {
         const r = await run(slow ? step.check === 'test' ? 'Building and testing' : 'Building' : `Running ${step.check}`); if (job.stopped) return {};
         last = w.last = { ok: r.ok, text: bothEnds(r.text, 6000), file: r.file };
-        if (r.ok) break;
-      } else if (!open) break;
+      }
+      if (verify ? last.ok : !open) {
+        if (!wish.boss) break;
+        const no = await boss.judge(this, step, last); if (job.stopped) return {}; if (!no) break;
+        if (no.end) { reason = no.end; w.tried.push({ note: said, check: '', file: this.keepAttempt() }); break; }
+        this.save(); continue;
+      }
       const now = print([desk.state(), last ? gist(last.text) : '']); w.still = w.seen.includes(now) ? w.still + 1 : 0; w.seen.push(now); this.save();
     }
     const proof = !w.before || !last ? '' : last.ok ? (w.before.ok ? ' It passed before the work as well, so it does not show that the new part works.' : ' It failed before the work.') : w.before.ok ? ' It passed before the work.' : ' It failed before the work as well.';
     const check = last && { ok: last.ok, text: bothEnds(last.text.replace(/\n|$/, m => proof + m), 4000), fixes: 0, ...(last.file ? { file: last.file } : {}) };
     if (reason) {
-      if (w.place.copy) { this.waits(reason, step); this.away(); }
+      let out = w.place.copy; if (out || wish.boss) this.waits(reason, step);
+      // What Claude did not take leaves the project again, unless somebody worked on in the same files.
+      if (!out && wish.boss) try { this.reset(); out = true; } catch { delete w.waits; }
+      if (out) this.away();
       else this.landed([...this.files].map(([rel, f]) => ({ path: path.join(this.home, rel), before: f.before, after: f.after })), false);
       return { problem: reason, said: one.said, check };
     }
@@ -311,6 +328,7 @@ class Work {
       w.tried.length && `Earlier attempts started from the same files and did not get there. Take another way.\n${w.tried.slice(-3).map((t, i) => `Attempt ${i + 1}: ${bothEnds(t.note, 700)}`).join('\n')}`,
       w.round > 1 && `This is round ${w.round}. The files are as the last round left them${changed.length ? `, with changes in ${changed.join(', ')}` : ', and nothing is changed yet'}.`,
       w.notes.length && part('Notes of the earlier rounds:', bothEnds(w.notes.slice(-4).join('\n'), 3500)),
+      w.back?.length && part('The one who gave the task looked at the work and sent it back. This is still missing or wrong:', w.back.at(-1)),
       last && !last.ok && part(`The check still fails:`, bothEnds(last.text, 4000)),
       w.still > 0 && 'The last round brought nothing new. Look at the problem from another side.',
       ...(w.said || []).map(t => `Said by the one who gave the task, while you worked: ${t}`)

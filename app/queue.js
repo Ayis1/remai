@@ -32,15 +32,19 @@ function queuePage() {
 
 /* ---------- Work at set times ---------- */
 const DAYNAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WEEK = [1, 2, 3, 4, 5, 6, 0];
-const TIMED = { goal: ['Change something'], ask: ['Answer a question'], review: ['Review what is new'] };
+const TIMED = { goal: ['Change something'], ask: ['Answer a question'], review: ['Review what is new'], claude: ['Get work from Claude'] };
+// More than once a day, in minutes. See lib/times.js.
+const OFTEN = [[0, 'Once a day'], [480, 'Every 8 hours'], [240, 'Every 4 hours'], [120, 'Every 2 hours'], [60, 'Every hour'], [30, 'Every 30 minutes']];
+const timesOf = t => (t.every ? `${daysOf(t.days)}, ${OFTEN.find(([n]) => n === +t.every)[1].toLowerCase()} from ${t.at || '…'} to midnight` : `${daysOf(t.days)} at ${t.at || '…'}`);
 const daysOf = d => (d.length === 7 ? 'Every day' : WEEK.slice(0, 5).every(x => d.includes(x)) && d.length === 5 ? 'Monday to Friday' : WEEK.filter(x => d.includes(x)).map(x => DAYNAMES[x]).join(', '));
 // own: on the page of its project, which need not be named then.
 function timeRow(t, own) {
   const l = t.last, project = W.projects.find(p => p.id === t.project), job = l?.job && S.list.find(c => c.id === l.job), end = el('span', 'end'); let last;
-  if (l) { last = el('small', l.error ? 'bad' : '', l.error ? `Did not start ${when(l.at)}: ${l.error}` : l.nothing ? `Nothing was new ${when(l.at)}` : `Last ${when(l.at)}`); if (job) last.append(': ', link(`${STATEWORD[job.job.state]}, look at it`, () => open(job.id))); }
+  if (l) { last = el('small', l.error ? 'bad' : '', l.error ? `Did not start ${when(l.at)}: ${l.error}` : l.nothing ? t.what === 'claude' ? `Claude had nothing ${when(l.at)}${l.why ? `: ${l.why}` : ''}` : `Nothing was new ${when(l.at)}` : `Last ${when(l.at)}`); if (job) last.append(': ', link(`${STATEWORD[job.job.state]}, look at it`, () => open(job.id))); }
   const now = button('Do it now', async () => { working(now, 'Starting'); try { await remai.runTime(t.id); } catch { /* the row says why */ } await refreshList(); W.drawn = null; drawPage(); });
-  const row = entry(t.title, [[`${daysOf(t.days)} at ${t.at}`, !own && (project?.name || 'a project that was removed'), TIMED[t.what][0], t.wake && 'wakes the PC'].filter(Boolean).join(' · '), last], end);
-  end.append(now, iconButton('edit', `Change ${t.title}`, () => openGive(null, t)), removeButton(`Remove ${t.title}`, async () => { try { await remai.removeTime(t.id); } catch (e) { row.firstChild.append(el('small', 'bad', clearError(e))); return; } await refreshList(); }));
+  const row = entry(t.title, [[t.off && 'Off', timesOf(t), !own && (project?.name || 'a project that was removed'), TIMED[t.what][0], t.wake && 'wakes the PC'].filter(Boolean).join(' · '), last], end);
+  const on = toggle(!t.off, `Run ${t.title} at its times`, async want => { try { await remai.turnTime(t.id, want); } catch (e) { on.setAttribute('aria-checked', !want); row.firstChild.append(el('small', 'bad', clearError(e))); return; } await refreshList(); W.drawn = null; drawPage(); });
+  row.classList.toggle('off', !!t.off); end.append(on, now, iconButton('edit', `Change ${t.title}`, () => openGive(null, t)), removeButton(`Remove ${t.title}`, async () => { try { await remai.removeTime(t.id); } catch (e) { row.firstChild.append(el('small', 'bad', clearError(e))); return; } await refreshList(); }));
   row.keep = JSON.stringify([t, project?.name, job?.job.state, l && when(l.at)]); return row;
 }
 // Set up with Start or schedule work in a project. Here is what every project has, once there is any.

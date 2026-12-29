@@ -32,7 +32,7 @@ const { review } = require('./lib/partly');
 const { likely: likelyFormats } = require('./lib/tidy');
 const exported = require('./lib/export');
 const { decode } = require('./lib/files');
-const { Times, recent } = require('./lib/times');
+const { Times, FROM, recent } = require('./lib/times');
 const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
@@ -145,7 +145,7 @@ app.whenReady().then(() => {
   chats.claude = claude; fs.mkdirSync(path.join(store.root, 'answers'), { recursive: true });
   const receive = () => { for (const c of chats.receive()) { send({ type: 'outside', chat: c, working: false }); tell.say('done', 'Claude answered', c.title, c.id); } };
   for (const [dir, does] of [['answers', receive], ['', () => send({ type: 'heard' })]]) { let wait; fs.watch(path.join(store.root, dir), (_e, name) => { if (!dir && !/^(seen|told)\.json$/.test(name || '')) return; clearTimeout(wait); wait = setTimeout(does, 80); }); }
-  store.watch(id => chats.running.has(id), chat => { send({ type: 'outside', chat, working: Store.working(chat) }); tell.job(chat, [...store.items.values()].some(c => c.id !== chat.id && /^(waiting|running)$/.test(c.job?.state) && Store.working(c))); });
+  store.watch(id => chats.running.has(id), chat => { send({ type: 'outside', chat, working: Store.working(chat) }); tell.job(chat, [...store.items.values()].some(c => c.id !== chat.id && /^(waiting|running)$/.test(c.job?.state) && Store.working(c))); }, () => send({ type: 'heard' }));
 
   machine = new Machine(chats.emit);
   // A game or Unreal gets the card back from a model that nobody is using.
@@ -257,11 +257,12 @@ app.whenReady().then(() => {
   handle('stopServer', project => servers.stop(String(project)));
   handle('serverSaid', project => servers.said(String(project)));
   // Work the user hands over here, without Claude.
-  handle('giveWork', (id, w) => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); if (w.what === 'review') return give(p.folder, { ...ready({ what: 'review', git: recent(p.folder), note: String(w.task || '') }, () => false), title: String(w.title || 'Review of what is new').slice(0, 60), thread: MINE }); return give(p.folder, { ...(w.what === 'ask' ? { tools: 'search', kind: 'general' } : { tools: 'work', kind: 'code', ...(w.check ? { check: String(w.check) } : {}) }), title: String(w.title || w.task).split('\n')[0].slice(0, 60), task: String(w.task), thread: MINE }); });
+  handle('giveWork', async (id, w) => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); if (w.what === 'claude') { await claude.check(); return give(p.folder, { ...FROM, ...(w.task ? { note: String(w.task) } : {}), ...(w.check ? { check: String(w.check) } : {}), title: String(w.title || 'Work from Claude').slice(0, 60), thread: MINE }); } if (w.what === 'review') return give(p.folder, { ...ready({ what: 'review', git: recent(p.folder), note: String(w.task || '') }, () => false), title: String(w.title || 'Review of what is new').slice(0, 60), thread: MINE }); return give(p.folder, { ...(w.what === 'ask' ? { tools: 'search', kind: 'general' } : { tools: 'work', kind: 'code', ...(w.check ? { check: String(w.check) } : {}) }), title: String(w.title || w.task).split('\n')[0].slice(0, 60), task: String(w.task), thread: MINE }); });
   handle('handover', id => feed.left(store.root, String(id)));
   handle('leaveHandover', (id, text) => { const p = projects.list().find(p => p.id === id); if (p) feed.leave(store.root, p, text, 'you'); });
   handle('times', () => times.list());
-  handle('saveTime', t => times.save(t, projects.list()));
+  handle('saveTime', async t => { if (t.what === 'claude') await claude.check(); return times.save(t, projects.list()); });
+  handle('turnTime', (id, on) => times.turn(String(id), !!on));
   handle('removeTime', id => times.remove(String(id)));
   handle('runTime', id => ask({ at: String(id) }));
   handle('retryJob', id => { if (!theirs(id)) return ask({ retry: String(id) }); });

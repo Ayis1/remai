@@ -29,6 +29,7 @@
 - `lib/line.js`: whose turn it is on the graphics card.
 - `app/queue.js`: the queue page. The order and the pause are in `queue.json`, which every program reads. `bridge/ask.js`: gives a job for the app.
 - `lib/times.js`, `timed.js`: work at set times, kept in `times.json`, with an entry in Windows' task scheduler under `RemAI`. `lib/tell.js`: when Windows shows a message. `lib/tidy.js`: the formatter.
+- `bridge/boss.js`: Claude hands out work and judges it, inside a job of `bridge/work.js`.
 - `lib/partly.js`: undoing one file or one block of a change.
 - `app/compose.js`: attachments, shortcuts, plans and going back. `lib/export.js`: a chat as Markdown or JSON.
 - `lib/idle.js`: gives the graphics card back when a game needs it.

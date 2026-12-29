@@ -25,6 +25,7 @@ const checks = require('../lib/checks');
 const { writeJson, patient, bothEnds, weight } = require('../lib/files');
 const { Work, prepare: prepareWork, apply } = require('./work');
 const form = require('../lib/form');
+const { Times } = require('../lib/times');
 const git = require('../lib/change');
 const proof = require('../lib/proof');
 const { lessons } = require('../lib/lessons');
@@ -261,6 +262,7 @@ class Jobs {
       }
     } catch (e) { end = job.stopped ? { result: this.outcome(job, {}) } : { error: e.message || 'It did not work.' }; }
     await job.turn?.(); clearInterval(job.beat); await this.rest(c.job.model); fs.rmSync(job.stopFile, { force: true });
+    if (end.result?.quiet && rec.wish.timed) { new Times(this.root).note(rec.wish.timed, end.result.quiet); this.store.remove(id); return; } // asked at a set time, and there was nothing: the row there says so
     const state = c.job, note = end.error || [end.result.problem, end.result.swapped, end.result.missed.length && `Not everything fitted. ${end.result.missed.map(m => m.why).join(' ')}`].filter(Boolean).join(' ');
     delete c.beat; delete state.doing; delete state.phase;
     Object.assign(state, { state: job.stopped ? 'stopped' : end.error || end.result.problem ? 'failed' : 'done', endedAt: Date.now(), ...(note ? { note } : {}) });

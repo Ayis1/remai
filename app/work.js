@@ -224,7 +224,8 @@ function handPart(p) {
 const GIVE = {
   goal: { pic: 'edit', name: 'Change something', about: 'Writes code until your goal is reached', ask: 'What should be different when it is done?', place: 'For example: The search also finds chats by their project name. Add a test for it.', then: 'Every change can be undone, and nothing is committed to git.' },
   ask: { pic: 'search', name: 'Answer a question', about: 'Looks through the project and explains', ask: 'What do you want to know?', place: 'For example: Where is decided how much damage a hit from behind does?', then: 'It only reads. The answer names files and lines.' },
-  review: { pic: 'list', name: 'Review what is new', about: 'Looks for mistakes in the latest changes', ask: 'Anything to look at closely? (optional)', place: 'For example: Saving and loading, and what happens when a file is missing.', then: 'It only reads. Every mistake it reports is checked a second time.' }
+  review: { pic: 'list', name: 'Review what is new', about: 'Looks for mistakes in changes', ask: 'Anything to look at closely? (optional)', place: 'For example: Saving and loading, and what happens when a file is missing.', then: 'It only reads. Every mistake it reports is checked a second time.' },
+  claude: { pic: 'share', name: 'Get work from Claude', about: 'Claude picks a task and checks it', ask: 'What should Claude look at? (optional)', place: 'For example: Tests for the combat code, or what is still open in the plan.', then: 'Your Claude looks for a task here, a model on this PC does it, and Claude decides whether it is done. Every change can be undone. The asking uses your Claude plan.' }
 };
 // p: the project whose page it is. t: work at a set time that is changed.
 function openGive(p, t) {
@@ -233,10 +234,10 @@ function openGive(p, t) {
 }
 // o: what was filled in so far, kept until the work is given. choose: the project can be picked. both: it can also start now.
 function giveForm(o, choose, both) {
-  for (const [k, v] of Object.entries({ task: '', title: '', check: null, at: '03:00', days: [0, 1, 2, 3, 4, 5, 6], wake: false, timed: false })) o[k] ??= v;
+  for (const [k, v] of Object.entries({ task: '', title: '', check: null, at: '03:00', days: [0, 1, 2, 3, 4, 5, 6], wake: false, timed: false, every: 0 })) o[k] ??= v;
   const f = el('form', 'give'), body = el('div', 'scroll'), project = () => W.projects.find(p => p.id === o.project), wrong = el('p', 'bad'); f.id = 'give'; f.noValidate = true;
   const kinds = el('div', 'kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of work');
-  for (const [id, k] of Object.entries(GIVE)) { const b = el('button', 'kind'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); b.append(icon(k.pic), el('b', '', k.name), el('small', '', k.about)); b.onclick = () => { o.what = id; fit(); task.focus(); }; kinds.append(b); }
+  for (const [id, k] of Object.entries(GIVE)) { const b = el('button', 'kind'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); b.append(icon(k.pic), el('b', '', k.name), el('small', '', k.about)); b.onclick = () => { o.what = id; if (id === 'claude' && both && !o.chose) Object.assign(o, { timed: true, every: o.every || 120, at: '08:00' }); at.value = o.at; often.value = o.every; fit(); task.focus(); }; kinds.append(b); }
   const task = textField('', { value: o.task, rows: 3, raised: true, on: v => { o.task = v; ready(); } }), label = labelled('', '', task), asked = label.firstChild; label.classList.add('what-to-do');
   // How it knows that it worked
   const check = dropdown('Check the work', [], '', v => { own.hidden = v !== 'own'; if (v === 'own') text.focus(); else if (v.startsWith('allow ')) allow(v.slice(6)); else o.check = v; });
@@ -248,8 +249,8 @@ function giveForm(o, choose, both) {
   const allow = async c => { wrong.textContent = ''; try { await remai.setCheck(o.project, c, 'yes'); o.check = c; own.hidden = true; text.value = ''; await loadChecks(); loadProjects(); } catch (e) { wrong.textContent = clearError(e); drawChecks(); } };
   text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); use.click(); } };
   // Now, or again and again
-  const WHEN = [[false, 'Once, now'], [true, 'Repeat']], pick = segment('When', WHEN, !!o.timed, timed => { o.timed = timed; fit(); }), start = settingRow('When', '', pick), plan = el('div', 'may plan'), days = el('div', 'places');
-  const at = textField('Time', { value: o.at, small: true, on: v => { o.at = v; fit(); } }); at.type = 'time'; at.value = o.at; plan.append(days, at);
+  const WHEN = [[false, 'Once, now'], [true, 'Repeat']], pick = segment('When', WHEN, !!o.timed, timed => { o.timed = timed; o.chose = true; fit(); }), start = settingRow('When', '', pick), plan = el('div', 'may plan'), days = el('div', 'places');
+  const at = textField('Time', { value: o.at, small: true, on: v => { o.at = v; fit(); } }); at.type = 'time'; at.value = o.at; const often = dropdown('How often', OFTEN, o.every, v => { o.every = +v; fit(); }); plan.append(days, at, often);
   for (const d of WEEK) { const b = pressed(DAYNAMES[d], o.days.includes(d), () => { o.days = o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d]; b.setAttribute('aria-pressed', o.days.includes(d)); fit(); }); days.append(b); }
   const wakes = settingRow('Wake the PC', 'When it is asleep at that time.', toggle(o.wake, 'Wake the PC', on => { o.wake = on; }));
   const title = textField('Name', { value: o.title, place: 'Name', small: true, on: v => { o.title = v; } }), named = settingRow('Name', 'Optional. Otherwise it is named after the task.', title); title.maxLength = 60;
@@ -257,20 +258,20 @@ function giveForm(o, choose, both) {
   if (choose) { if (!project()) o.project = W.projects[0]?.id; rows.append(settingRow('Project', '', dropdown('Project', W.projects.map(p => [p.id, p.name]), o.project, id => { o.project = id; o.check = null; own.hidden = true; loadChecks(); fit(); }))); }
   rows.append(checks, own, start, plan, wakes, named);
   const foot = el('footer'), then = el('p', 'quiet'), go = primary('', null, { submit: true }); foot.append(then, edged('Cancel', () => { if (both) delete W.gave[o.project]; $('giving').close(); }), go);
-  const ready = () => { go.disabled = o.what !== 'review' && !o.task.trim() || o.timed && (!o.days.length || !o.at); };
+  const goalish = () => ['goal', 'claude'].includes(o.what), ready = () => { go.disabled = !['review', 'claude'].includes(o.what) && !o.task.trim() || o.timed && (!o.days.length || !o.at); };
   const fit = () => {
-    const k = GIVE[o.what], goal = o.what === 'goal'; for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); WHEN.forEach(([timed], i) => pick.children[i].setAttribute('aria-selected', timed === !!o.timed));
+    const k = GIVE[o.what], goal = goalish(); for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); WHEN.forEach(([timed], i) => pick.children[i].setAttribute('aria-selected', timed === !!o.timed));
     asked.textContent = k.ask; task.placeholder = k.place; checks.hidden = !goal; if (!goal) own.hidden = true; else drawChecks(); pick.hidden = !both; plan.hidden = wakes.hidden = !o.timed;
-    start.small.textContent = o.timed ? (o.days.length ? `${daysOf(o.days)} at ${o.at || '…'}, also while RemAI is closed.` : 'Pick at least one day.') : 'It waits its turn in the queue. You can close RemAI.';
-    then.textContent = (goal && project()?.claude?.on ? 'Your Claude works on it first, then a model on this PC. ' : o.what === 'review' ? (o.timed ? 'It reads what was committed since the last review. ' : 'It reads what is not committed yet, or else the commits of the last day. ') : '') + k.then;
+    start.small.textContent = o.timed ? (o.days.length ? `${timesOf(o)}, also while RemAI is closed.` : 'Pick at least one day.') : 'It waits its turn in the queue. You can close RemAI.';
+    then.textContent = (o.what === 'goal' && project()?.claude?.on ? 'Your Claude works on it first, then a model on this PC. ' : o.what === 'review' ? (o.timed ? 'It reads what was committed since the last review. ' : 'It reads what is not committed yet, or else the commits of the last day. ') : '') + k.then;
     go.replaceChildren(icon(o.timed ? 'check' : 'play'), o.timed ? 'Save' : 'Start'); ready();
   };
   body.append(kinds, label, rows, wrong); f.append(body, foot); fit(); loadChecks();
   f.onsubmit = async e => {
     e.preventDefault(); if (go.disabled) return; wrong.textContent = ''; working(go, o.timed ? 'Saving' : 'Starting'); go.disabled = true;
-    const wish = { what: o.what, task: o.task, title: o.title, check: o.what === 'goal' ? o.check || '' : '' };
+    const wish = { what: o.what, task: o.task, title: o.title, check: goalish() ? o.check || '' : '' };
     try {
-      const id = o.timed ? (await remai.saveTime({ ...wish, id: o.id, project: o.project, at: o.at, days: o.days, wake: o.wake }), null) : await remai.giveWork(o.project, wish);
+      const id = o.timed ? (await remai.saveTime({ ...wish, id: o.id, project: o.project, at: o.at, days: o.days, every: o.every, wake: o.wake }), null) : await remai.giveWork(o.project, wish);
       if (both) delete W.gave[o.project]; $('giving').close(); await refreshList(); if (id) open(id); else drawPage();
     } catch (err) { wrong.textContent = clearError(err); wrong.scrollIntoView({ block: 'nearest' }); go.classList.remove('working'); fit(); }
   };
@@ -461,8 +462,9 @@ function jobCard(c) {
   if (j.after) { const from = S.list.find(x => x.id === j.after.id), row = el('p', 'from', 'Goes on from '); row.append(from ? link(j.after.title, () => open(from.id)) : j.after.title); card.append(row); }
   if (j.tidy) card.append(el('p', '', j.tidy.problem ? `The formatter did not work: ${j.tidy.problem}` : j.tidy.files ? `The formatter tidied ${plural(j.tidy.files, 'file')}.` : 'The formatter found nothing to tidy.'));
   if (j.git) card.append(el('p', '', `It read ${j.git}.`));
-  if (j.verdict) card.append(el('p', '', `Claude ${WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
+  if (j.verdict) card.append(el('p', '', `Claude ${j.boss ? 'says it is done' : WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
   { const n = tokensSaved(j); if (n != null && !active(j)) card.append(el('p', '', n >= 0 ? `About ${fmt.n(n)} tokens saved for Claude.` : `It cost Claude about ${fmt.n(-n)} tokens more than doing it itself.`)); }
+  if (j.boss) card.append(el('p', '', `Claude gave this work${j.boss.back ? ` and sent it back ${j.boss.back === 1 ? 'once' : `${j.boss.back} times`}` : ''}.`));
   if (j.byClaude) { const c = j.byClaude; card.append(el('p', '', c.now ? 'Your Claude is doing this round.' : [c.rounds ? `Claude did ${plural(c.rounds, 'round')} of this.` : '', c.why ? `A local model took over, because ${c.why}.` : ''].filter(Boolean).join(' '))); }
   if (j.memory) card.append(el('p', '', `It kept up to ${fmt.n(j.memory.context)} tokens in mind.${j.memory.onCard != null ? j.memory.onCard > 99 ? ' The whole model was on the graphics card.' : ` ${j.memory.onCard}% of the model was on the graphics card, the rest in normal memory, which is slower.` : ''}`));
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
