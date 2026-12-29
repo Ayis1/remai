@@ -131,8 +131,8 @@ function drawPage() {
     head.append(crumbs([['Work', () => go('work')], [project.name, () => go(project.id)]], thread), el('h2', '', thread));
   } else if (project) {
     head.append(crumbs([['Work', () => go('work')]], project.name), el('h2', '', project.name), el('p', 'quiet', project.folder));
-    tools.append(button('New chat', () => newChat(project.id), { pic: 'chat' }), button('Start or schedule work', () => openGive(project), { pic: 'play' }), settingsButton(project));
-    head.append(tools); if (!project.linked) head.append(connectCard(project));
+    tools.append(button('New chat', () => newChat(project.id), { pic: 'chat' }), button('Ask Claude', () => { newChat(project.id); pickClaude(); }, { pic: 'share', title: 'A chat in which your own Claude Code answers, on your Claude plan' }), button('Start or schedule work', () => openGive(project), { pic: 'play' }), settingsButton(project));
+    head.append(tools); if (!project.linked || !project.hears && !project.deaf) head.append(connectCard(project));
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
@@ -199,15 +199,15 @@ function claudeLine(p) {
   box.append(words, picks); if (!W.use) loadUse().then(() => { if (W.use) drawPage(); }); return box;
 }
 function connectCard(p) {
-  const box = settingRow('Let Claude and RemAI work together here', 'Once connected, Claude Code can hand work in this folder to your local models, and RemAI can pass work to Claude when you ask for it.', primary('Connect Claude', async e => {
+  const box = settingRow(p.linked ? 'Let Claude hear what you write here' : 'Let Claude and RemAI work together here', p.linked ? 'Claude can hand work to your models here, but it does not hear you. With this it gets a message that names it, answers in the chat, and wakes up when it is open.' : 'Claude Code can then hand work in this folder to your models. And when you name Claude in a chat here, it gets the message and answers in the chat.', primary(p.linked ? 'Update the connection' : 'Connect Claude', async e => {
     working(e.currentTarget, 'Connecting'); W.problem = '';
-    try { await remai.linkProject(p.id); W.note = 'Claude can use RemAI in this folder now. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
+    try { await remai.linkProject(p.id); W.note = 'Connected. A session of Claude Code that is already open here has to be started again once.'; } catch (err) { W.problem = clearError(err); }
     loadProjects();
   }, { pic: 'plug' })); box.classList.add('connect'); box.prepend(icon('plug')); return box;
 }
 function chatLine(c) {
   const b = el('button', 'job done'), info = el('span', 'about'), end = el('span', 'end');
-  info.append(el('b', '', c.title), el('small', '', c.shared ? 'Claude can read it' : 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark('done', 'chat'), info, end); b.onclick = () => open(c.id); return b;
+  info.append(el('b', '', c.title), el('small', '', standing(c)?.[0] || 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark('done', 'chat'), info, end); b.onclick = () => open(c.id); return b;
 }
 function handPart(p) {
   const s = el('section'), d = el('details', 'details entry hand'), body = el('div', 'md'), gone = button('Remove', async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }); markdown(body, W.hand.text);
@@ -298,9 +298,10 @@ function commandsRow(p) {
   return settingRow('Commands a model may run by itself', RUNS[now][1], dropdown('Commands a model may run by itself', Object.entries(RUNS).map(([k, [name]]) => [k, name]), now, async v => { await remai.setCommands(p.id, v); loadProjects(); }));
 }
 function settingsPart(p) {
-  const group = (title, more, ...rows) => { const g = el('section', 'group'), box = el('div', 'settings'); box.append(...rows); g.append(el('h3', '', title), box); g.keep = JSON.stringify([title, p, S.models.map(m => m.name), more]); return g; };
+  const group = (title, more, ...rows) => { const g = el('section', 'group'), box = el('div', 'settings'); box.append(...rows.filter(Boolean)); g.append(el('h3', '', title), box); g.keep = JSON.stringify([title, p, S.models.map(m => m.name), more]); return g; };
   return [group('Claude settings', [W.use, W.noClaude], claudeSwitch(p), claudeLine(p)),
     group('Project settings', null, modelsPart(p), rulesPart(p),
+      p.linked && settingRow('Claude hears you here', 'A message that names Claude reaches Claude Code in this folder, also while it works, and wakes a session that is open. That uses your Claude plan.', toggle(!!p.hears, 'Claude hears you here', async on => { try { await remai.hear(p.id, on); } catch (e) { W.problem = clearError(e); } loadProjects(); })),
       settingRow('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. You can do that on the page of the project.', removeButtonOf(p, 'chip'))),
     group('What models may do', null,
       settingRow('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),

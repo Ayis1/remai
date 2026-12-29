@@ -149,7 +149,7 @@ summary { cursor: pointer; list-style: none; }
 select::picker-icon { margin-left: auto; } .may.rules > summary::after { position: absolute; right: var(--space-10); top: 50%; }
 details[open] > summary::after, select:open::picker-icon { margin-top: var(--space-1); rotate: 225deg; }
 .tag { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; padding: 1px var(--space-4); border-radius: var(--round); background: var(--sunken); color: var(--soft); font-size: var(--size-xs); font-weight: var(--weight); letter-spacing: 0; line-height: var(--lead-loose); white-space: nowrap; } .tag .i { width: var(--icon-s); height: var(--icon-s); }
-.tag.good { background: var(--good-soft); color: var(--good); } .tag.own { background: var(--accent-soft); color: var(--accent); }
+.tag.good { background: var(--good-soft); color: var(--good); } .tag.own { background: var(--accent-soft); color: var(--accent); } .tag.soon { background: var(--glow-soft); color: var(--warn); }
 /* Under way: yellow, with a light that runs over it and a sign that beats */
 .tag.fits-now { background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--glow) 45%, transparent) 50%, transparent 65%) 100% 0 / 300% 100%, var(--glow-soft); color: var(--warn); animation: shine 2.2s linear infinite; } .tag.fits-now .i { animation: beat 1.1s ease-in-out infinite; } @keyframes beat { 50% { scale: 1.22; } }
 .mark { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--round); background: var(--sunken); color: var(--soft); } .mark .i { width: var(--icon-s); height: var(--icon-s); stroke-width: 3; }

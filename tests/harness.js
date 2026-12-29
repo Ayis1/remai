@@ -33,7 +33,7 @@ function harness(extraEnv = {}) {
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
   };
-  h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true }); console.log('all passed'); process.exit(0); })
+  h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); console.log('all passed'); process.exit(0); })
     .catch(async e => { console.error('FAILED', e, h.problems); try { console.error('Jobs that ended early:', fs.readFileSync(path.join(data, 'errors.txt'), 'utf8')); } catch { /* none did */ } console.error((await h.page.evaluate(() => (document.querySelector('dialog[open]') || document.body).innerText).catch(() => '')).slice(0, 700)); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
   return h;
 }

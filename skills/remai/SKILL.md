@@ -5,10 +5,11 @@ description: What RemAI is, what it can and cannot do, and where everything is i
 
 # RemAI
 
-RemAI is a desktop app for Windows. It runs open language models on the user's own graphics card, through a program called Ollama. It does two things:
+RemAI is a desktop app for Windows. It runs open language models on the user's own graphics card, through a program called Ollama. It does three things:
 
 1. **Chat.** The user talks to a local model, alone or about a project.
-2. **Work for Claude.** Claude, Anthropic's assistant, runs in the cloud and costs tokens. Through RemAI it can hand work to the local models, which cost nothing. It is never the other way round: RemAI cannot give work to Claude. See the skill `working-with-claude`.
+2. **Work for Claude.** Claude, Anthropic's assistant, runs in the cloud and costs tokens. Through RemAI it can hand work to the local models, which cost nothing.
+3. **A way to reach Claude.** The user can pick Claude to answer in a chat, or name Claude in a chat about a project, and Claude Code hears of it. See the skill `working-with-claude`.
 
 Nothing is sent anywhere, except what a web search, a connector, a download or a chat shared with Claude needs.
 
@@ -18,9 +19,9 @@ Under the message box:
 
 - **Plus**: adds files or pictures. Only some models can see pictures.
 - **Think**: how much the model thinks before it answers. Only for models that can.
-- **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat.
+- **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat when the project is connected to Claude.
 - **Plan**: the model looks and writes a plan first, and changes nothing until the user presses Go ahead. It works with and without a project.
-- **The name of the model**: switches the model, and leads to the settings of each and to more models.
+- **The name of the model**: switches the model, and leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
 
 The model searches the web by itself when a question needs it. There is no button for that. It can be switched off under Connectors and skills.
 
@@ -38,6 +39,8 @@ Not possible: running Python or other programs in the split screen. In a project
 
 A project is a folder on the PC. The plus next to Projects in the sidebar adds one. The page of a project has:
 
+- **Ask Claude**: a chat in which Claude answers.
+- **Connect Claude**: lets Claude Code hand over work in this folder, and hear the user when they name Claude in a chat here. It goes away once it is done.
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
 - **Settings**, a button at the top right of the page: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
 

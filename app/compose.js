@@ -19,13 +19,13 @@ async function attach(files) {
   if (wrong.length) notice([...new Set(wrong)].join(' '));
 }
 function drawHeld() {
-  const list = attached(), blind = list.some(x => x.data) && S.model && S.models.find(m => m.name === S.model)?.sees === false;
+  const list = attached(), blind = list.some(x => x.data) && S.model && (asksClaude() || S.models.find(m => m.name === S.model)?.sees === false);
   $('held').hidden = !list.length;
   $('held').replaceChildren(...list.map(x => {
     const n = el('span', 'one' + (x.data ? ' picture' : '')); if (x.reading) n.append(alive()); else if (x.data) { const i = el('img'); i.alt = x.name; i.src = 'data:image/jpeg;base64,' + x.data; n.append(i); }
     n.append(el('b', '', x.name)); if (x.text) n.append(el('small', '', `about ${fmt.n(Math.round(x.text.length / 3.2))} tokens`)); n.title = x.name;
     n.append(iconButton('close', `Take out ${x.name}`, () => { setHeld(S.id, attached().filter(y => y !== x)); $('input').focus(); })); return n;
-  }), ...(blind ? [el('small', 'bad', `${S.model} cannot see pictures. Pick a model that can.`)] : []));
+  }), ...(blind ? [el('small', 'bad', `${S.model} cannot see pictures here. Pick a model that can.`)] : []));
 }
 $('attach').onclick = () => $('files').click();
 $('files').onchange = async () => { const list = [...$('files').files]; await attach(list); $('files').value = ''; $('input').focus(); };

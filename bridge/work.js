@@ -55,7 +55,7 @@ async function prepare(jobs, wish) {
   if (wish.tools === 'web') return { edits: null, rounds: [wish], context: await jobs.memory(model, wish.memory), model, names, files: 0, given: null };
   const project = jobs.projects.add(jobs.from.folder); if (!project) throw new Error('This works on a project, and Claude is not working in one now.');
   const home = fs.realpathSync(project.folder);
-  if (!jobs.shared.roots().some(r => home === r || home.startsWith(r + path.sep))) throw new Error(`The user has not shared ${project.folder} with RemAI yet. They can add it in RemAI with the plus next to Claude's projects.`);
+  if (!jobs.shared.roots().some(r => home === r || home.startsWith(r + path.sep))) throw new Error(`The user has not shared ${project.folder} with RemAI yet. They can add it in RemAI with the plus next to Projects.`);
   const rules = jobs.rules(), given = rules.give([], wish.topics || []), steps = stepsOf(wish);
   if (wish.tools === 'work') {
     if (project.edit === false) throw new Error(`The user switched off file changes for ${project.name} in RemAI.`);
@@ -91,9 +91,9 @@ class Work {
     if (job.stalled && !job.stopped) {
       await jobs.ollama.unload([state.model]); Object.assign(job, { stalled: false, since: Date.now(), count: -1 });
       const small = jobs.defaultModel('general', this.names) || this.names[0], fits = small !== state.model && (await jobs.ollama.capabilities(small)).includes('tools');
-      if (!fits) throw new Error('The model got stuck, probably because the PC\'s memory is full. Try later.');
-      this.swapped = `${state.model} got stuck, probably because the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await once();
-      if (job.stalled) { await jobs.ollama.unload([small]); throw new Error('The model got stuck, probably because the PC\'s memory is full. Try later.'); }
+      if (!fits) throw new Error('The model got stuck, probably because another program uses the graphics card or the PC\'s memory is full. Try later.');
+      this.swapped = `${state.model} got stuck, probably because another program uses the graphics card or the PC's memory is full, so ${small} did the rest`; state.model = small; reply = await once();
+      if (job.stalled) { await jobs.ollama.unload([small]); throw new Error('The model got stuck, probably because another program uses the graphics card or the PC\'s memory is full. Try later.'); }
     }
     if (reply.error) throw new Error(reply.error);
     return reply;

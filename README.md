@@ -63,7 +63,9 @@ For Claude, which uses RemAI as a harness for the models on this PC:
 - **Work at set times**: a review of what is new, a question or a goal, on the days and at the time you choose, for example at night. Set it up with "Start or schedule work" on the project's page, under "Repeat"; it is listed there and in the queue. Windows starts it, so the app can be closed, and it can wake the PC. The next Claude session in that project is told that it is there.
 - **Tidy up after a change**: when you name the project's own formatter (Prettier, clang-format and so on), it runs on what a model changed, before the check. Only what it does around the changed lines is kept.
 - **Each change by itself**: on a job and in a chat you keep or undo a change file by file and block by block, and put it back again. In a file somebody changed since, only that place is touched, and only when it is still as the job left it. Claude is told what you undid.
-- **Both ways**: a chat about a project is shared with Claude, and so is work you start in RemAI. The next Claude session in that project is told what was done and which files changed, and decides what goes into git. Claude can leave a handover, which every chat in the project starts from.
+- **Claude hears you**: name Claude in a chat about a project, and Claude Code gets the message there: an open session wakes up, one that works gets it at the end of its turn, and otherwise the next one that starts gets it first. It answers in the same chat (`answer_chat`). The top of the chat says what really happened: waiting, got it, read it, answered, or not connected. "Connect Claude" on the project's page sets this up, with a small program that Claude Code runs by itself (`bridge/hear.js`), and it can be switched off under Settings there.
+- **Both ways**: a chat about a project is shared with Claude, and so is work you start in RemAI. Claude is told once what was done and which files changed, and decides what goes into git. Claude can leave a handover, which every chat in the project starts from.
+- **Claude Desktop, the Chat tab**: "Connect" under Connectors and skills adds RemAI there. Its chats have no folder, so they name the project they are about.
 
 For you, as a chat app:
 
@@ -73,6 +75,7 @@ For you, as a chat app:
 - **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
 - **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
 - **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
+- **Claude in a chat**: pick Claude next to the send button, or press "Ask Claude" on a project's page, and your own Claude Code answers there, with the tools of the project and up to the part of your limit you allow. The next message can go to a local model again, which knows what Claude said.
 - **Claude first, then local**: "Prioritise Claude limit" under Settings on a project's page lets your own Claude Code do the goals you start in RemAI, until a part of your limit that you choose there is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
 - **Watch it write**: while a model writes code for a tool, such as an app, you see the lines as they come and can fold all of it out. Not in jobs, which leave the tokens out to be faster.
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
@@ -94,6 +97,9 @@ For you, as a chat app:
 
 ## What it cannot do yet
 
+- Claude can be woken up only where a session of Claude Code is open in the project, is not older than the connection, and is not a one-off `claude -p`. After six hours without a word it is not woken any more, and gets the message with your next one. The Chat tab of Claude Desktop cannot be woken at all: it gets your message when it next uses RemAI.
+- Whether Claude answers is up to Claude. In tests with the real one it always did, but the top of the chat says when it has not.
+- When you pick Claude in a chat it does not see pictures, and it starts anew each time with what was said before, up to about 40,000 characters.
 - "Prioritise Claude limit" is only for goals started in RemAI, never for questions or for work Claude itself gave. How much of the limit is used comes from a line Claude Code prints that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
 - The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
 - One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
@@ -141,7 +147,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/web.js`: RemAI's own search: pace, memory of what was found, whether it fits. `lib/browser.js`, `reader.js`: the hidden browser, a second RemAI without a window. `lib/filter.js`: the only way out for it, public addresses only. `lib/scout.js`: the tools of a job for the web.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
 - `lib/about.js`: what every model is told about RemAI. `skills/`: the skills that come with it. `lib/extras.js`: finding and adding skills and connectors from a chat, with `lib/pasted.js` for setups you paste.
-- `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last.
+- `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last. `bridge/hear.js`: what Claude Code runs by itself to hear the user, set up in `.claude/settings.local.json` of the project by `lib/projects.js`. `lib/desktop.js`: the connection in the settings of Claude Desktop. Claude's answers are left in `%APPDATA%\RemAI\answers`, and the app puts them into the chat.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
 - `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/begin.js`: the first steps. `app/writing.js`: a request for a tool while the model writes it.
@@ -196,7 +202,7 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 
 - `edit_file` changes files in a chat about a project. It does not ask, follows the rules of `lib/edits.js`, and can be undone. The switch on the project's page takes it away.
 
-Tests: `tests/look.js` keeps the rules of the look: no token in a token, no value written outside of the tokens, no part made by hand that is a component, and a story for each. `tests/claude.js` covers Claude first, and `tests/begin.js` the first steps. `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+Tests: `tests/look.js` keeps the rules of the look: no token in a token, no value written outside of the tokens, no part made by hand that is a component, and a story for each. `tests/both.js` goes both ways between RemAI and Claude, and `tests/real-claude.js` does it with the real Claude Code, on your plan. `tests/claude.js` covers Claude first, and `tests/begin.js` the first steps. `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
 
 ## Working in Unreal
 

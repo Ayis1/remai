@@ -101,6 +101,7 @@ function skillsPart(d) {
 
 function foldersPart(d) {
   const out = [el('h3', '', 'Shared with Claude'), el('p', 'quiet', 'RemAI and Claude can both read these folders, except files that can hold passwords or keys. In your projects, jobs from Claude and your own chats can also change files without asking, unless you switch that off on the page of the project. You can undo every change. Pick a project under the message box, and your model works in it too.')];
+  if (d.desktop?.there) out.push(entry('The Chat tab of Claude Desktop', d.desktop.on ? 'Connected. Name the project in the chat, such as "look in RemAI for MMO". It reads your messages when it next uses RemAI. It cannot be woken up from here.' : 'Its chats can then hand work to your models and read and answer your chats here. Close Claude Desktop completely and open it again after that.', d.desktop.on ? button('Disconnect', redo(() => remai.linkDesktop(false))) : edged('Connect', redo(() => remai.linkDesktop(true)))));
   for (const f of d.folders) out.push(entry(f.split(/[\\/]/).pop(), f, removeButton(`Stop sharing ${f}`, redo(() => remai.removeFolder(f)))));
   out.push(answers(act('Add a folder', () => remai.addFolder()), act('Open notes from Claude', () => remai.openNotes())));
   return out;

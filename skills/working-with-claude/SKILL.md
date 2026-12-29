@@ -9,7 +9,7 @@ Claude is a stronger model in the cloud, and the user pays for it in tokens. Rem
 
 ## From Claude to RemAI
 
-Claude gets RemAI as a connector. On the page of a project, "Connect Claude" sets that up. Claude can then:
+Claude gets RemAI as a connector. On the page of a project, "Connect Claude" sets that up. A session that was open before has to be started again once. Claude can then:
 
 - hand over reading and summing up, reviews, a search in the project or on the web, exact edits, or a goal that a test can judge
 - follow, correct and stop those jobs, and say how good they were
@@ -18,9 +18,19 @@ Claude gets RemAI as a connector. On the page of a project, "Connect Claude" set
 
 ## From RemAI to Claude
 
+There are two ways, and the user picks one:
+
+1. **Claude answers here, now.** The user picks **Claude** in the list of models next to the send button, or presses **Ask Claude** on the page of a project. Their own Claude Code answers in the chat, with the same tools a local model has here. It uses their Claude plan, up to the part of the limit set for the project.
+2. **Claude Code hears of it.** In a chat about a project that is connected, the user names Claude in a message. A session of Claude Code in that folder gets the message: an open one wakes up, one that works gets it at the end of its turn, and otherwise the next one that starts gets it first. It answers in the same chat.
+
+The top of the chat says how it stands: waiting for Claude, Claude got your message, Claude read it, Claude answered, or that Claude is not connected here.
+
+Also:
+
 - A new chat in a project is shared with Claude. The user can stop that in the menu of the chat. A chat without a project stays private until the user shares it.
-- At the start of its next session in that project, Claude is told which chats and work are new, reads them, and looks at the changed files.
+- Work that does not name Claude is only mentioned to Claude, once, with the files that changed.
 - A local model can read the end of Claude's latest conversations in the project with `claude_progress`. That works also when the user has no Claude tokens left, because it only reads files on this PC.
+- The Chat tab of Claude Desktop is connected under Connectors and skills. It has no folder, so the user names the project there. It hears of messages only when it uses RemAI.
 
 ## Who decides
 
@@ -35,6 +45,7 @@ Claude and the user have the last word on what goes into git. Local models chang
 
 ## What RemAI cannot do with Claude
 
-- It cannot start Claude, send it a message or spend its tokens. Claude hears of new work when the user opens it in that project.
+- A local model cannot ask Claude by itself. Only the user can, in the two ways above.
+- It cannot wake Claude when no session is open in the project, or when the session is older than the connection.
 - It does not see Claude chats on claude.ai, only conversations of Claude Code on this PC.
-- It does not know how many Claude tokens are left.
+- It knows how much of the Claude limit is used only from the last answer of Claude that went through RemAI.

@@ -37,7 +37,7 @@ const STORIES = {
     ['Entry', 'entry, cut', 'A thing in a list, and what can be done with it.', () => show(entry('blender', ['http://localhost:9876', cut('A long line is cut, and stands in full in the tooltip. '.repeat(4))], removeButton('Remove', no), toggle(true, 'blender', no)))],
     ['Settings', 'settingRow, fold', 'Rows in one card. What needs more room folds out.', () => { const s = el('div', 'settings'); s.append(settingRow('RemAI may change files here', 'You see every change and can undo it.', toggle(true, 'x', no)), settingRow('Name', 'Optional.', textField('Name', { small: true })), fold('Checks', 'npm test may run after a change', true, no, addLine('Add a command', no)), fold('Project rules', 'None yet', false, no)); return show(s); }],
     ['It asks for something', 'askNote', '', () => show(askNote('Claude asks to run a check here', [el('code', '', 'npm test'), 'It runs after a model changed files.'], edged('No', no), primary('Allow', no)))],
-    ['Tags', 'tag', '', () => show(tag('Backup'), tag('Fitted', 'good', 'check'), tag('Customised', 'own', 'sliders'), tag('Being fitted', 'fits-now', 'cpu'))],
+    ['Tags', 'tag', '', () => show(tag('Backup'), tag('Waiting', 'soon'), tag('Fitted', 'good', 'check'), tag('Customised', 'own', 'sliders'), tag('Being fitted', 'fits-now', 'cpu'))],
     ['How it went', 'mark', 'Not begun, at work, done, did not work.', () => show(mark(), mark('running'), mark('done'), mark('failed'))],
     ['How far', 'bar', '', () => show(bar('How far', 2, 5))],
     ['At work', 'alive, waitLine', '', () => show(alive(), waitLine('Reading src/cart.js'))],

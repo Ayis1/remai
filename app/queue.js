@@ -45,7 +45,7 @@ function timeRow(t, own) {
 }
 // Set up with Start or schedule work in a project. Here is what every project has, once there is any.
 function timesPart(part) {
-  const s = part('At set times', Q.times.map(t => timeRow(t))); s.classList.add('times'); s.firstChild.after(el('p', 'quiet', 'It runs without the app open, as long as you are signed in to Windows. Claude hears about it the next time it works in that project.')); return s;
+  const s = part('At set times', Q.times.map(t => timeRow(t))); s.classList.add('times'); s.firstChild.after(el('p', 'quiet', 'It runs without the app open, as long as you are signed in to Windows. Claude is told the next time you write to it in that project.')); return s;
 }
 /* ---------- Windows messages ---------- */
 function tellPart() {

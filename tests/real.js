@@ -21,7 +21,7 @@ h.run(async () => {
   await finished(LONG);
   assert.ok(await page.locator('.code').count(), 'code block');
   assert.ok(await page.evaluate(() => { const t = P.trace; return t.final && t.tokens.length >= t.final.eval_count - 2; }), 'every token recorded');
-  await page.waitForTimeout(1500);
+  await h.stats(); await page.waitForTimeout(1500);
   await shot('4-stats-dark'); await shot('4-stats-light', 'light');
   step('real reply, thinking and stats');
   await page.click('[data-tab=tokens]');

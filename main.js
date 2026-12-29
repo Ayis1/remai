@@ -19,7 +19,7 @@ const probes = require('./lib/probe');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
-const { Projects, modelFor, KINDS } = require('./lib/projects');
+const { Projects, modelFor, KINDS, bridge } = require('./lib/projects');
 const tuning = require('./lib/tuning');
 const { Fit } = require('./lib/fit');
 const { Rules } = require('./lib/rules');
@@ -37,6 +37,7 @@ const { Times, recent } = require('./lib/times');
 const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
+const desktop = require('./lib/desktop');
 const { Claude } = require('./lib/claude');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress, MINE } = require('./lib/toolbox');
@@ -114,7 +115,7 @@ app.whenReady().then(() => {
     show: m => { if (process.env.REMAI_DATA) return send({ type: 'told', ...m }); if (!Notification.isSupported()) return; const n = new Notification({ title: m.title, body: m.body, icon: path.join(__dirname, 'app', 'icon.ico') }); notes.add(n); n.on('click', () => { notes.delete(n); front(m.id); }); n.on('close', () => notes.delete(n)); n.show(); } });
   tell.start(store.items.values());
   const send = event => { if (win && !win.isDestroyed()) win.webContents.send('event', event); };
-  const emit = event => { send(event); if (event.type === 'done') { const c = store.get(event.id); if (c) tell.reply(c, event.reply); } else if (event.type === 'step') { const c = store.get(event.id); if (c) tell.step(c, event.part); } };
+  const emit = event => { send(event); if (event.type === 'done') { setTimeout(() => receive(), 100); const c = store.get(event.id); if (c) tell.reply(c, event.reply); } else if (event.type === 'step') { const c = store.get(event.id); if (c) tell.step(c, event.part); } };
   const openUrl = url => (process.env.REMAI_DATA ? emit({ type: 'open-url', url }) : shell.openExternal(url)); // tests sign in by themselves
   skills = new Skills(app.getPath('userData'));
   connectors = new Connectors(app.getPath('userData'), {
@@ -139,6 +140,10 @@ app.whenReady().then(() => {
   } };
   const give = async (folder, wish) => { return ask({ give: { folder, wish } }); };
   chats = new Chats(store, ollama, new Toolbox({ store, connectors, skills, shared, search, projects, extras: new Extras({ store, skills, connectors }), apps, stage, servers, give }), emit, { take: o => line.together(o), busy: () => line.busy() }, STALL);
+  // Claude Code hears what the user writes here, and answers into the chat. See lib/feed.js and bridge/hear.js.
+  chats.claude = claude; fs.mkdirSync(path.join(store.root, 'answers'), { recursive: true });
+  const receive = () => { for (const c of chats.receive()) { send({ type: 'outside', chat: c, working: false }); tell.say('done', 'Claude answered', c.title, c.id); } };
+  for (const [dir, does] of [['answers', receive], ['', () => send({ type: 'heard' })]]) { let wait; fs.watch(path.join(store.root, dir), (_e, name) => { if (!dir && !/^(seen|told)\.json$/.test(name || '')) return; clearTimeout(wait); wait = setTimeout(does, 80); }); }
   store.watch(id => chats.running.has(id), chat => { send({ type: 'outside', chat, working: Store.working(chat) }); tell.job(chat, [...store.items.values()].some(c => c.id !== chat.id && /^(waiting|running)$/.test(c.job?.state) && Store.working(c))); });
 
   machine = new Machine(chats.emit);
@@ -166,9 +171,9 @@ app.whenReady().then(() => {
   });
   handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });
   handle('cancelPull', () => ollama.cancelPull());
-  handle('list', () => store.list(projects.list()));
+  handle('list', () => { const seen = feed.seen(store.root), told = feed.told(store.root); return store.list(projects.list()).map(x => (x.job || !x.shared ? x : { ...x, claude: feed.standing(store.root, store.get(x.id), seen, told) })); });
   handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
-    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), usual: usual(p) })); });
+    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), hears: projects.hears(p.folder), usual: usual(p) })); });
   handle('projectModel', (id, kind, name) => projects.setModel(id, kind, name));
   handle('claudeProjects', () => { const have = projects.list(); return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase())); });
   // Adding a project lets Claude and the local model read its folder.
@@ -188,6 +193,10 @@ app.whenReady().then(() => {
   handle('lessons', id => lessons([...store.items.values()].filter(c => c.job), id, rulesOf(id).data.settled));
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
+  handle('hear', (id, on) => { const p = projects.list().find(p => p.id === id); if (p) { projects.hear(p.folder, !!on); projects.save(projects.list().map(x => (x.id === id ? { ...x, deaf: !on } : x))); } });
+  handle('claudeReady', () => claude.check());
+  handle('desktop', () => desktop.state());
+  handle('linkDesktop', on => desktop.link(bridge(), !!on));
   handle('claudeUse', () => claude.state());
   handle('setClaude', async (id, o) => { if (o.on === true) await claude.check(); projects.setClaude(id, o); });
   handle('setCommands', (id, level) => projects.setCommands(id, level));
@@ -275,7 +284,7 @@ app.whenReady().then(() => {
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({ connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !!s.own || !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
+  handle('extras', () => ({ desktop: desktop.state(), connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !!s.own || !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
   handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
@@ -344,5 +353,6 @@ app.whenReady().then(() => {
 
   handle('theme', theme => { nativeTheme.themeSource = theme; store.settings({ theme }); });
 
+  receive(); // what Claude answered while the app was closed
   createWindow();
 });

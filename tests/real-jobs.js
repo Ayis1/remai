@@ -17,6 +17,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'
 const put = (f, t) => { const full = path.join(project, f); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, t); }, text = f => fs.readFileSync(path.join(project, f), 'utf8');
 fs.mkdirSync(data, { recursive: true }); fs.mkdirSync(path.join(project, '.git'), { recursive: true });
 let mine = {}; try { const s = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'RemAI', 'settings.json'), 'utf8')); for (const k of ['model', 'jobModel', 'codeModel', 'auditModel', 'tuning']) if (s[k]) mine[k] = s[k]; } catch { /* the defaults do */ }
+if (process.env.REMAI_MODEL) for (const k of ['model', 'jobModel', 'codeModel', 'auditModel']) mine[k] = process.env.REMAI_MODEL; // one that fits next to other programs
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify(mine)); fs.writeFileSync(path.join(data, 'shared.json'), JSON.stringify({ folders: [project] }));
 const env = { ...process.env, REMAI_DATA: data, REMAI_CLAUDE_HOME: root, CLAUDE_PROJECT_DIR: project, CLAUDE_CODE_SESSION_ID: '' };
 const theirs = new Line(path.join(process.env.APPDATA, 'RemAI')); // the real line: a job here waits for the user's chats, and they for one job

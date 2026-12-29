@@ -55,7 +55,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_web', 'local_work', 'ready_job', 'local_jobs', 'project_rules', 'follow_job', 'shared_chats', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_web', 'local_work', 'ready_job', 'local_jobs', 'project_rules', 'follow_job', 'shared_chats', 'answer_chat', 'share_note']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -78,7 +78,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#home'); await page.click('#add-project'); await page.waitForSelector('#adding .entry');
     assert.match(await page.textContent('#adding'), /website/); assert.ok(!/game/.test(await page.textContent('#adding')), 'offers only what is not there yet');
     await h.shot('17-add-project');
-    await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=Claude can use RemAI in this folder');
+    await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=A session of Claude Code that is already open here');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
     assert.equal(await page.locator('#page header >> text=New chat').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('.to-settings'); await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);

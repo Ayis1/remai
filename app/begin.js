@@ -27,7 +27,7 @@ function drawBegin() {
   }
   const three = step(3, 'chat', 'Say something', 'Ask a question, or pick a project and let the model work in its folder.', '');
   const list = el('ol', 'begin-steps'); list.append(one, two, three);
-  const extra = el('p', 'aside'); extra.append(icon('plug'), el('span', '', 'Do you use Claude Code? Add a project on the left later, and Claude can hand work to your models.'));
+  const extra = el('p', 'aside'); extra.append(icon('plug'), el('span', '', 'Do you use Claude Code? Add a project on the left later and connect it. Claude can then hand work to your models, and answer you here.'));
   box.replaceChildren(el('h2', '', got ? 'One thing left' : 'Let’s get you started'), el('p', 'lead', got ? 'Pick a model to download, and you can start.' : 'Two things to set up, once. After that the models run on your own PC, without an account.'), list, extra);
 }
 function waitingLine(text) { const p = waitLine(text); p.classList.add('hint'); return p; }

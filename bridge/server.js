@@ -7,6 +7,7 @@ const { Jobs } = require('./jobs');
 const { READY, ready } = require('../lib/ready');
 const { unread } = require('../lib/times');
 const feed = require('../lib/feed');
+const { temporary } = require('../lib/projects');
 
 const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
@@ -20,6 +21,15 @@ const MEMORY = { type: 'integer', minimum: 4096, maximum: 262144, description: '
 const COST = { type: 'boolean', description: 'true: do not start, only say how much it would read, about how long it takes, and what is waiting before it' };
 const GOES = { type: 'string', description: 'The number of an earlier job this goes on from. The model gets what was asked and what came of it, and the same files unless you pass others, so say only what is new' };
 const n = v => Math.round(v).toLocaleString('en-US');
+// Claude Desktop's chats have no folder. Then every tool takes the name of a project.
+const NOWHERE = !process.env.CLAUDE_PROJECT_DIR && temporary(process.cwd());
+const home = () => { const p = jobs.projects.at(jobs.from.folder); return p && { ...p, hears: jobs.projects.hears(p.folder) }; };
+// What the user wrote in RemAI and this Claude does not know yet. only: just what waits for an answer.
+const SESSION = jobs.from.session || (NOWHERE ? 'desktop' : `connector ${process.pid}`);
+function mail(only, mark) {
+  const list = feed.mail(jobs.root, feed.lately(jobs.root), NOWHERE ? null : home()?.id || 'none', SESSION).filter(c => !only || c.asked); if (mark) feed.tell(jobs.root, SESSION, list);
+  return list.length ? feed.said(list, NOWHERE ? Object.fromEntries(jobs.projects.list().map(p => [p.id, p.name])) : {}) : '';
+}
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
 function instructions() {
   const out = ['RemAI runs local models on the user\'s PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.',
@@ -27,28 +37,37 @@ function instructions() {
     'Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went. When a larger piece of work stops halfway or the user\'s tokens run low, leave a handover with share_note, so that local models can go on.',
     'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'];
   try {
-    const p = jobs.projects.at(jobs.from.folder), kinds = [['general', 'everyday'], ['code', 'code'], ['audit', 'review']].map(([k, name]) => [name, jobs.defaultModel(k)]).filter(k => k[1]);
+    const p = home(), kinds = [['general', 'everyday'], ['code', 'code'], ['audit', 'review']].map(([k, name]) => [name, jobs.defaultModel(k)]).filter(k => k[1]);
     if (kinds.length) out.push(`Models here: ${kinds.map(([k, m]) => `${k} ${m}`).join(', ')}. The kind of a job picks the model.`);
     if (p) {
       const rules = jobs.rules(), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command);
       if (yes.length) out.push(`Checks the user allows: ${yes.join(', ')}.`);
       const news = unread(jobs.records(), id => { const c = jobs.store.load(id); jobs.store.items.delete(id); return c; }, jobs.from.folder);
-      const chats = feed.news(jobs.root, jobs.sharedChats(), p.id).slice(0, 4);
-      if (chats.length) out.splice(1, 0, `While you were away the user worked here in RemAI: ${chats.map(c => `"${c.title.slice(0, 50)}", chat ${c.id.slice(0, 8)}${c.files.length ? `, ${c.files.length} ${c.files.length === 1 ? 'file' : 'files'} changed` : ''}`).join('; ')}. Read it with shared_chats before you work on. Small models did it and nothing is committed: check the changes, correct them, and decide with the user what goes into git.`);
+      const post = !p.hears && mail(false); if (post) out.splice(1, 0, post.slice(0, 1100)); // with bridge/hear.js Claude is told better, and also later
       if (news.length) out.splice(1, 0, `Done here without you, at a set time or started by the user in RemAI, and not read yet: ${news.map(r => `${r.title.slice(0, 60)}, job ${r.id.slice(0, 8)}${r.error ? ', which failed' : ''}`).join('; ')}. Tell the user in a sentence that it is there, and read it with follow_job when they want it or it matters for what they ask.`);
       if (p.edit === false) out.push('The user switched off local_edit in this project.');
       if (rules && !rules.items.length) out.push('This project has no rules for the local models yet. Before the first job here, draft them with project_rules.');
       else if (rules?.stale().length) out.push('The project rules need a look: call project_rules.');
     }
+    else if (NOWHERE) { out.splice(1, 0, `This conversation has no project folder, so name the project with each tool: ${jobs.projects.list().map(x => x.name).join(', ') || 'the user has none in RemAI yet'}.`); const post = mail(false); if (post) out.splice(2, 0, post.slice(0, 1300)); }
   } catch { /* the rest still holds */ }
   return out.join('\n\n').slice(0, 2000);
 }
+// A folder is shared by the user only. Say so, so that Claude does not go looking for the reason.
+function unshared(e) {
+  if (!/shared folders/.test(e.message)) return ''; const p = home(); if (!p || jobs.shared.folders().some(f => path.resolve(f).toLowerCase() === path.resolve(p.folder).toLowerCase())) return '';
+  return ` The project ${p.name} itself is not shared with RemAI, so no job can read files in it. The user can add it in RemAI: the plus next to Projects, then ${p.folder}.`;
+}
 const server = new McpServer({ name: 'remai', version: '1.0.0' }, { instructions: instructions() });
-const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties, required, additionalProperties: false });
+const PROJECT = { project: { type: 'string', description: 'The name of the project this is for, as the user has it in RemAI' } };
+const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties: { ...properties, ...(NOWHERE ? PROJECT : {}) }, required, additionalProperties: false });
 const object2 = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const tool = (name, config, fn) => server.registerTool(name, config, async (args, ctx) => {
-  try { return { content: [{ type: 'text', text: await fn(args, ctx) }] }; }
-  catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
+const tool = (name, config, fn) => server.registerTool(name, config, async ({ project, ...args }, ctx) => {
+  const work = async () => { try { return { text: await fn(args, ctx) }; } catch (e) { return { text: e.message + unshared(e), isError: true }; } }; let r;
+  if (project) { const all = jobs.projects.list(), p = all.find(p => p.name.toLowerCase() === String(project).trim().toLowerCase()); r = p ? await jobs.in(p.folder, work) : { text: `There is no project called ${project} in RemAI. There are: ${all.map(p => p.name).join(', ') || 'none'}.`, isError: true }; } else r = await work();
+  // Where nothing else tells Claude, a message of the user comes along with whatever Claude asked for.
+  try { if (!/^(answer_chat|shared_chats)$/.test(name) && !home()?.hears) { const post = mail(true, true); if (post) r.text += `\n\n---\n${post}`; } } catch { /* the result is what counts */ }
+  return { content: [{ type: 'text', text: r.text }], ...(r.isError ? { isError: true } : {}) };
 });
 
 const SEES = { type: 'array', items: { type: 'string' }, maxItems: 6, description: 'Pictures to look at, such as a screenshot of a game, an interface or an error: png, jpg, webp, gif or bmp' };
@@ -184,7 +203,7 @@ tool('project_rules', {
   }),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, async a => {
-  const rules = jobs.rules(); if (!rules) throw new Error('Claude is not working in a project now.');
+  const rules = jobs.rules(); if (!rules) throw new Error(NOWHERE ? 'Rules belong to a project. Name it with project.' : 'Claude is not working in a project now.');
   const add = [...(a.add_rules || []).map(text => ({ kind: 'rule', text })), ...(a.add_topics || []).map(t => ({ ...t, kind: 'topic' })), ...(a.add_limits || []).map(text => ({ kind: 'limit', text }))];
   const writes = add.length || a.change?.length || a.remove?.length;
   if (writes && !a.why?.trim()) throw new Error('Say why, in a few words. The user sees it next to the change.');
@@ -290,7 +309,7 @@ tool('shared_chats', {
   inputSchema: object({ id: { type: 'string' }, from: { type: 'integer', minimum: 0, description: 'Character to start at' }, search: { type: 'string' } }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
-  const all = jobs.sharedChats(), was = feed.seen(jobs.root), at = jobs.projects.at(jobs.from.folder)?.id, fresh = c => c.from !== 'claude' && c.project === at && !(was[c.id] >= c.updatedAt);
+  const all = jobs.sharedChats(), was = feed.seen(jobs.root), at = home()?.id, fresh = c => c.from !== 'claude' && c.project === at && !(was[c.id] >= c.updatedAt);
   if (!a.id) {
     const q = (a.search || '').toLowerCase();
     const hit = all.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.content.toLowerCase().includes(q))).slice(0, 30);
@@ -310,6 +329,16 @@ tool('shared_chats', {
 // What a reply changed in files, in a line for each.
 const changes = m => { const l = (m.parts || []).filter(p => p.changes).flatMap(p => p.changes.map(f => `${f.path}${p.undone || f.undone ? ', undone by the user' : f.made ? ' (new)' : ''}`)); return l.length ? `\n[changed: ${[...new Set(l)].join('; ')}]` : ''; };
 
+tool('answer_chat', {
+  title: 'Answer the user in RemAI',
+  description: 'Writes your answer into a chat the user has in RemAI, under your name, where they see it at once. Use it whenever the user wrote to you there, and to say how it went when you worked on something they asked for there. Plain words or Markdown.',
+  inputSchema: object({ chat: { type: 'string', description: 'The number of the chat, as you were told or as shared_chats lists it' }, text: { type: 'string', description: 'What the user reads. Complete, because they may not see this conversation' } }, ['chat', 'text']),
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+}, async a => {
+  const fits = jobs.sharedChats().filter(c => c.from !== 'claude' && /^[0-9a-f-]{8,36}$/.test(a.chat) && c.id.startsWith(a.chat)); if (fits.length !== 1) throw new Error('There is no shared chat of the user with that number. shared_chats lists them.');
+  feed.answer(jobs.root, fits[0].id, a.text); return `The user sees it in the chat "${fits[0].title}".`;
+});
+
 tool('share_note', {
   title: 'Leave something for RemAI',
   description: 'Save text where the user and the local models can read it in RemAI, for example a plan, findings or a status. Returns the path. With handover: true it is the state of this project, for whoever goes on when you cannot: what is done, what comes next in small steps, which files, how to check it, and what to leave to you. Every chat in this project then starts from it. Leave one when a larger piece of work stops halfway, or when the user says their tokens run low.',
@@ -317,7 +346,7 @@ tool('share_note', {
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 }, async a => {
   if (!a.handover) { if (!a.name?.trim()) throw new Error('Give the note a name.'); return jobs.shared.write(a.name, a.text); }
-  const p = jobs.projects.add(jobs.from.folder); if (!p) throw new Error('A handover belongs to a project, and Claude is not working in one now.');
+  const p = jobs.projects.add(jobs.from.folder); if (!p) throw new Error(NOWHERE ? 'A handover belongs to a project. Name it with project.' : 'A handover belongs to a project, and Claude is not working in one now.');
   feed.leave(jobs.root, p, a.text); return a.text.trim() ? `Every chat in ${p.name} starts from this now. It replaces the one before.` : 'The handover is gone.';
 });
 

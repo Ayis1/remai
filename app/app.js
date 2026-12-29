@@ -69,17 +69,32 @@ function updateReply(node, m, writing) {
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : m.enough && m.content ? 'It reached its limit for thinking, and answered from its thoughts so far.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
   note.hidden = !note.textContent;
   const speed = st?.perSecond ?? (m.seconds ? m.tokens / m.seconds : null);
-  actions.lastChild.textContent = [m.model, speed && `${fmt.speed(speed)} tokens/s`, st && `${fmt.n(st.tokens)} tokens`, st && fmt.s(st.totalMs)].filter(Boolean).join(' · ');
+  actions.lastChild.textContent = [m.model, speed && `${fmt.speed(speed)} tokens/s`, st?.tokens != null && `${fmt.n(st.tokens)} tokens`, st && fmt.s(st.totalMs)].filter(Boolean).join(' · ');
 }
 
+// Claude can answer in a chat like a model of this PC. It is the user's own Claude Code, see lib/claude.js.
+const CLAUDE = 'Claude', asksClaude = () => S.model === CLAUDE;
+// Where a chat stands with Claude Code: only what really happened, see lib/feed.js. Returns what it says, its tone and what that means.
+function standing(c) {
+  if (!c?.shared || c.job) return null; const p = W.projects.find(p => p.id === c.project), s = c.claude || {}, at = s.at ? when(s.at) : '';
+  if (s.state === 'answered') return ['Claude answered', 'good', `Claude answered here, ${at}.`];
+  if (p && !p.linked) return ['Claude is not connected here', 'soon', 'Claude Code does not hear of this chat. Connect it on the page of the project, or choose Claude next to the send button to ask it now.'];
+  if (s.state === 'read') return ['Claude read it', 'own', `Claude read this chat, ${at}${s.asked ? ', and has not answered yet' : ''}.`];
+  if (s.state === 'told') return [s.asked ? 'Claude got your message' : 'Claude was told', 'own', `A session of Claude Code got this, ${at}${s.asked ? ', and has not answered yet' : ''}.`];
+  if (s.asked) return ['Waiting for Claude', 'soon', p?.hears ? 'No session of Claude Code took it yet. One that is open in this project wakes up by itself. Otherwise the next one you start gets it first.' : 'Claude Code hears of it when it next starts in this project.'];
+  return ['Shared with Claude', 'own', 'Claude Code can read this chat. Write its name in a message when you want an answer from it.'];
+}
+function drawStanding() {
+  const c = S.chat, tag = $('shared'), s = c && (c.from === 'claude' ? [c.job?.mine ? 'Started by you' : 'Job from Claude', 'own', ''] : standing(S.list.find(x => x.id === c.id && x.shared === !!c.shared) || c));
+  tag.hidden = !c?.shared || !s; if (!s) return; tag.className = 'tag ' + s[1]; tag.textContent = s[0]; tag.title = s[2];
+}
 function showChat() {
   const c = S.chat;
   document.body.classList.toggle('empty', !c && !S.place);
   drawTalk();
   $('page').hidden = !!c || !S.place; $('scroll').hidden = !c; $('dock').hidden = c ? fromClaude() : !!S.place;
   $('title').textContent = c ? c.title : '';
-  $('shared').textContent = c?.from === 'claude' ? c.job?.mine ? 'Started by you' : 'Job from Claude' : 'Shared with Claude';
-  $('shared').hidden = !c?.shared;
+  drawStanding();
   document.title = c ? `${c.title} - RemAI` : 'RemAI';
   drawBegin();
   const nodes = [c && jobCard(c)].filter(Boolean);
@@ -216,6 +231,7 @@ function begin(chat) {
 remai.onEvent(e => {
   if (e.type === 'show') { if (S.id !== e.id) open(e.id); return; }
   if (e.type === 'told') return;
+  if (e.type === 'heard') { refreshList(); return; }
   if (e.type === 'stage' || e.type === 'servers') return stageEvent(e);
   if (e.type === 'fit') { lookAtFits(); return; }
   if (e.type === 'probed') { lookAtProbes(); return; }
@@ -285,7 +301,7 @@ async function refreshList() {
     if (S.id === c.id && S.chat) { live = null; showChat(); }
   }
   if (S.list.some(c => c.job && c.project && !W.projects.some(p => p.id === c.project))) W.projects = await remai.projects(); // Claude opened a new one
-  drawList(); drawPage(); refreshJobCard();
+  drawList(); drawPage(); refreshJobCard(); drawStanding();
   if (!S.chat && S.thread) drawPanel();
   const n = S.list.filter(c => c.job && active(c.job)).length;
   $('count').textContent = n; $('count').hidden = !n;
@@ -357,7 +373,7 @@ function chatMenu(c, row, anchor) {
     if (S.id === c.id) { S.id = null; await go('work'); }
     refreshList();
   }, 'Delete for good?');
-  const share = menuItem(c.shared ? 'Stop sharing' : 'Share with Claude', async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; $('shared').hidden = c.shared; controls(); } }, { pic: 'share' });
+  const share = menuItem(c.shared ? 'Stop sharing' : 'Share with Claude', async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; drawStanding(); controls(); } }, { pic: 'share' });
   share.title = c.shared ? '' : 'Claude can then read this chat. What Claude reads leaves this PC.';
   showMenu(row, anchor, rename, share, del);
 }
@@ -378,10 +394,15 @@ const gb = n => (n / 1e9).toFixed(1) + ' GB';
 
 async function refreshModels() {
   try { S.models = await remai.models(); } catch { S.models = []; }
-  if (!S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
+  if (!asksClaude() && !S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
   controls(); drawModels(); drawPage(); drawHeld();
 }
 
+// Claude is asked only when it is picked, and that is never kept as the usual model.
+async function pickClaude() {
+  const was = S.model; S.model = CLAUDE; $('models').hidden = true; $('notice').hidden = true; $('input').focus(); controls(); drawHeld();
+  try { await remai.claudeReady(); } catch (e) { if (asksClaude()) { S.model = was === CLAUDE ? S.models[0]?.name || null : was; notice(clearError(e)); controls(); } }
+}
 function pick(name) {
   $('models').hidden = true;
   $('input').focus();
@@ -413,6 +434,8 @@ function drawModels() {
     const words = el('div', 'words'), link = fitLink(m, () => openShop(m.name, false, true)); words.append(b, ...(link ? [link] : [])); row.append(words, set);
     return row;
   });
+  { const row = el('div', 'pickrow' + (asksClaude() ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), words = el('div', 'words'); if (asksClaude()) b.setAttribute('aria-current', 'true');
+    name.append(el('b', '', CLAUDE)); label.append(name, el('small', '', 'Your own Claude Code, on your Claude plan. In the cloud')); b.append(label); words.append(b); row.append(words); row.onclick = pickClaude; out.push(row); }
   if (S.models.some(m => m.loaded)) {
     out.push(el('hr'), menuItem('Free the graphics memory', async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); }, { under: 'The next message loads the model again.' }));
   }
@@ -431,6 +454,9 @@ async function download(name) {
 }
 
 /* ---------- Composer ---------- */
+const callsClaude = text => /\bclaude\b/i.test(text);
+// Who hears a message that names Claude, said before it is sent.
+function heardBy(id) { const p = W.projects.find(p => p.id === id); return p?.linked ? `Claude Code gets it too${p.hears ? '' : ' when it next starts in this project'}. To have Claude answer here now, choose it next to the send button.` : 'To ask Claude, choose it next to the send button.'; }
 function controls() {
   const busy = S.busy.has(S.id);
   $('send').classList.toggle('stop', busy);
@@ -439,7 +465,7 @@ function controls() {
   $('send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
   $('model-name').textContent = S.model || 'Choose a model';
   $('ready').className = P.loading?.model === S.model ? 'loading' : S.models.find(m => m.name === S.model)?.loaded ? 'on' : '';
-  $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
+  $('ready').hidden = asksClaude(); $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !S.models.find(m => m.name === S.model)?.thinking;
   const thinker = S.models.find(m => m.name === S.model), level = levelOf(thinker);
@@ -450,7 +476,8 @@ function controls() {
   $('plan').setAttribute('aria-pressed', S.plan); const online = tools && !S.defaults.noWeb;
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
   offerStage();
-  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.chat ? S.chat.shared ? 'Claude can read this chat.' : '' : at ? 'Claude can read chats about a project.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
+  if (asksClaude()) $('foot').textContent = `Claude answers here, on your Claude plan. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`; else
+  $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.model && callsClaude($('input').value) ? `This goes to ${S.model}. ${heardBy(S.chat ? S.chat.project : S.project)}` : W.projects.find(p => p.id === (S.chat ? S.chat.project : S.project))?.linked ? 'Name Claude in a message, and Claude Code gets it.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
 const clock = t => new Date(t).toLocaleString([], { ...(t - Date.now() > 12 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
