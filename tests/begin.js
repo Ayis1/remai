@@ -47,7 +47,7 @@ const server = http.createServer(async (req, res) => {
 
     fs.writeFileSync(path.join(dir, 'auth.json'), '{"loggedIn":false}'); await page.click('.claude-first'); await page.waitForSelector('#page .bad >> text=Claude Code is not signed in'); assert.equal(await page.getAttribute('.claude-first', 'aria-checked'), 'false'); fs.rmSync(path.join(dir, 'auth.json'));
     fs.writeFileSync(path.join(h.data, 'claude.json'), JSON.stringify({ at: Date.now(), windows: { five_hour: { used: 0.26, resets: Date.now() + 36e5 }, seven_day: { used: 0.43, resets: Date.now() + 2e8 } } }));
-    await page.click('.claude-first'); await page.waitForSelector('.claude-line .use'); assert.match(await page.textContent('.claude-line'), /goes to Claude first.*5 hours26%This week43%/s); await h.shot('107-claude'); await h.shot('107-claude-light', 'light');
+    await page.click('.claude-first'); await page.waitForSelector('.claude-line .use'); assert.match(await page.textContent('.claude-line'), /goes to Claude first.*5 hours26%This week43%/s); assert.ok(await page.$$eval('.claude-line select', l => l.every(s => s.offsetWidth > 140 && s.scrollWidth <= s.clientWidth)), 'the choices fit in their boxes'); await h.shot('107-claude'); await h.shot('107-claude-light', 'light');
     await page.selectOption('.claude-line [aria-label^=How]', '80'); await page.selectOption('.claude-line [aria-label^=Which]', 'sonnet'); await until(async () => { const c = (await remai.projects())[0].claude; return c.on && c.limit === 80 && c.model === 'sonnet'; }); await page.click('.claude-first'); await until(() => !document.querySelector('.claude-line'));
     step('Claude first can be switched on, and shows how much of the limit is used');
 
