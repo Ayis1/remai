@@ -1,5 +1,6 @@
 /* Only the page around the stories. The components bring their own look from app/components.css. */
 body { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+#root { display: contents; }
 #index { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); overflow-y: auto; padding: var(--space-10); border-right: 1px solid var(--line); }
 #index h1 { margin: 0 0 var(--space-4); font-size: var(--size-xl); letter-spacing: var(--closer); }
 #index h2 { margin: var(--space-8) 0 0; font-size: var(--size-s); font-weight: var(--weight); color: var(--soft); }

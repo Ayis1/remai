@@ -66,7 +66,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(await page.locator('#panel').isHidden() && await page.locator('#peek').isHidden(), 'no stats without a chat'); await page.keyboard.press('Control+i'); await page.keyboard.press('Control+2'); assert.equal(await page.textContent('#model-name'), 'alpha:1b');
     await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
     const chevron = () => page.locator('#model').evaluate(b => b.querySelector('.down').getBoundingClientRect().y - b.getBoundingClientRect().y), still = await chevron();
-    await page.hover('#model'); await wait(500); assert.ok(Math.abs(await chevron() - still) < 0.1, 'the chevron rises with its button'); await page.mouse.move(0, 0);
+    await page.hover('#model'); await wait(500); { const now = await chevron(); assert.ok(Math.abs(now - still) < 0.1, `the chevron rises with its button, ${still} to ${now}`); }; await page.mouse.move(0, 0);
     models.push('delta:4b', 'epsilon:5b', 'zeta:6b'); // more models than fit above the field
     for (const [w, tall] of [[1100, 775], [1360, 800], [700, 440], [1360, 1000]]) {
       await h.app.evaluate(({ BrowserWindow }, [w, tall]) => BrowserWindow.getAllWindows()[0].setSize(w, tall), [w, tall]); await wait(300); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 7); await wait(250);
@@ -158,7 +158,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.locator('.item > button:first-child').first().click();
     await page.click('[data-tab=tokens]');
     await until(() => document.querySelectorAll('.tok').length > 30);
-    const live = await page.evaluate(() => [P.trace.tokens.length, live.message.thinking.split(/ /).length - 1]);
+    const live = await page.evaluate(() => { const s = app.get(); return [s.trace.tokens.length, s.chat.messages.at(-1).thinking.split(/ /).length - 1]; });
     assert.ok(Math.abs(live[0] - live[1]) <= 1, `no lost or doubled tokens: ${live}`);
     await page.keyboard.press('Escape');
     await finished();

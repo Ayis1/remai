@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await page.textContent('.user'), /Claudea\.cppb\.cppList the fruit/); assert.match(await page.textContent('#shared'), /Job from Claude/);
     assert.ok(await page.locator('#panel').isHidden()); await h.stats(); await until(() => /Read by the model1,000/.test(document.querySelector('#panel-body').textContent));
     assert.ok(await page.locator('#dock').isHidden() && !await page.locator('#thread [data-act=edit], #thread [data-act=retry]').count(), 'work from Claude is only watched');
-    assert.match(await page.textContent('#panel-body'), /^tool:1bWrote this reply/); assert.equal(await page.evaluate(() => remai.send({ id: S.id, text: 'x', model: 'tool:1b' })), null);
+    assert.match(await page.textContent('#panel-body'), /^tool:1bWrote this reply/); assert.equal(await page.evaluate(() => remai.send({ id: app.get().id, text: 'x', model: 'tool:1b' })), null);
     await h.shot('14-job');
     assert.match(await page.textContent('.jobcard'), /Work›game›Fix the "jump"Done · Auditing · tool:1b · 1,000 tokens read · 3 written/);
     step('a job from Claude is filed under its project and thread');
@@ -90,7 +90,7 @@ server.listen(0, '127.0.0.1', () => {
     // Its jobs stay, and it comes back with the next one
     await rows.nth(0).click({ button: 'right' }); await page.click('#ctx button'); await page.click('#ctx button'); await until(() => !document.querySelector('#list .project') && /Work from Claude.*Fruit/.test(document.querySelector('#page').textContent));
     await use('local_job', { task: 'x', kind: 'general', title: 'Back again', thread: 'Fix the "jump"' }); await until(() => /game/.test(document.querySelector('#list .project')?.textContent || '')); await page.click('#list .project'); await page.waitForSelector('.sub');
-    assert.equal(await page.evaluate(() => S.list.filter(c => c.job?.project).length), 2, 'with all its jobs');
+    assert.equal(await page.evaluate(() => app.get().list.filter(c => c.job?.project).length), 2, 'with all its jobs');
     step('adds other projects from Claude, connects them, and takes them off the list by page or menu');
 
     r = await use('local_job', { task: 'One by one', kind: 'general', title: 'Each', thread: 'Second thing', files: ['src/*.cpp'], each: true });
@@ -110,7 +110,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await use('follow_job', { job: id[1], show: 'changes', from: +id[2] }), /w2999/);
     step('long results stay on the PC until asked for');
 
-    const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' }); await until(() => S.list.some(c => c.title === 'Slow one' && c.job?.state === 'running'));
+    const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' }); await until(() => app.get().list.some(c => c.title === 'Slow one' && c.job?.state === 'running'));
     const queued = use('local_job', { task: 'quick', title: 'Next one', kind: 'general' });
     await page.click('#home'); await until(() => /Now.*Slow one.*Working.*Next one.*Waiting for its turn/.test(document.querySelector('.now')?.textContent || ''));
     // The job before may still be ending.

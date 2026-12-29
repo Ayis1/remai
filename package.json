@@ -6,8 +6,10 @@
   "main": "main.js",
   "private": true,
   "scripts": {
-    "start": "electron .",
-    "storybook": "electron stories/open.js",
+    "interface": "vite build",
+    "start": "npm run interface && electron .",
+    "storybook": "storybook dev -p 6006",
+    "types": "tsc --noEmit",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
     "update": "node tools/update.mjs",
@@ -24,7 +26,17 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
+    "@storybook/react-vite": "^11.1.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^11.1.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "zustand": "^5.1.1"
   }
 }

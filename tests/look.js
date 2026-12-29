@@ -1,6 +1,6 @@
 // The rules of the look: a token is a plain value and never uses another token, everything that is used exists,
 // and colours, letters, corners and shadows are written as values in one place only. The parts of the interface
-// are made by app/components.js only, and each of them has a story that can be drawn, in light and in dark.
+// are made in app/components only, and each of them has a story that can be drawn, in light and in dark.
 // Usage: node tests/look.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const app = path.join(__dirname, '..', 'app'), read = f => fs.readFileSync(path.join(app, f), 'utf8').replace(/\/\*[^]*?\*\//g, '');
@@ -12,8 +12,8 @@ assert.deepEqual(names(light), names(dark), 'light and dark have the same tokens
 const all = new Set([...names(plain), ...names(light)]); assert.equal(all.size, names(plain).length + names(light).length, 'every token has one name');
 console.log(`ok - ${all.size} tokens, none of them uses another`);
 
-const code = sheets.map(([, s]) => s).join('\n'), scripts = fs.readdirSync(app).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(app, f), 'utf8')).join('\n');
-const own = new Set([...names(code), ...[...scripts.matchAll(/setProperty\('(--[\w-]+)'/g)].map(m => m[1]), ...[...code.matchAll(/@property (--[\w-]+)/g)].map(m => m[1])]);
+const code = sheets.map(([, s]) => s).join('\n'), sources = fs.readdirSync(app, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.tsx?$/.test(f)).map(f => [f, fs.readFileSync(path.join(app, f), 'utf8')]), scripts = sources.map(([, s]) => s).join('\n');
+const own = new Set([...names(code), ...[...scripts.matchAll(/(?:setProperty\(|[{,] )'(--[\w-]+)'/g)].map(m => m[1]), ...[...code.matchAll(/@property (--[\w-]+)/g)].map(m => m[1])]);
 for (const [, n] of code.matchAll(/var\((--[\w-]+)/g)) assert.ok(all.has(n) || own.has(n), `${n} is used, and is no token`);
 for (const n of all) assert.ok(code.includes(`var(${n})`), `${n} is a token nobody uses`);
 console.log('ok - every token that is used exists, and every token is used');
@@ -26,23 +26,20 @@ for (const [file, s] of sheets) for (const line of s.split('\n')) {
 }
 console.log('ok - colours, letters, corners and room come from tokens');
 
-// Made by hand somewhere else is made twice
-const made = fs.readFileSync(path.join(app, 'components.js'), 'utf8');
-for (const f of fs.readdirSync(app).filter(f => f.endsWith('.js') && f !== 'components.js')) fs.readFileSync(path.join(app, f), 'utf8').split('\n').forEach((l, i) => {
-  const hand = /el\('(?:select|textarea|progress|dialog)'|el\('button', '(?:btn|chip|icon|switch|link)\b|'role', '(?:switch|menuitemradio)'|el\('\w+', '(?:may asked|wait'|tag|path'|mark\b|answers')|const el =/.exec(l);
-  if (hand && !(f === 'app.js' && /'rewrite'/.test(l))) assert.fail(`${f}:${i + 1} makes ${hand[0]} by hand. Use app/components.js.`);
+// Made by hand somewhere else is made twice. The message box is the only one of its kind, and makes its own buttons.
+const made = sources.filter(([f]) => f.startsWith('components/'));
+for (const [f, text] of sources) if (!f.startsWith('components/') && f !== 'screens/chat/Composer.tsx') text.split('\n').forEach((l, i) => {
+  const hand = /<(?:select|textarea|progress|dialog)\b|<button[^>]*className="(?:btn|chip|icon|switch|link)\b|role="(?:switch|menuitemradio)"|className="(?:may asked|wait|tag|path|mark|answers)[ "]|<svg className="i /.exec(l);
+  if (hand) assert.fail(`${f}:${i + 1} makes ${hand[0]} by hand. Use app/components.`);
 });
 console.log('ok - no part of the interface is made by hand a second time');
 
 (async () => {
-  const stories = fs.readFileSync(path.join(__dirname, '..', 'stories', 'stories.js'), 'utf8'), told = new Set([...stories.matchAll(/^    \['[^']+', '([^']*)'/gm)].flatMap(m => m[1].split(', ')));
-  const parts = [...made.matchAll(/^(?:const (\w+) = (?:\(|\w+ =>)|function (\w+)\()/gm)].map(m => m[1] || m[2]).filter(n => !['el', 'lines'].includes(n));
-  assert.deepEqual(parts.filter(n => !told.has(n)), [], 'every component has a story'); assert.deepEqual([...told].filter(n => n && !parts.includes(n)), [], 'every story is about a component');
-  { // An icon that is not drawn anywhere leaves a gap in its button.
-    const dir = path.join(__dirname, '..', 'app'), all = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), there = new Set([.../const ICONS = \{([\s\S]*?)\n?\r?\n\};/.exec(all)[1].matchAll(/^\s*(\w+): '/gm)].map(m => m[1]));
-    assert.deepEqual([...new Set([...all.matchAll(/(?:\bpic: |\bicon\(|\biconButton\(|\bemptyState\()'(\w+)'/g)].map(m => m[1]))].filter(n => !there.has(n)), [], 'every icon that is used is drawn');
-  }
-  const { _electron } = require('playwright-core'), it = await _electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..', 'stories', 'open.js'), '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'], env: { ...process.env, REMAI_UNSEEN: '1' } }), wrong = [];
+  const dir = path.join(__dirname, '..', 'stories'), stories = fs.readdirSync(dir).filter(f => f.endsWith('.stories.tsx')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), told = new Set([...stories.matchAll(/\bof: \[([^\]]*)\]/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])));
+  const parts = made.flatMap(([, text]) => [...text.matchAll(/^export (?:function|const) ([A-Z][a-z]\w*)/gm)].map(m => m[1]));
+  assert.ok(parts.length > 30, `${parts.length} components`); assert.deepEqual(parts.filter(n => !told.has(n)), [], 'every component has a story'); assert.deepEqual([...told].filter(n => !parts.includes(n)), [], 'every story is about a component');
+  // That an icon exists is checked by the types: npm run types
+  const { _electron } = require('playwright-core'), it = await _electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, 'stories.js'), '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'], env: { ...process.env, REMAI_UNSEEN: '1' } }), wrong = [];
   const page = await it.firstWindow(); page.on('pageerror', e => wrong.push(e.message)); page.on('console', m => m.type() === 'error' && wrong.push(m.text())); await page.reload(); await page.waitForSelector('.story');
   const n = await page.locator('.story').count(); assert.ok(n > 30, `${n} stories`); fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });
   for (const t of ['light', 'dark']) { // all of it on one picture

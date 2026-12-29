@@ -4,7 +4,7 @@ const { harness } = require('./harness');
 const h = harness({});
 h.run(async () => {
   const page = await h.start(), has = (s, t = 45000) => h.until(s => new RegExp(s, 's').test(document.querySelector('#extras').textContent), s, t);
-  await page.waitForFunction(() => S.models.length); await page.evaluate(async () => { S.defaults = await remai.settings({ jobModel: 'gemma4:12b', codeModel: 'gemma4:12b' }); pick('gemma4:12b'); });
+  await page.waitForFunction(() => app.get().models.length); await page.evaluate(async () => { app.set({ defaults: await remai.settings({ jobModel: 'gemma4:12b', codeModel: 'gemma4:12b' }) }); app.pick('gemma4:12b'); });
   await page.click('#open-extras'); await page.click('#extras >> text=Browse'); await has('Context7');
   await page.locator('.entry .btn').first().click(); await page.click('text=Add connector'); await has('Context7 is added'); await page.click('#extras >> text=Yours'); await has('Connected, \\d+ tool'); h.step('Context7 connects');
   await page.click('#extras >> text=Make your own'); await page.fill('[data-keep=wish]', 'Look up coordinates of a city and the current temperature with open-meteo.com. It needs no key.'); await page.click('text=Write a draft');

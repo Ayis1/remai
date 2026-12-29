@@ -1,6 +1,7 @@
 /* What only one page or part of the app needs. Everything that is used in more than one place is a component,
    see components.css. Every value comes from tokens.css. */
 body { height: 100vh; display: flex; overflow: hidden; }
+#root { display: contents; }
 
 /* The interface is not text to select. What someone wrote, and what is worth copying, is. */
 body, button, summary, dialog { user-select: none; } /* Chromium turns it back on inside a modal window */

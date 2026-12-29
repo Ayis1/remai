@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-test/
+out/
+storybook-static/
 tests/shots/
 # Never in git: keys, chats and settings live in %APPDATA%/RemAI
 *.dat
