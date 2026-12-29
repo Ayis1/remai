@@ -5,7 +5,7 @@ It shows what the model is doing: live speed, all of its thinking, every token w
 
 - `npm start` runs it from source. `npm run build` makes `dist/RemAI-win32-x64/RemAI.exe`, which the shortcuts open. Close RemAI before building.
 - `npm run update` does all of it in one step: it waits until no job or chat uses the model, fetches the newest version, builds it, closes RemAI, swaps the two and opens it again. The version before stays in `dist/old`. Add `-- --here` to build what is in this folder. A Claude session that is already open keeps the old connector until it is restarted.
-- `npm test` runs all tests at the same time, about a minute, and `npm test ui bridge` only those. GitHub runs them too after every push (`.github/workflows/test.yml`). They check the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models, and `node tests/real-jobs.js` gives them jobs the way Claude does and writes down every answer. Run those only while nothing else uses Ollama. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
+- `npm test` runs all tests, eight at a time, in about a minute and a half, and `npm test ui bridge` only those. GitHub runs them too after every push (`.github/workflows/test.yml`). They check the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models, and `node tests/real-jobs.js` gives them jobs the way Claude does and writes down every answer. Run those only while nothing else uses Ollama. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
 - Data is in `%APPDATA%\RemAI`: `conversations`, `traces` (one recording per reply), `totals.json`.
 - Keys: Enter sends, Shift+Enter adds a line, Esc stops, Ctrl+N new chat, Ctrl+K search, Ctrl+B sidebar, Ctrl+I panel, Ctrl+J split screen.
 
@@ -156,7 +156,9 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/trial.js`, `bridge/trial.js`: compares models on earlier jobs. `lib/exam.js`: the small fixed tasks, also used by `tools/bench.js`.
 - `lib/idle.js`: gives the graphics card back when a game needs it.
 - `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
-- `app/style.css`, `app/look.js`: the look, taken from the portfolio (Lexend, colour tokens, buttons, icons, light and dark).
+- `app/tokens.css`: every colour, letter size, gap, corner and speed, each a plain value with a name. A token never uses another token.
+- `app/components.js`, `app/components.css`: every part of the interface that is used more than once, such as buttons, fields, switches, cards and windows, put together from the tokens. `npm run storybook` (`stories/`) shows all of them in every state, light and dark. Look there before you make something new.
+- `app/style.css`: what only one page needs. `app/look.js`: light or dark. The look is taken from the portfolio.
 - `lib/projects.js`, `app/work.js`: projects, threads and jobs. A job files itself by the folder and thread Claude was working in. Jobs are chats with a `job` block; `projects.json` holds the list.
 - `lib/rules.js`: the rules of each project, in `rules/<project>.json`, with who changed what and why. `lib/globs.js`: patterns for files.
 - `lib/library.js`, `lib/draft.js`, `lib/made.js`, `bridge/made.js`, `app/library.js`: finding connectors (official MCP registry) and skills (GitHub), and making your own. A home-made connector is a list of web requests kept as data, not a program.
@@ -194,7 +196,7 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 
 - `edit_file` changes files in a chat about a project. It does not ask, follows the rules of `lib/edits.js`, and can be undone. The switch on the project's page takes it away.
 
-Tests: `tests/claude.js` covers Claude first, and `tests/begin.js` the first steps. `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+Tests: `tests/look.js` keeps the rules of the look: no token in a token, no value written outside of the tokens, no part made by hand that is a component, and a story for each. `tests/claude.js` covers Claude first, and `tests/begin.js` the first steps. `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
 
 ## Working in Unreal
 

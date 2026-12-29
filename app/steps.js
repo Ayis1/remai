@@ -73,20 +73,14 @@ function through(result) {
 const ASKED = { query: 'Search', url: 'Address', path: 'File', html: 'Code', old: 'Replaced', new: 'With', from_line: 'From line', around: 'Lines around', regex: 'Pattern search', goal: 'Goal', content: 'Text' };
 const NAMED = { cs: 'csharp', h: 'cpp', hpp: 'cpp', mjs: 'javascript', cjs: 'javascript', htm: 'html', yml: 'yaml', bat: 'dos', ps1: 'powershell', uproject: 'json' };
 const langFor = (tool, key, file) => { const end = /\.(\w+)$/.exec(file || '')?.[1]?.toLowerCase(); return /_app$/.test(tool) ? 'html' : /^(old|new|content)$/.test(key) ? NAMED[end] || end || '' : ''; };
-// Code as people read it: real lines, colours and a button to copy it.
-function codeBox(name, text, lang) {
-  const box = el('div', 'code'), head = el('header'), copy = el('button', '', 'Copy'), pre = el('pre'), code = el('code', '', text); copy.dataset.act = 'copy-code';
-  if (hljs.getLanguage(lang) && text.length < 200000) code.innerHTML = hljs.highlight(text, { language: lang }).value;
-  if (text.split('\n').some(l => l.length > 300)) pre.className = 'wrap'; // squeezed code would be one endless line
-  head.append(el('span', '', name), copy); pre.append(code); box.append(head, pre); return box;
-}
+const coloured = (name, text, lang) => codeBox(name, text, hljs.getLanguage(lang) && text.length < 200000 && hljs.highlight(text, { language: lang }).value);
 // What the model asked a tool for: short things as a list, code as code. What a change did to a file is shown below it already.
 function askedFor(p) {
   const list = el('dl', 'asks'), blocks = [];
   for (const [k, v] of Object.entries(p.args || {})) {
     if (p.changes?.length && /^(old|new)$/.test(k)) continue;
     const name = ASKED[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), solid = v && typeof v === 'object', text = solid ? JSON.stringify(v, null, 2) : String(v);
-    if (solid ? text.length > 80 : text.includes('\n') || text.length > 400 || k === 'html') blocks.push(codeBox(name, text, solid ? 'json' : langFor(p.tool, k, p.args.path)));
+    if (solid ? text.length > 80 : text.includes('\n') || text.length > 400 || k === 'html') blocks.push(coloured(name, text, solid ? 'json' : langFor(p.tool, k, p.args.path)));
     else list.append(el('dt', '', name), el('dd', '', solid ? JSON.stringify(v) : v === true ? 'Yes' : v === false ? 'No' : text || 'Nothing'));
   }
   return list.children.length || blocks.length ? [el('h4', '', 'Asked for'), ...(list.children.length ? [list] : []), ...blocks] : [];
@@ -94,10 +88,10 @@ function askedFor(p) {
 // What a search found, one card for each page, so it is clear where one ends.
 function foundPages(text) {
   const all = text.replace(/\s*\[(?:Found|Read) with [^\n]+\]\s*$/, '').split(/\n\n(?=Title: )/).map(t => /^Title: (.*)\nURL: (\S+)\n?([\s\S]*)$/.exec(t.trim())); if (!all.length || all.some(x => !x)) return null;
-  const list = el('ol', 'found-pages'); for (const [, title, url, words] of all) { const l = el('li'); let site = url; try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } const name = el('button', '', title || site); name.title = `Open ${url}`; name.onclick = () => { if (/^https?:/.test(url)) window.open(url); }; l.append(name, el('small', '', site), el('p', '', words.trim())); list.append(l); } return list;
+  const list = el('ol', 'found-pages'); for (const [, title, url, words] of all) { const l = el('li'); let site = url; try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } const name = button(title || site, () => { if (/^https?:/.test(url)) window.open(url); }, { cls: '', title: `Open ${url}` }); l.append(name, el('small', '', site), el('p', '', words.trim())); list.append(l); } return list;
 }
 function cameBack(text) {
-  if (/^\s*[[{]/.test(text)) try { return codeBox('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
+  if (/^\s*[[{]/.test(text)) try { return coloured('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
   return el('pre', '', text);
 }
 // Pictures of a message or from a connector. A click makes them big.
@@ -125,8 +119,8 @@ function drawStep(n, p) {
   if (p.result) d.append(el('h4', '', pages ? `Came back, ${pages.children.length} ${pages.children.length === 1 ? 'page' : 'pages'}` : 'Came back'), pages || cameBack(p.result));
   n.replaceChildren(d);
   if (p.pictures?.length) n.append(shownPictures(p.pictures));
-  if (p.files?.length) { const b = el('button', 'chip shown'); b.append(icon('folder'), p.files.length === 1 ? `Show ${p.files[0]}` : `Show ${p.files.length} files`); b.title = `Opens the folder with ${p.files.join(', ')}`; b.onclick = () => remai.openFiles(p.server).catch(e => notice(clearError(e))); n.append(b); }
-  if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); if (p.app) b.dataset.run = ''; b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
+  if (p.files?.length) n.append(button(p.files.length === 1 ? `Show ${p.files[0]}` : `Show ${p.files.length} files`, () => remai.openFiles(p.server).catch(e => notice(clearError(e))), { cls: 'chip shown', pic: 'folder', title: `Opens the folder with ${p.files.join(', ')}` }));
+  if (p.app || p.job) { const b = button(p.app ? `Open ${p.app.name}` : 'Open the job', () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)), { cls: 'chip shown', pic: p.app ? 'play' : 'tray' }); if (p.app) b.dataset.run = ''; n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
 }
 
@@ -138,11 +132,11 @@ function askCard(p, title, pic) {
   const head = el('h4'); head.append(icon(pic), title);
   const list = el('dl');
   for (const [k, v] of Object.entries(p.type === 'add' ? {} : p.args)) list.append(el('dt', '', k), el('dd', '', visible(typeof v === 'string' ? v : JSON.stringify(v, null, 2))));
-  const row = el('div', 'answers');
-  const button = (answer, text, cls) => { const b = el('button', cls, text); b.dataset.act = 'answer'; b.dataset.answer = answer; b.dataset.step = p.id; row.append(b); };
-  button('once', p.type === 'add' ? 'Add' : 'Allow once', 'btn primary');
-  if (p.always) button('always', 'Always allow', 'btn edged');
-  button('no', p.type === 'add' ? 'Do not add' : 'Do not allow', 'btn edged');
+  const row = answers();
+  const say = (answer, b) => { b.dataset.act = 'answer'; b.dataset.answer = answer; b.dataset.step = p.id; row.append(b); };
+  say('once', primary(p.type === 'add' ? 'Add' : 'Allow once'));
+  if (p.always) say('always', edged('Always allow'));
+  say('no', edged(p.type === 'add' ? 'Do not add' : 'Do not allow'));
   card.append(head, el('p', '', visible(p.why)), ...(list.firstChild ? [list] : []), row);
   return card;
 }

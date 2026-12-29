@@ -6,6 +6,7 @@
 <title>RemAI</title>
 <script src="look.js"></script>
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +15,7 @@
   <button id="new" class="row"><svg class="i plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
   <label class="field"><svg class="i search" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg><input id="search" type="text" placeholder="Search" aria-label="Search work and chats" spellcheck="false"></label>
   <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude</button>
-  <button id="queue" class="row"><svg class="i line" viewBox="0 0 24 24"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.01M4.500 12v.01M4.500 17.500v.01"/></svg>Queue<span id="paused" class="role" hidden>Paused</span><span id="count" hidden></span></button>
+  <button id="queue" class="row"><svg class="i line" viewBox="0 0 24 24"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.01M4.500 12v.01M4.500 17.500v.01"/></svg>Queue<span id="paused" class="tag" hidden>Paused</span><span id="count" hidden></span></button>
   <nav id="list" aria-label="Claude's projects and your chats"></nav>
   <div id="below" role="group" aria-label="Models and connectors">
   <button id="open-models" class="row"><svg class="i cpu" viewBox="0 0 24 24"><path d="M8.500 6.500h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.500 3.500v3M14.500 3.500v3M9.500 17.500v3M14.500 17.500v3M3.500 9.500h3M3.500 14.500h3M17.500 9.500h3M17.500 14.500h3"/></svg>Models</button>
@@ -25,7 +26,7 @@
   <header class="bar drag">
     <button id="toggle" class="icon glass" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.500 5v14"/></svg></button>
     <h1 id="title"></h1>
-    <span id="shared" class="badge" hidden></span>
+    <span id="shared" class="tag own" hidden></span>
     <span class="grow"></span>
     <div class="pair">
       <button id="theme" class="icon" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="i sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg></button>
@@ -63,7 +64,7 @@
 <section id="stage" aria-label="Split screen" hidden></section>
 <aside id="panel" aria-label="Behind the curtains">
   <div class="bar drag"><span class="name">Behind the scenes</span></div>
-  <div id="tabs" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="network">Network</button><button role="tab" data-tab="raw">Raw</button></div>
+  <div id="tabs" class="segment" role="tablist"><button role="tab" data-tab="stats">Stats</button><button role="tab" data-tab="tokens">Tokens</button><button role="tab" data-tab="network">Network</button><button role="tab" data-tab="raw">Raw</button></div>
   <div id="panel-body"></div>
 </aside>
 <div id="ctx" class="menu" hidden></div>
@@ -79,6 +80,7 @@
 <script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
 <script src="measure.js"></script>
 <script src="savings.js"></script>
+<script src="components.js"></script>
 <script src="app.js"></script>
 <script src="tips.js"></script>
 <script src="alive.js"></script>

@@ -24,7 +24,7 @@ function drawHeld() {
   $('held').replaceChildren(...list.map(x => {
     const n = el('span', 'one' + (x.data ? ' picture' : '')); if (x.reading) n.append(alive()); else if (x.data) { const i = el('img'); i.alt = x.name; i.src = 'data:image/jpeg;base64,' + x.data; n.append(i); }
     n.append(el('b', '', x.name)); if (x.text) n.append(el('small', '', `about ${fmt.n(Math.round(x.text.length / 3.2))} tokens`)); n.title = x.name;
-    const off = iconButton('close', `Take out ${x.name}`); delete off.dataset.act; off.onclick = () => { setHeld(S.id, attached().filter(y => y !== x)); $('input').focus(); }; n.append(off); return n;
+    n.append(iconButton('close', `Take out ${x.name}`, () => { setHeld(S.id, attached().filter(y => y !== x)); $('input').focus(); })); return n;
   }), ...(blind ? [el('small', 'bad', `${S.model} cannot see pictures. Pick a model that can.`)] : []));
 }
 $('attach').onclick = () => $('files').click();
@@ -51,7 +51,7 @@ function filled(text) {
 function drawSlash() {
   const menu = $('slash'), m = /^\/(\S*)$/.exec($('input').value), list = m ? prompts().filter(p => p.name.startsWith(m[1].toLowerCase())) : [];
   menu.hidden = !m || (!list.length && !!m[1]); if (menu.hidden) return;
-  const row = (words, small, fn) => { const b = el('button'), s = el('span'); s.append(el('b', '', words), el('small', '', small)); b.append(s); b.onmousedown = e => e.preventDefault(); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
+  const row = (words, small, fn) => { const b = el('button'), s = el('span'); s.append(el('b', '', words), el('small', 'cut', small)); b.append(s); b.onmousedown = e => e.preventDefault(); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
   menu.replaceChildren(...list.map(p => row('/' + p.name, p.text.replace(/\s+/g, ' ').replace('{details}', '…'), () => { $('input').value = `/${p.name} `; menu.hidden = true; grow(); controls(); $('input').focus(); })), el('hr'), row('Change your shortcuts', 'Add, change or remove one', () => { menu.hidden = true; $('input').value = ''; controls(); openPrompts(); }));
   menu.querySelector('button').classList.add('at');
 }
@@ -63,28 +63,25 @@ $('input').addEventListener('keydown', e => {
   e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
 }, true);
 
-const book = $('prompts'); book.onclick = e => { if (e.target === book) book.close(); }; book.onclose = () => $('input').focus();
-function openPrompts() { book.showModal(); drawPrompts(null); }
+const book = closesOutside($('prompts')); book.onclose = () => $('input').focus();
+function openPrompts() { drawPrompts(null); }
 // at: the one that is being changed, or -1 for a new one.
 function drawPrompts(at) {
-  const head = el('header'), close = el('button', 'icon glass'), body = el('div', 'scroll'), list = prompts(); close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => book.close(); head.append(el('h2', '', 'Your shortcuts'), close);
+  const body = el('div', 'scroll'), list = prompts();
   const store = async next => { S.prompts = next; await remai.settings({ prompts: next }); drawPrompts(null); };
   const form = (p, i) => {
-    const f = el('form', 'details entry'), name = el('input'), text = el('textarea'), row = el('div', 'answers'), wrong = el('p', 'bad'), label = (t, small, n) => { const l = el('label'); l.append(el('span', '', t), ...(small ? [el('small', '', small)] : []), n); return l; };
-    name.value = p.name; name.placeholder = 'explain'; name.spellcheck = false; text.value = p.text; text.rows = 6; text.placeholder = 'Explain this in plain words:\n\n{details}';
-    const save = el('button', 'btn primary', 'Save'), no = el('button', 'btn edged', 'Cancel'); no.type = 'button'; no.onclick = () => drawPrompts(null); row.append(save, no);
-    f.append(label('Name', '', name), label('What it says', '{details} is where the rest of your message goes. Without it, that comes last.', text), wrong, row);
+    const f = el('form', 'details entry'), name = textField('', { value: p.name, place: 'explain' }), text = textField('', { value: p.text, rows: 6, place: 'Explain this in plain words:\n\n{details}' }), wrong = el('p', 'bad');
+    f.append(labelled('Name', '', name), labelled('What it says', '{details} is where the rest of your message goes. Without it, that comes last.', text), wrong, answers(primary('Save', null, { submit: true }), edged('Cancel', () => drawPrompts(null))));
     f.onsubmit = e => { e.preventDefault(); const n = name.value.trim().replace(/^\//, '').toLowerCase().replace(/\s+/g, '-'); wrong.textContent = !n ? 'Give it a name.' : !text.value.trim() ? 'Write what it says.' : list.some((x, k) => x.name === n && k !== i) ? `There is already one called /${n}.` : ''; if (!wrong.textContent) store(i < 0 ? [...list, { name: n, text: text.value.trim() }] : list.map((x, k) => (k === i ? { name: n, text: text.value.trim() } : x))); };
     setTimeout(() => name.focus()); return f;
   };
   body.append(el('p', 'quiet', 'Write / in a message to use one. What the model gets is the whole text, and you see it in the chat.'));
   for (const [i, p] of list.entries()) {
     if (at === i) { body.append(form(p, i)); continue; }
-    const row = el('div', 'entry'), info = el('div'), edit = el('button', 'chip', 'Change'), off = iconButton('trash', `Remove /${p.name}`); info.append(el('b', '', '/' + p.name), el('small', 'cut', p.text.replace(/\s+/g, ' ')));
-    edit.onclick = () => drawPrompts(i); off.onclick = () => { if (!off.dataset.sure) { off.dataset.sure = 1; off.className = 'chip bad'; off.replaceChildren('Remove?'); return; } store(list.filter(x => x !== p)); }; row.append(info, edit, off); body.append(row);
+    body.append(entry('/' + p.name, cut(p.text.replace(/\s+/g, ' ')), button('Change', () => drawPrompts(i)), removeButton(`Remove /${p.name}`, () => store(list.filter(x => x !== p)))));
   }
-  if (at === -1) body.append(form({ name: '', text: '' }, -1)); else { const add = el('button', 'chip', 'New shortcut'); add.onclick = () => drawPrompts(-1); body.append(add); }
-  book.replaceChildren(head, body);
+  if (at === -1) body.append(form({ name: '', text: '' }, -1)); else body.append(button('New shortcut', () => drawPrompts(-1)));
+  openWindow(book, 'Your shortcuts', '', body);
 }
 
 /* ---------- Going back ---------- */
@@ -94,11 +91,11 @@ async function goBack(i, m, row, anchor) {
   if (S.busy.has(S.id)) return; const files = changedIn(S.chat.messages.slice(i)), id = S.id;
   const go = async too => { $('ctx').hidden = true; const c = await remai.back({ id, index: i, files: too }); if (!c || S.id !== id) return; S.chat = c; notice(''); if (!$('input').value.trim()) $('input').value = m.content; showChat(); grow(); stayed(c.left.stay); $('input').focus(); };
   if (!files.length) return go(false);
-  const both = el('button'), only = el('button'); both.append(icon('undo'), `Chat and ${plural(files.length, 'file')}`); both.title = files.join('\n'); both.onclick = () => go(true); only.append(icon('before'), 'Only the chat'); only.onclick = () => go(false); showMenu(row, anchor, both, only);
+  const both = menuItem(`Chat and ${plural(files.length, 'file')}`, () => go(true), { pic: 'undo' }); both.title = files.join('\n'); showMenu(row, anchor, both, menuItem('Only the chat', () => go(false), { pic: 'before' }));
 }
 // Stands where the rest of the chat was, until the next message.
 function leftNode(left) {
-  const n = el('div', 'leftover'), b = el('button', 'chip'), done = left.messages.flatMap(m => m.parts || []).filter(p => p.kind === 'tool' && p.type === 'connector' && p.status === 'done'); b.append(icon('retry'), 'Put it back');
+  const n = el('div', 'leftover'), b = button('Put it back', null, { pic: 'retry' }), done = left.messages.flatMap(m => m.parts || []).filter(p => p.kind === 'tool' && p.type === 'connector' && p.status === 'done');
   const files = new Set(left.files.map(f => f.path)).size; n.append(el('span', '', `You went back. ${plural(left.messages.length, 'message')}${files ? ` and ${plural(files, 'file')}` : ''} taken back.${done.length ? ' What connectors did stays done.' : ''}`), b);
   b.onclick = async () => { const c = await remai.forward({ id: S.id }); if (!c) return; S.chat = c; notice(''); showChat(); stayed(c.stay); }; return n;
 }
@@ -106,6 +103,6 @@ function leftNode(left) {
 /* ---------- Saving a chat or a job as a file ---------- */
 $('save').onclick = e => {
   e.stopPropagation(); if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
-  const one = (kind, words, small) => { const b = el('button'), s = el('span'); s.append(el('span', '', words), el('br'), el('small', '', small)); b.append(s); b.onclick = async () => { $('ctx').hidden = true; try { if (await remai.save(S.id, kind)) { const old = [...$('save').childNodes]; $('save').replaceChildren(icon('check')); setTimeout(() => $('save').replaceChildren(...old), 1500); } } catch (err) { notice(clearError(err)); } }; return b; };
+  const one = (kind, words, under) => menuItem(words, async () => { $('ctx').hidden = true; try { if (await remai.save(S.id, kind)) { const old = [...$('save').childNodes]; $('save').replaceChildren(icon('check')); setTimeout(() => $('save').replaceChildren(...old), 1500); } } catch (err) { notice(clearError(err)); } }, { under });
   showMenu($('save'), $('save'), one('md', 'Save as Markdown', 'To read, or to paste'), one('json', 'Save as JSON', 'With everything in it'));
 };

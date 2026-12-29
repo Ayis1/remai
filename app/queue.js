@@ -4,9 +4,9 @@ const Q = { paused: false, order: [], times: [] };
 const loadQueue = async () => { const [q, times] = await Promise.all([remai.queue().catch(() => ({})), remai.times().catch(() => [])]); Object.assign(Q, q, { times }); $('paused').hidden = !Q.paused; };
 $('queue').onclick = () => go('queue');
 
-const pauseButton = cls => { const b = pageButton(Q.paused ? 'Go on' : 'Pause', Q.paused ? 'play' : 'pause', async () => { await remai.pauseQueue(!Q.paused); await refreshList(); }, cls); b.dataset.k = 'pause'; return b; };
+const pauseButton = cls => { const b = button(Q.paused ? 'Go on' : 'Pause', async () => { await remai.pauseQueue(!Q.paused); await refreshList(); }, { pic: Q.paused ? 'play' : 'pause', cls: cls }); b.dataset.k = 'pause'; return b; };
 // Shown wherever jobs stand, because a line that does not move looks like a fault.
-const pausedNote = () => { const n = el('div', 'may asked standing'), words = el('div'); words.append(el('b', '', 'Jobs are paused'), el('small', '', 'What was running stops after its next step, and nothing new begins. Your own chats go on.')); n.append(words, pauseButton('btn primary')); n.keep = 'paused'; return n; };
+const pausedNote = () => { const n = askNote('Jobs are paused', 'What was running stops after its next step, and nothing new begins. Your own chats go on.', pauseButton('btn primary')); n.classList.add('standing'); n.keep = 'paused'; return n; };
 
 function queuePage() {
   const jobs = S.list.filter(c => c.job), place = c => { const at = Q.order.indexOf(c.id); return at < 0 ? 1e9 : at; };
@@ -17,7 +17,7 @@ function queuePage() {
   const part = (name, rows) => { const s = el('section', 'now'); s.append(el('h3', '', name), ...rows); s.keep = JSON.stringify([name, rows.map(r => r.keep)]); return s; };
   const act = async (b, fn) => { W.problem = ''; b.disabled = true; try { await fn(); } catch (e) { W.problem = clearError(e); } await refreshList(); };
   const line = (c, key, ...buttons) => { const r = el('div', 'queued'); r.append(jobRow(c, true), ...buttons); r.keep = JSON.stringify([c.id, c.title, key]); return r; };
-  const small = (pic, words, c, fn) => { const b = iconButton(pic, `${words}: ${c.title}`); delete b.dataset.act; b.dataset.k = pic + c.id; b.onclick = () => act(b, fn); return b; };
+  const small = (pic, words, c, fn) => { const b = iconButton(pic, `${words}: ${c.title}`, () => act(b, fn)); b.dataset.k = pic + c.id; return b; };
   const stop = c => small('close', 'Stop', c, () => remai.stop(c.id));
   if (running.length) out.push(part('Now', running.map(c => line(c, [c.job, Math.floor(Date.now() / 1000)], stop(c)))));
   if (waiting.length) out.push(part(`Waiting, ${plural(waiting.length, 'job')}`, waiting.map((c, i) => {
@@ -25,7 +25,7 @@ function queuePage() {
     up.disabled = !i; down.disabled = i === waiting.length - 1; first.disabled = !i; return line(c, [i, waiting.length, Q.paused], first, up, down, stop(c));
   })));
   if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude and work you start in a project stand here in line. You can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
-  if (broken.length) out.push(part('Did not work', broken.map(c => { const b = pageButton('Try again', 'retry', () => act(b, () => remai.retryJob(c.id))); b.dataset.k = 'again' + c.id; b.setAttribute('aria-label', `Try again: ${c.title}`); return line(c, c.job.state, b); })));
+  if (broken.length) out.push(part('Did not work', broken.map(c => { const b = button('Try again', () => act(b, () => remai.retryJob(c.id)), { pic: 'retry' }); b.dataset.k = 'again' + c.id; b.setAttribute('aria-label', `Try again: ${c.title}`); return line(c, c.job.state, b); })));
   if (Q.times.length) out.push(timesPart(part)); out.push(tellPart());
   return out;
 }
@@ -36,13 +36,12 @@ const TIMED = { goal: ['Change something'], ask: ['Answer a question'], review: 
 const daysOf = d => (d.length === 7 ? 'Every day' : WEEK.slice(0, 5).every(x => d.includes(x)) && d.length === 5 ? 'Monday to Friday' : WEEK.filter(x => d.includes(x)).map(x => DAYNAMES[x]).join(', '));
 // own: on the page of its project, which need not be named then.
 function timeRow(t, own) {
-  const row = el('div', 'entry'), info = el('div'), l = t.last, project = W.projects.find(p => p.id === t.project), job = l?.job && S.list.find(c => c.id === l.job), buttons = el('span', 'end');
-  info.append(el('b', '', t.title), el('small', '', `${[`${daysOf(t.days)} at ${t.at}`, !own && (project?.name || 'a project that was removed'), TIMED[t.what][0], t.wake && 'wakes the PC'].filter(Boolean).join(' · ')}`));
-  if (l) { const s = el('small', l.error ? 'bad' : '', l.error ? `Did not start ${when(l.at)}: ${l.error}` : l.nothing ? `Nothing was new ${when(l.at)}` : `Last ${when(l.at)}`); if (job) { const b = el('button', 'linked', `${STATEWORD[job.job.state]}, look at it`); b.onclick = () => open(job.id); s.append(': ', b); } info.append(s); }
-  const now = el('button', 'chip', 'Do it now'), edit = iconButton('edit', `Change ${t.title}`), off = iconButton('trash', `Remove ${t.title}`); delete edit.dataset.act; delete off.dataset.act;
-  now.onclick = async () => { working(now, 'Starting'); try { await remai.runTime(t.id); } catch { /* the row says why */ } await refreshList(); W.drawn = null; drawPage(); };
-  edit.onclick = () => openGive(null, t); off.onclick = async () => { if (!off.dataset.sure) { off.dataset.sure = 1; off.className = 'chip bad'; off.replaceChildren('Remove?'); return; } try { await remai.removeTime(t.id); } catch (e) { info.append(el('small', 'bad', clearError(e))); return; } await refreshList(); };
-  buttons.append(now, edit, off); row.append(info, buttons); row.keep = JSON.stringify([t, project?.name, job?.job.state, l && when(l.at)]); return row;
+  const l = t.last, project = W.projects.find(p => p.id === t.project), job = l?.job && S.list.find(c => c.id === l.job), end = el('span', 'end'); let last;
+  if (l) { last = el('small', l.error ? 'bad' : '', l.error ? `Did not start ${when(l.at)}: ${l.error}` : l.nothing ? `Nothing was new ${when(l.at)}` : `Last ${when(l.at)}`); if (job) last.append(': ', link(`${STATEWORD[job.job.state]}, look at it`, () => open(job.id))); }
+  const now = button('Do it now', async () => { working(now, 'Starting'); try { await remai.runTime(t.id); } catch { /* the row says why */ } await refreshList(); W.drawn = null; drawPage(); });
+  const row = entry(t.title, [[`${daysOf(t.days)} at ${t.at}`, !own && (project?.name || 'a project that was removed'), TIMED[t.what][0], t.wake && 'wakes the PC'].filter(Boolean).join(' · '), last], end);
+  end.append(now, iconButton('edit', `Change ${t.title}`, () => openGive(null, t)), removeButton(`Remove ${t.title}`, async () => { try { await remai.removeTime(t.id); } catch (e) { row.firstChild.append(el('small', 'bad', clearError(e))); return; } await refreshList(); }));
+  row.keep = JSON.stringify([t, project?.name, job?.job.state, l && when(l.at)]); return row;
 }
 // Set up with Start or schedule work in a project. Here is what every project has, once there is any.
 function timesPart(part) {
@@ -51,7 +50,6 @@ function timesPart(part) {
 /* ---------- Windows messages ---------- */
 function tellPart() {
   const s = el('section', 'settings tell'), on = S.defaults.tell || {}; s.append(...[['asks', 'A job or chat waits for you', 'It has a question, or needs your yes.'], ['failed', 'Something did not work', 'A job that failed.'], ['done', 'Something long is done', 'Jobs of more than two minutes, together when the line is empty, and slow answers in your chats.']].map(([k, name, small]) => {
-    const r = el('div', 'may'), words = el('div'), b = el('button', 'switch'); words.append(el('b', '', name), el('small', '', small)); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on[k] !== false); b.setAttribute('aria-label', name); b.dataset.k = 'tell' + k;
-    b.onclick = async () => { S.defaults.tell = { ...S.defaults.tell, [k]: on[k] === false }; await remai.settings({ tell: S.defaults.tell }); drawPage(); }; r.append(words, b); return r;
+    const b = toggle(on[k] !== false, name, async now => { S.defaults.tell = { ...S.defaults.tell, [k]: now }; await remai.settings({ tell: S.defaults.tell }); drawPage(); }); b.dataset.k = 'tell' + k; return settingRow(name, small, b);
   })); const box = el('section', 'now'); box.append(el('h3', '', 'Messages from Windows'), el('p', 'quiet', 'While RemAI is open, but not in front.'), s); box.keep = 'tell' + JSON.stringify(on); return box;
 }

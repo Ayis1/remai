@@ -7,5 +7,5 @@ const root = path.join(import.meta.dirname, '..');
 await packager({
   dir: root, name: 'RemAI', platform: 'win32', arch: 'x64', out: path.join(root, process.argv[2] || 'dist'),
   overwrite: true, icon: path.join(root, 'app', 'icon.ico'),
-  ignore: [/^\/dist(-test)?($|\/)/, /^\/tests($|\/)/, /^\/tools($|\/)/, /^\/\.git/]
+  ignore: [/^\/dist(-test)?($|\/)/, /^\/tests($|\/)/, /^\/tools($|\/)/, /^\/stories($|\/)/, /^\/\.git/]
 });

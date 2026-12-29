@@ -1,5 +1,6 @@
 // The rules of the look: a token is a plain value and never uses another token, everything that is used exists,
-// and colours, letters, corners and shadows are written as values in one place only.
+// and colours, letters, corners and shadows are written as values in one place only. The parts of the interface
+// are made by app/components.js only, and each of them has a story that can be drawn, in light and in dark.
 // Usage: node tests/look.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const app = path.join(__dirname, '..', 'app'), read = f => fs.readFileSync(path.join(app, f), 'utf8').replace(/\/\*[^]*?\*\//g, '');
@@ -21,7 +22,32 @@ for (const [file, s] of sheets) for (const line of s.split('\n')) {
   if (line.startsWith('@font-face')) continue; const bad = t => assert.fail(`${file}: ${t} is written as a value. Use a token.\n${line.trim().slice(0, 200)}`);
   if (/#[0-9a-f]{3,8}\b/i.test(line.replace(/(mask[\w-]*: [^;]*)/g, '')) || /\b(rgb|hsl|light-dark)\(/.test(line)) bad('a colour');
   for (const [, p, v] of line.matchAll(/(?:^|[ ;{])(font-size|border-radius|gap|font-weight): ([^;}]+)/g)) if (/\d(px|em)|^\d{3}/.test(v.replace(/calc\([^)]*\)[^)]*\)|- 1px/g, ''))) bad(`${p}: ${v}`);
-  for (const [, p, v] of line.matchAll(/(?:^|[ ;{])((?:padding|margin)[\w-]*): ([^;}]+)/g)) if ([...v.matchAll(/(\d+)px/g)].some(m => +m[1] > 1 && +m[1] < 32) && !/calc/.test(v)) bad(`${p}: ${v}`);
+  for (const [, p, v] of line.matchAll(/(?:^|[ ;{])((?:padding|margin)[\w-]*): ([^;}]+)/g)) if ([...v.matchAll(/(?<![\d.])(\d+)px/g)].some(m => +m[1] > 1 && +m[1] < 32) && !/calc/.test(v)) bad(`${p}: ${v}`);
 }
 console.log('ok - colours, letters, corners and room come from tokens');
-console.log('all passed');
+
+// Made by hand somewhere else is made twice
+const made = fs.readFileSync(path.join(app, 'components.js'), 'utf8');
+for (const f of fs.readdirSync(app).filter(f => f.endsWith('.js') && f !== 'components.js')) fs.readFileSync(path.join(app, f), 'utf8').split('\n').forEach((l, i) => {
+  const hand = /el\('(?:select|textarea|progress|dialog)'|el\('button', '(?:btn|chip|icon|switch|link)\b|'role', '(?:switch|menuitemradio)'|el\('\w+', '(?:may asked|wait'|tag|path'|mark\b|answers')|const el =/.exec(l);
+  if (hand && !(f === 'app.js' && /'rewrite'/.test(l))) assert.fail(`${f}:${i + 1} makes ${hand[0]} by hand. Use app/components.js.`);
+});
+console.log('ok - no part of the interface is made by hand a second time');
+
+(async () => {
+  const stories = fs.readFileSync(path.join(__dirname, '..', 'stories', 'stories.js'), 'utf8'), told = new Set([...stories.matchAll(/^    \['[^']+', '([^']*)'/gm)].flatMap(m => m[1].split(', ')));
+  const parts = [...made.matchAll(/^(?:const (\w+) = (?:\(|\w+ =>)|function (\w+)\()/gm)].map(m => m[1] || m[2]).filter(n => !['el', 'lines'].includes(n));
+  assert.deepEqual(parts.filter(n => !told.has(n)), [], 'every component has a story'); assert.deepEqual([...told].filter(n => n && !parts.includes(n)), [], 'every story is about a component');
+  const { _electron } = require('playwright-core'), it = await _electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..', 'stories', 'open.js'), '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'], env: { ...process.env, REMAI_UNSEEN: '1' } }), wrong = [];
+  const page = await it.firstWindow(); page.on('pageerror', e => wrong.push(e.message)); page.on('console', m => m.type() === 'error' && wrong.push(m.text())); await page.reload(); await page.waitForSelector('.story');
+  const n = await page.locator('.story').count(); assert.ok(n > 30, `${n} stories`); fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });
+  for (const t of ['light', 'dark']) { // all of it on one picture
+    await page.click(`#index [role=tab] >> text=${t[0].toUpperCase() + t.slice(1)}`); await page.addStyleTag({ content: 'body, #stories { height: auto !important; overflow: visible !important; }' });
+    await page.screenshot({ path: path.join(__dirname, 'shots', `storybook-${t}.png`), fullPage: true });
+  }
+  await page.click('#stories .story:last-child .chip'); assert.ok(await page.locator('#window[open]').count()); await page.keyboard.press('Escape'); assert.ok(!await page.locator('#window[open]').count());
+  await page.locator('#press-twice .icon').click(); assert.equal(await page.textContent('#press-twice .chip.bad'), 'Remove?', 'it asks once more'); await page.locator('#on-or-off .switch').first().click(); assert.equal(await page.getAttribute('#on-or-off .switch', 'aria-checked'), 'false');
+  await it.close(); assert.deepEqual(wrong, []);
+  console.log(`ok - ${parts.length} components in ${n} stories, in light and dark`);
+  console.log('all passed');
+})().catch(e => { console.error(e); process.exit(1); });

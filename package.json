@@ -7,6 +7,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "storybook": "electron stories/open.js",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
     "update": "node tools/update.mjs",

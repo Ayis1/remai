@@ -1,52 +1,4 @@
 const $ = id => document.getElementById(id);
-const el = (tag, cls, text) => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text != null) n.textContent = text;
-  return n;
-};
-const ICONS = {
-  look: 'M3 13h4l3-8 4 14 3-6h4',
-  'copy-mine': 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
-  copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
-  list: 'M10.5 6.5H20M10.5 12H20M10.5 17.5H20M4 6.5l1.2 1.2L7.5 5.3M4 12l1.2 1.2 2.3-2.4M4 17.5l1.2 1.2 2.3-2.4',
-  check: 'm5 12.5 4.5 4.5L19 7.5',
-  chat: 'M20 11.500a7.500 7 0 0 1-7.500 7H5.500l1.300-2.600A7 7 0 0 1 5 11.500a7.500 7 0 0 1 15 0z',
-  save: 'M12 4.500v10m0 0 4-4M12 14.500l-4-4M5 16.500v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1',
-  out: 'M13.500 5H19v5.500M19 5l-8.500 8.500M10 6.500H7a2 2 0 0 0-2 2V17a2 2 0 0 0 2 2h8.500a2 2 0 0 0 2-2v-3',
-  search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
-  globe: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16',
-  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
-  book: 'M5 5.5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
-  key: 'M11.5 12.5L20 4M16.500 7.5l2.500 2.500M12.500 16a4.250 4.250 0 1 1-8.500 0 4.250 4.250 0 0 1 8.500 0z',
-  cpu: 'M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3',
-  sliders: 'M4 8h8M16.500 8H20M4 16h3.500M12 16h8M16.500 8a2.250 2.250 0 1 1-4.500 0 2.250 2.250 0 0 1 4.500 0zM12 16a2.250 2.250 0 1 1-4.500 0 2.250 2.250 0 0 1 4.500 0z',
-  folder: 'M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
-  share: 'M8.5 13.5l7 4M15.5 6.5l-7 4M8.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
-  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
-  plus: 'M12 5v14M5 12h14',
-  retry: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8M4.5 4v4.8h4.8',
-  more: 'M6 12v.01M12 12v.01M18 12v.01',
-  down: 'm6 9.5 6 6 6-6',
-  edit: 'M4.5 19.5l1-4.200L16 4.800a1.500 1.500 0 0 1 2.100 0l1.100 1.100a1.500 1.500 0 0 1 0 2.100L8.700 18.500zM14 7l3 3',
-  before: 'm14.5 6-6 6 6 6',
-  up: 'm6 14.5 6-6 6 6',
-  first: 'M6 5h12M12 20V9.500M7 14l5-5 5 5',
-  pause: 'M8.500 6v12M15.500 6v12',
-  play: 'M8 5.500v13l10.500-6.500z',
-  undo: 'M8.500 5 4.500 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-4',
-  tray: 'M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20',
-  after: 'm9.5 6 6 6-6 6',
-  rename: 'M4.5 7.5V5h15v2.500M12 5v14M9 19h6',
-  trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5'
-};
-const icon = name => {
-  const t = el('template');
-  t.innerHTML = `<svg class="i ${name === 'look' ? 'pulse' : name}" viewBox="0 0 24 24"${name === 'more' ? ' style="stroke-width:3.6"' : ''}><path d="${ICONS[name]}"/></svg>`;
-  return t.content.firstChild;
-};
-const keys = text => { const k = el('kbd'); for (const part of text.split(' ')) k.append(el('span', '', part)); return k; };
-
 const S = {
   id: null,            // conversation on screen, null for a new one
   chat: null,
@@ -79,17 +31,8 @@ function markdown(target, text) {
   target.innerHTML = DOMPurify.sanitize(marked.parse(text).trim(), { FORBID_TAGS: ['style', 'form', 'input', 'button'], FORBID_ATTR: ['style', 'class', 'id'], ADD_ATTR: ['data-lang'] });
   for (const code of target.querySelectorAll('pre > code')) {
     const lang = code.dataset.lang || '';
-    if (hljs.getLanguage(lang)) code.innerHTML = hljs.highlight(code.textContent, { language: lang }).value;
-    const box = el('div', 'code');
-    const head = el('header');
-    const copy = el('button', '', 'Copy');
-    copy.dataset.act = 'copy-code';
-    head.append(el('span', '', lang), copy);
-    if (target.classList.contains('text') && canRun(lang, code.textContent)) { const run = el('button', '', 'Run'); run.dataset.act = 'run-code'; run.dataset.run = ''; run.dataset.lang = lang; run.title = 'Runs next to the chat, without internet and closed off from your files'; copy.before(run); }
-    code.parentNode.replaceWith(box);
-    const pre = el('pre');
-    pre.append(code);
-    box.append(head, pre);
+    let run; if (target.classList.contains('text') && canRun(lang, code.textContent)) { run = button('Run', null, { cls: '', title: 'Runs next to the chat, without internet and closed off from your files' }); run.dataset.act = 'run-code'; run.dataset.run = ''; run.dataset.lang = lang; }
+    code.parentNode.replaceWith(codeBox(lang, code.textContent, hljs.getLanguage(lang) && hljs.highlight(code.textContent, { language: lang }).value, ...(run ? [run] : [])));
   }
 }
 const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -98,21 +41,13 @@ marked.use({ renderer: {
   html: ({ text }) => escapeHtml(text)   // show tags the model writes instead of swallowing them
 } });
 
-function iconButton(act, label) {
-  const b = el('button', 'icon');
-  b.dataset.act = act; b.title = label; b.setAttribute('aria-label', label);
-  b.append(icon(act));
-  return b;
-}
-
 const fromClaude = () => S.chat?.from === 'claude'; // work from Claude is steered from Claude, so it is only watched here
 function replyNode(m, writing) {
   const node = el('div', 'reply');
   const actions = el('div', 'actions');
   actions.append(iconButton('copy', 'Copy'), ...(fromClaude() ? [] : [iconButton('retry', 'Answer again with the chosen model')]), iconButton('look', 'Look behind this reply'), el('span'));
-  const wait = el('div', 'wait');
-  wait.append(alive(), el('span'), el('time'));
-  const ahead = el('div', 'ahead'), yes = el('button', 'btn primary', 'Go ahead'); yes.onclick = () => { S.plan = false; send('Go ahead with the plan.'); }; ahead.append(yes, el('small', '', 'Nothing was changed yet. Or write below what should be different.'));
+  const wait = waitLine('', 'div'); wait.append(el('time'));
+  const ahead = el('div', 'ahead'); ahead.append(primary('Go ahead', () => { S.plan = false; send('Go ahead with the plan.'); }), el('small', '', 'Nothing was changed yet. Or write below what should be different.'));
   node.append(el('div', 'parts'), wait, el('div', 'note'), ahead, actions);
   updateReply(node, m, writing);
   return node;
@@ -181,8 +116,7 @@ function showChat() {
 
 /* ---------- Your own messages: copy, change and send again ---------- */
 function mineActions(m, i, row) {
-  const box = el('span', 'mine'), edit = iconButton('edit', 'Edit and send again'), copy = iconButton('copy-mine', 'Copy');
-  copy.onclick = () => copied(copy, m.content);
+  const box = el('span', 'mine'), edit = iconButton('edit', 'Edit and send again'), copy = iconButton('copy', 'Copy', () => copied(copy, m.content));
   edit.onclick = () => editMessage(m, i, row);
   if (m.versions) {
     const go = to => async () => { const c = await remai.version({ id: S.id, index: i, to }); if (c) { S.chat = c; showChat(); } };
@@ -197,11 +131,11 @@ function mineActions(m, i, row) {
 }
 function editMessage(m, i, row) {
   if (S.busy.has(S.id)) return;
-  const form = el('form', 'rewrite'), text = el('textarea'), line = el('span'), send = el('button', 'btn primary', 'Send'), cancel = el('button', 'btn edged', 'Cancel');
+  const form = el('form', 'rewrite'), text = el('textarea'), line = el('span'), send = primary('Send', null, { submit: true }), cancel = edged('Cancel');
   const old = [...row.childNodes], fit = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; send.disabled = !text.value.trim(); };
   const undo = () => { row.classList.remove('editing'); row.replaceChildren(...old); };
   text.value = m.content; text.setAttribute('aria-label', 'Edit your message'); text.oninput = fit;
-  cancel.type = 'button'; cancel.onclick = undo;
+  cancel.onclick = undo;
   const files = changedIn(S.chat.messages.slice(i)), too = el('input'), ask = el('label'); too.type = 'checkbox'; too.checked = true; ask.append(too, `Put back ${plural(files.length, 'file')} changed after it`); ask.title = files.join('\n');
   line.append(files.length ? ask : el('small', '', 'What came after it is kept as an earlier version.'), cancel, send);
   form.append(text, line);
@@ -371,7 +305,7 @@ function drawList() {
   const items = S.list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job && !projectName(c.project)));
   const out = [];
   if (!q) {
-    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project'); add.id = 'add-project'; add.onclick = addProjects; h.append(add);
+    const h = el('h3', 'with', 'Projects'), add = iconButton('plus', 'Add a project', addProjects); add.id = 'add-project'; h.append(add);
     out.push(h, ...projectRows());
     if (!W.projects.length) out.push(el('p', '', 'Add a folder you or Claude work in.'));
     if (items.length) out.push(el('h3', 'gap', 'Your chats'));
@@ -397,11 +331,7 @@ function chatRow(c, under) {
 
 function chatMenu(c, row, anchor) {
   const menu = $('ctx');
-  const rename = el('button');
-  rename.append(icon('rename'), 'Rename');
-  const del = el('button', 'bad');
-  del.append(icon('trash'), 'Delete');
-  rename.onclick = () => {
+  const rename = menuItem('Rename', () => {
     menu.hidden = true;
     const input = el('input');
     input.value = c.title;
@@ -418,21 +348,17 @@ function chatMenu(c, row, anchor) {
     };
     input.onblur = () => finish(true);
     input.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
-  };
-  del.onclick = async e => {
-    e.stopPropagation();
-    if (!del.dataset.sure) { del.dataset.sure = 1; del.lastChild.textContent = 'Delete for good?'; return; }
+  }, { pic: 'rename' });
+  const del = twice(menuItem('Delete', null, { pic: 'trash', cls: 'bad' }), async () => {
     menu.hidden = true;
     await remai.delete(c.id);
     S.busy.delete(c.id);
     S.drafts.delete(c.id);
     if (S.id === c.id) { S.id = null; await go('work'); }
     refreshList();
-  };
-  const share = el('button');
-  share.append(icon('share'), c.shared ? 'Stop sharing' : 'Share with Claude');
+  }, 'Delete for good?');
+  const share = menuItem(c.shared ? 'Stop sharing' : 'Share with Claude', async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; $('shared').hidden = c.shared; controls(); } }, { pic: 'share' });
   share.title = c.shared ? '' : 'Claude can then read this chat. What Claude reads leaves this PC.';
-  share.onclick = async () => { menu.hidden = true; await remai.share(c.id, !c.shared); await refreshList(); if (S.id === c.id) { S.chat.shared = !c.shared; $('shared').hidden = c.shared; controls(); } };
   showMenu(row, anchor, rename, share, del);
 }
 // The small menu of a row in the sidebar.
@@ -483,22 +409,15 @@ function drawModels() {
     label.append(name, el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
     b.append(label);
     row.onclick = () => pick(m.name); // the name is inside it, for the keyboard
-    const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.onclick = e => { e.stopPropagation(); openShop(m.name); };
+    const set = iconButton('sliders', `Settings of ${m.name}`, e => { e.stopPropagation(); openShop(m.name); }); set.classList.add('tuning');
     const words = el('div', 'words'), link = fitLink(m, () => openShop(m.name, false, true)); words.append(b, ...(link ? [link] : [])); row.append(words, set);
     return row;
   });
   if (S.models.some(m => m.loaded)) {
-    const free = el('button');
-    const label = el('span');
-    label.append(el('span', '', 'Free the graphics memory'), document.createElement('br'), el('small', '', 'The next message loads the model again.'));
-    free.append(label);
-    free.onclick = async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); };
-    out.push(el('hr'), free);
+    out.push(el('hr'), menuItem('Free the graphics memory', async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); }, { under: 'The next message loads the model again.' }));
   }
-  const more = el('button');
-  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Add models' : 'Get your first model');
-  more.onclick = e => { e.stopPropagation(); openShop(null, !(S.pull && !S.pull.finished)); };
-  more.className = 'stay'; out.push(more); // in view, however many models there are
+  out.push(menuItem(S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Add models' : 'Get your first model',
+    e => { e.stopPropagation(); openShop(null, !(S.pull && !S.pull.finished)); }, { pic: 'plus', cls: 'stay' })); // in view, however many models there are
   const at = menu.scrollTop; menu.replaceChildren(...out); fitModels(); menu.scrollTop = at;
   if (focused >= 0) buttons()[focused]?.focus({ preventScroll: true });
 }
@@ -550,7 +469,7 @@ $('think').onclick = e => {
   const m = S.models.find(m => m.name === S.model), set = (on, level) => { S.think = on; if (level) S.levels = { ...S.levels, [m.name]: level }; $('ctx').hidden = true; remai.settings({ think: S.think, levels: S.levels }); controls(); };
   if (!m) return;
   e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
-  const now = levelOf(m), pick = (text, on, small, fn) => { const b = el('button'), words = el('span', 'grow', text); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(' ', el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = fn; return b; };
+  const now = levelOf(m), pick = (text, on, small, fn) => menuItem(text, fn, { small, on });
   showMenu(null, $('think'), ...m.always ? [] : [pick('Off', !now, '', () => set(false))], ...(itself(m) ? m.levels : Object.keys(MOST)).map(l => pick(levelName(l), l === now, itself(m) ? l === m.usual ? 'usual' : '' : MOST[l] ? `up to ${fmt.n(MOST[l])} tokens` : 'as long as it needs', () => set(true, l))));
   $('think').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
 };
@@ -562,8 +481,8 @@ $('plan').onclick = () => { S.plan = !S.plan; controls(); };
 $('project').onclick = e => {
   e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
   const set = id => { S.project = id; $('ctx').hidden = true; controls(); drawList(); $('input').focus(); }, loose = X.data?.folders.some(f => !W.projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
-  const pick = (text, id, small) => { const b = el('button'), words = el('span', 'grow', text), on = S.project === id; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(document.createElement('br'), el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = () => set(id); return b; };
-  const add = el('button'); add.append(icon('plus'), 'Add a project'); add.onclick = () => { $('ctx').hidden = true; addProjects(); };
+  const pick = (text, id, under) => menuItem(text, () => set(id), { under, on: S.project === id });
+  const add = menuItem('Add a project', () => { $('ctx').hidden = true; addProjects(); }, { pic: 'plus' });
   showMenu(null, $('project'), pick('No project', ''), ...W.projects.map(p => pick(p.name, p.id)), ...loose ? [pick('All shared folders', true, 'Every project and folder you shared')] : [], el('hr'), add);
   $('project').setAttribute('aria-expanded', 'true'); ($('ctx').querySelector('[aria-checked=true]') || $('ctx').firstChild).focus();
 };
@@ -630,11 +549,9 @@ async function connect() {
   clearTimeout(slow);
   B.state = state; n.hidden = state === 'ready';
   if (state !== 'ready') {
-    const again = el('button', 'chip', 'Try again');
-    again.onclick = connect;
     n.replaceChildren(state === 'missing'
       ? 'Ollama, the program that runs the models, is not installed. Get it from ollama.com.'
-      : 'Ollama did not start. Open it from the Start menu.', again);
+      : 'Ollama did not start. Open it from the Start menu.', button('Try again', connect));
   }
   await refreshModels(); const first = !B.counted; B.counted = true;
   if (first && beginning() && !S.id) newChat(); else drawBegin(); // the first steps stand on the start page

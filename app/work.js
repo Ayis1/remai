@@ -33,14 +33,12 @@ function projectRows() {
     const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder;
     const flip = () => { S.peek.set(p.id, shut); drawList(); };
     b.onclick = () => go(p.id);
-    const fresh = iconButton('plus', `New chat about ${p.name}`); fresh.classList.add('fresh'); fresh.onclick = () => newChat(p.id);
+    const fresh = iconButton('plus', `New chat about ${p.name}`, () => newChat(p.id)); fresh.classList.add('fresh');
     row.append(b, fresh);
     row.oncontextmenu = e => { e.preventDefault(); showMenu(row, b, removeButtonOf(p, 'bad')); };
     if (inside) {
-      const fold = iconButton('down', shut ? `Show what is in ${p.name}` : `Hide what is in ${p.name}`);
-      fold.classList.add('fold'); fold.setAttribute('aria-expanded', !shut);
-      fold.onclick = flip;
-      row.append(fold);
+      const arrow = iconButton('down', shut ? `Show what is in ${p.name}` : `Hide what is in ${p.name}`, flip);
+      arrow.classList.add('fold'); arrow.setAttribute('aria-expanded', !shut); row.append(arrow);
     }
     out.push(row);
     if (shut || !inside) continue;
@@ -64,14 +62,11 @@ function threadsOf(items) {
 
 // Takes a project off the list, from its page or its menu. Its jobs stay.
 function removeButtonOf(p, cls) {
-  const b = pageButton('Remove from the list', 'trash', async e => {
-    e.stopPropagation();
-    if (!b.dataset.sure) { b.dataset.sure = 1; b.title = 'Its jobs are kept under Work from Claude'; b.lastChild.data = 'Remove? Jobs are kept'; return; }
+  return twice(menuItem('Remove from the list', null, { pic: 'trash', cls }), async () => {
     $('ctx').hidden = true;
     await remai.removeProject(p.id);
     if (S.place === p.id) go('work'); else loadProjects().then(refreshList);
-  }, cls);
-  return b;
+  }, 'Remove? Jobs are kept', 'Its jobs are kept under Work from Claude');
 }
 
 const WENT = { used: 'used the result as it was', corrected: 'had to correct it', thrown_away: 'threw it away' };
@@ -81,12 +76,11 @@ function jobRow(c, withProject) {
   const about = [withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, j.verdict && j.verdict.how !== 'used' && { corrected: 'Corrected by Claude', thrown_away: 'Thrown away by Claude' }[j.verdict.how], j.change ? (j.undone ? 'Undone' : j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files') : j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind], j.model, !j.changes?.length && j.files && plural(j.files, 'file')].filter(Boolean).join(' · ');
   info.append(el('b', '', c.title), el('small', '', about));
   if (active(j)) {
-    if (j.parts > 1) { const bar = el('progress'); bar.max = j.parts; bar.value = j.finished; info.append(bar); }
+    if (j.parts > 1) info.append(bar('How far it is', j.finished, j.parts));
     end.append(el('span', 'state', j.state === 'waiting' ? (Q.paused ? 'Paused' : STATEWORD.waiting) : j.doing && j.question && !j.question.answer ? 'Has a question' : j.parts > 1 ? `${j.tools ? 'Step' : 'Part'} ${Math.min(j.finished + 1, j.parts)} of ${j.parts}` : 'Working'), el('time', '', j.state === 'running' ? fmt.s(Math.max(1000, Math.floor((Date.now() - j.startedAt) / 1000) * 1000)).replace('.0', '') : ''));
   } else end.append(el('span', 'state', j.state === 'done' ? `${fmt.n(j.read)} tokens read` : STATEWORD[j.state]), el('time', '', when(c.updatedAt)));
-  const mark = el('i', 'mark'); mark.title = STATEWORD[j.state];
-  if (j.state === 'done') mark.append(icon('check')); else if (!active(j)) mark.append(icon('close'));
-  b.append(mark, info, end);
+  const sign = j.state === 'stopped' ? mark('', 'close') : mark(j.state === 'lost' ? 'failed' : j.state); sign.title = STATEWORD[j.state];
+  b.append(sign, info, end);
   b.title = j.note || '';
   b.onclick = () => open(c.id);
   return b;
@@ -99,15 +93,14 @@ function totalsLine(jobs) {
     box.append(el('dt', '', name), el('dd', '', value));
   return box;
 }
-const pageButton = (text, pic, fn, cls = 'chip') => { const b = el('button', cls); b.append(icon(pic), text); b.onclick = fn; return b; };
 
 // Older work stands on pages of its own. Which numbers to show: the first, the last and those around the open one.
 const PAGE = 20;
 function pager(at, pages, all) {
   const box = el('nav', 'pager'), row = el('div'), to = n => { W.page = n; $('page').scrollTop = 0; drawPage(); }; box.setAttribute('aria-label', 'Pages');
-  const arrow = (cls, name, n) => { const b = iconButton('down', name); b.classList.add(cls); b.dataset.k = cls; b.disabled = n < 0 || n >= pages; b.onclick = () => to(n); return b; };
+  const arrow = (cls, name, n) => { const b = iconButton('down', name, () => to(n)); b.classList.add(cls); b.dataset.k = cls; b.disabled = n < 0 || n >= pages; return b; };
   row.append(arrow('before', 'Newer work', at - 1)); let last = -1;
-  for (let n = 0; n < pages; n++) { if (n && n < pages - 1 && Math.abs(n - at) > 1 && !(at < 3 && n < 4) && !(at > pages - 4 && n > pages - 5)) continue; if (n > last + 1) row.append(el('i', '', '…')); last = n; const b = el('button', 'num', fmt.n(n + 1)); b.setAttribute('aria-label', `Page ${n + 1}`); if (n === at) b.setAttribute('aria-current', 'page'); b.onclick = () => to(n); row.append(b); }
+  for (let n = 0; n < pages; n++) { if (n && n < pages - 1 && Math.abs(n - at) > 1 && !(at < 3 && n < 4) && !(at > pages - 4 && n > pages - 5)) continue; if (n > last + 1) row.append(el('i', '', '…')); last = n; const b = button(fmt.n(n + 1), () => to(n), { cls: 'num', label: `Page ${n + 1}` }); if (n === at) b.setAttribute('aria-current', 'page'); row.append(b); }
   row.append(arrow('after', 'Older work', at + 1)); box.append(row, el('small', '', `${fmt.n(at * PAGE + 1)} to ${fmt.n(Math.min(all, (at + 1) * PAGE))} of ${fmt.n(all)}`)); return box;
 }
 
@@ -133,15 +126,12 @@ function drawPage() {
   const show = (out, wide) => { page.classList.toggle('wide', !!wide); settle(page, page.firstElementChild, out); };
   if (S.place === 'queue') return show(queuePage());
   const out = [];
-  const head = el('header'), tools = el('div', 'answers');
+  const head = el('header'), tools = answers();
   if (thread) {
-    const path = el('div', 'path'), link = (text, fn) => { const b = el('button', '', text); b.onclick = fn; return b; };
-    path.append(link('Work', () => go('work')), '›', link(project.name, () => go(project.id)), '›', here(thread));
-    head.append(path, el('h2', '', thread));
+    head.append(crumbs([['Work', () => go('work')], [project.name, () => go(project.id)]], thread), el('h2', '', thread));
   } else if (project) {
-    const path = el('div', 'path'), work = el('button', '', 'Work'); work.onclick = () => go('work'); path.append(work, '›', here(project.name));
-    head.append(path, el('h2', '', project.name), el('p', 'quiet', project.folder));
-    tools.append(pageButton('New chat', 'chat', () => newChat(project.id)), pageButton('Start or schedule work', 'play', () => openGive(project)), settingsButton(project));
+    head.append(crumbs([['Work', () => go('work')]], project.name), el('h2', '', project.name), el('p', 'quiet', project.folder));
+    tools.append(button('New chat', () => newChat(project.id), { pic: 'chat' }), button('Start or schedule work', () => openGive(project), { pic: 'play' }), settingsButton(project));
     head.append(tools); if (!project.linked) head.append(connectCard(project));
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
@@ -194,35 +184,35 @@ async function loadUse() { W.usedAt = Date.now(); W.use = await remai.claudeUse(
 setInterval(() => { if (!document.hidden && W.projects.find(p => p.id === S.place)?.claude?.on && Date.now() - W.usedAt > 5000) loadUse().then(drawPage); }, 2000);
 const ABOUT = 'Changes you start here with Start or schedule work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
 function claudeSwitch(p) {
-  const on = !!p.claude?.on, can = p.edit !== false, box = el('div', 'may claude-switch'), words = el('div'), name = el('b', 'set-name', 'Prioritise Claude limit'), b = el('button', 'switch set'), ask = el('span', 'explain', '?'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', 'Prioritise Claude limit');
+  const on = !!p.claude?.on, can = p.edit !== false, name = el('b', 'set-name', 'Prioritise Claude limit'), ask = el('span', 'explain', '?'), b = toggle(on, 'Prioritise Claude limit', now => { b.disabled = true; if (now) name.textContent = 'Looking for Claude'; return setClaude(p, { on: now }); });
   ask.title = ABOUT; ask.tabIndex = 0; ask.setAttribute('role', 'img'); ask.setAttribute('aria-label', ABOUT);
-  b.onclick = async () => { b.disabled = true; b.setAttribute('aria-checked', !on); if (!on) name.textContent = 'Looking for Claude'; await setClaude(p, { on: !on }); }; b.disabled = !can && !on; name.onclick = () => b.click(); const line = el('div', 'set-line'); line.append(name, ask); words.append(line); if (W.noClaude) words.append(el('small', 'bad', W.noClaude)); const end = el('div', 'claude-first'); end.append(b); box.append(words, end); return box;
+  b.disabled = !can && !on; name.onclick = () => b.click(); const line = el('div', 'set-line'); line.append(name, ask);
+  const box = settingRow(line, W.noClaude && el('small', 'bad', W.noClaude), b); box.classList.add('claude-switch'); return box;
 }
 function claudeLine(p) {
   const can = p.edit !== false, box = el('div', 'may claude-line' + (p.claude?.on && can ? '' : ' off')), words = el('div'), use = W.use, o = p.claude || {}, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = t => new Date(t).toLocaleString('en-GB', { ...(new Date(t).toDateString() !== new Date().toDateString() ? { weekday: 'long' } : {}), hour: '2-digit', minute: '2-digit' });
   words.append(el('b', '', !o.on ? 'Your Claude limit' : !over ? 'Work you start here goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', !o.on ? can ? 'Once the switch is on, changes you start here use it first, up to the part you choose.' : 'Claude does changes only, and RemAI may not change files here.' : over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
-  if (use?.windows.length) { const all = el('div', 'uses'); for (const w of use.windows) { const u = el('span', 'use'), bar = el('i'), fill = el('i', w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; bar.append(fill); const mark = el('em'); mark.style.left = limit + '%'; bar.append(mark); u.append(el('span', '', w.name === 'weekly' ? 'This week' : '5 hours'), bar, el('b', '', w.used + '%')); u.title = `Starts anew ${at(w.resets)}. As Claude said ${at(use.at)}`; all.append(u); } words.append(all); }
+  if (use?.windows.length) { const all = el('div', 'uses'); for (const w of use.windows) { const u = el('span', 'use'), way = el('i'), fill = el('i', w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; way.append(fill); const most = el('em'); most.style.left = limit + '%'; way.append(most); u.append(el('span', '', w.name === 'weekly' ? 'This week' : '5 hours'), way, el('b', '', w.used + '%')); u.title = `Starts anew ${at(w.resets)}. As Claude said ${at(use.at)}`; all.append(u); } words.append(all); }
   else if (use && o.on && !over) words.append(el('small', '', 'How much of your limit is used shows up here after the first round.'));
-  const pick = (label, list, now, fn) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [v, t] of list) { const x = el('option', '', t); x.value = v; x.selected = String(v) === String(now); s.append(x); } s.disabled = !o.on || !can; s.onchange = () => fn(s.value); return s; };
+  const pick = (...x) => { const s = dropdown(...x); s.disabled = !o.on || !can; return s; };
   const picks = el('div', 'picks'); picks.append(pick('How much of the limit it may use', [50, 70, 80, 90, 95].map(n => [n, `Up to ${n}%`]), limit, v => setClaude(p, { limit: +v })), pick('Which Claude', [['', 'Usual model'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], o.model || '', v => setClaude(p, { model: v })));
   box.append(words, picks); if (!W.use) loadUse().then(() => { if (W.use) drawPage(); }); return box;
 }
 function connectCard(p) {
-  const box = el('div', 'may connect'), words = el('div'); words.append(el('b', '', 'Let Claude and RemAI work together here'), el('small', '', 'Once connected, Claude Code can hand work in this folder to your local models, and RemAI can pass work to Claude when you ask for it.'));
-  box.append(icon('plug'), words, pageButton('Connect Claude', 'plug', async e => {
+  const box = settingRow('Let Claude and RemAI work together here', 'Once connected, Claude Code can hand work in this folder to your local models, and RemAI can pass work to Claude when you ask for it.', primary('Connect Claude', async e => {
     working(e.currentTarget, 'Connecting'); W.problem = '';
     try { await remai.linkProject(p.id); W.note = 'Claude can use RemAI in this folder now. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
     loadProjects();
-  }, 'btn primary')); return box;
+  }, { pic: 'plug' })); box.classList.add('connect'); box.prepend(icon('plug')); return box;
 }
 function chatLine(c) {
-  const b = el('button', 'job done'), info = el('span', 'about'), mark = el('i', 'mark'), end = el('span', 'end'); mark.append(icon('chat'));
-  info.append(el('b', '', c.title), el('small', '', c.shared ? 'Claude can read it' : 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark, info, end); b.onclick = () => open(c.id); return b;
+  const b = el('button', 'job done'), info = el('span', 'about'), end = el('span', 'end');
+  info.append(el('b', '', c.title), el('small', '', c.shared ? 'Claude can read it' : 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark('done', 'chat'), info, end); b.onclick = () => open(c.id); return b;
 }
 function handPart(p) {
-  const s = el('section'), d = el('details', 'details entry hand'), body = el('div', 'md'), gone = el('button', 'chip', 'Remove'); markdown(body, W.hand.text);
+  const s = el('section'), d = el('details', 'details entry hand'), body = el('div', 'md'), gone = button('Remove', async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }); markdown(body, W.hand.text);
   d.append(el('summary', '', `Where Claude left off, ${when(W.hand.at)}`), el('small', '', 'Every chat about this project starts from it.'), body, gone); s.append(d); s.keep = 'hand' + p.id + W.hand.at;
-  gone.onclick = async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }; return s;
+  return s;
 }
 // Work the user hands over: a change, a question or a review, now or again and again at set times. lib/times.js does the latter.
 const GIVE = {
@@ -233,39 +223,37 @@ const GIVE = {
 // p: the project whose page it is. t: work at a set time that is changed.
 function openGive(p, t) {
   const o = t ? { ...t, timed: true } : ((W.gave ||= {})[p.id] ||= { what: 'goal', project: p.id });
-  const name = t ? 'Change work at set times' : 'Start or schedule work', f = giveForm(o, !p, !t && !!p); openWindow('giving', name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
+  const name = t ? 'Change work at set times' : 'Start or schedule work', f = giveForm(o, !p, !t && !!p); openWindow($('giving'), name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
 }
 // o: what was filled in so far, kept until the work is given. choose: the project can be picked. both: it can also start now.
 function giveForm(o, choose, both) {
   for (const [k, v] of Object.entries({ task: '', title: '', check: null, at: '03:00', days: [0, 1, 2, 3, 4, 5, 6], wake: false, timed: false })) o[k] ??= v;
   const f = el('form', 'give'), body = el('div', 'scroll'), project = () => W.projects.find(p => p.id === o.project), wrong = el('p', 'bad'); f.id = 'give'; f.noValidate = true;
-  const row = (name, about, end) => { const r = el('div', 'may'), words = el('div'), small = el('small', '', about); words.append(el('b', '', name), small); r.append(words, end); r.small = small; return r; };
   const kinds = el('div', 'kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of work');
   for (const [id, k] of Object.entries(GIVE)) { const b = el('button', 'kind'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); b.append(icon(k.pic), el('b', '', k.name), el('small', '', k.about)); b.onclick = () => { o.what = id; fit(); task.focus(); }; kinds.append(b); }
-  const label = el('label', 'what-to-do'), asked = el('b'), task = el('textarea'); task.rows = 3; task.value = o.task; task.oninput = () => { o.task = task.value; ready(); }; label.append(asked, task);
+  const task = textField('', { value: o.task, rows: 3, raised: true, on: v => { o.task = v; ready(); } }), label = labelled('', '', task), asked = label.firstChild; label.classList.add('what-to-do');
   // How it knows that it worked
-  const check = el('select'), own = el('div', 'may own'), text = el('input'), use = el('button', 'chip', 'Allow and use'), checks = row('Check the work', 'Runs after every try, and the model repairs what fails.', check); let proofs = { ready: [], likely: [] };
-  check.setAttribute('aria-label', 'Check the work'); text.placeholder = 'npm test'; text.spellcheck = false; text.setAttribute('aria-label', 'Your own command'); use.type = 'button'; own.append(text, use); own.hidden = true;
+  const check = dropdown('Check the work', [], '', v => { own.hidden = v !== 'own'; if (v === 'own') text.focus(); else if (v.startsWith('allow ')) allow(v.slice(6)); else o.check = v; });
+  const own = el('div', 'may own'), text = textField('Your own command', { place: 'npm test', small: true }), use = button('Allow and use', () => (text.value.trim() ? allow(text.value.trim()) : text.focus())), checks = settingRow('Check the work', 'Runs after every try, and the model repairs what fails.', check); let proofs = { ready: [], likely: [] };
+  own.append(text, use); own.hidden = true;
   const words = c => (proofs.unreal && c === 'test' ? 'Build it and run the tests' : proofs.unreal && c === 'build' ? 'Build it' : c);
   const drawChecks = () => { check.replaceChildren(...proofs.ready.map(c => new Option(words(c), c)), ...proofs.likely.map(c => new Option(`Allow and use ${c}`, 'allow ' + c)), new Option('Another command', 'own'), new Option('No check', '')); check.value = own.hidden ? o.check || '' : 'own'; };
   const loadChecks = async () => { const id = o.project, got = await remai.proofs(id).catch(() => proofs); if (id !== o.project) return; proofs = got; if (o.check == null) o.check = proofs.ready[0] || ''; else if (!proofs.ready.includes(o.check)) o.check = ''; drawChecks(); };
   const allow = async c => { wrong.textContent = ''; try { await remai.setCheck(o.project, c, 'yes'); o.check = c; own.hidden = true; text.value = ''; await loadChecks(); loadProjects(); } catch (e) { wrong.textContent = clearError(e); drawChecks(); } };
-  check.onchange = () => { const v = check.value; own.hidden = v !== 'own'; if (v === 'own') text.focus(); else if (v.startsWith('allow ')) allow(v.slice(6)); else o.check = v; };
-  use.onclick = () => (text.value.trim() ? allow(text.value.trim()) : text.focus()); text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); use.click(); } };
+  text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); use.click(); } };
   // Now, or again and again
-  const pick = el('div', 'segment'), start = row('When', '', pick), plan = el('div', 'may plan'), days = el('div', 'places'), at = el('input'); pick.setAttribute('role', 'tablist'); pick.setAttribute('aria-label', 'When');
-  for (const [timed, name] of [[false, 'Once, now'], [true, 'Repeat']]) { const b = el('button', '', name); b.type = 'button'; b.timed = timed; b.setAttribute('role', 'tab'); b.onclick = () => { o.timed = timed; fit(); }; pick.append(b); }
-  for (const d of WEEK) { const b = el('button', 'chip', DAYNAMES[d]), mark = () => b.setAttribute('aria-pressed', o.days.includes(d)); b.type = 'button'; b.onclick = () => { o.days = o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d]; mark(); fit(); }; mark(); days.append(b); }
-  at.type = 'time'; at.value = o.at; at.setAttribute('aria-label', 'Time'); at.oninput = () => { o.at = at.value; fit(); }; plan.append(days, at);
-  const wake = el('button', 'switch'), wakes = row('Wake the PC', 'When it is asleep at that time.', wake); wake.type = 'button'; wake.setAttribute('role', 'switch'); wake.setAttribute('aria-label', 'Wake the PC'); wake.setAttribute('aria-checked', !!o.wake); wake.onclick = () => { o.wake = !o.wake; wake.setAttribute('aria-checked', o.wake); };
-  const title = el('input'), named = row('Name', 'Optional. Otherwise it is named after the task.', title); title.maxLength = 60; title.value = o.title; title.placeholder = 'Name'; title.setAttribute('aria-label', 'Name'); title.oninput = () => { o.title = title.value; };
+  const WHEN = [[false, 'Once, now'], [true, 'Repeat']], pick = segment('When', WHEN, !!o.timed, timed => { o.timed = timed; fit(); }), start = settingRow('When', '', pick), plan = el('div', 'may plan'), days = el('div', 'places');
+  const at = textField('Time', { value: o.at, small: true, on: v => { o.at = v; fit(); } }); at.type = 'time'; at.value = o.at; plan.append(days, at);
+  for (const d of WEEK) { const b = pressed(DAYNAMES[d], o.days.includes(d), () => { o.days = o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d]; b.setAttribute('aria-pressed', o.days.includes(d)); fit(); }); days.append(b); }
+  const wakes = settingRow('Wake the PC', 'When it is asleep at that time.', toggle(o.wake, 'Wake the PC', on => { o.wake = on; }));
+  const title = textField('Name', { value: o.title, place: 'Name', small: true, on: v => { o.title = v; } }), named = settingRow('Name', 'Optional. Otherwise it is named after the task.', title); title.maxLength = 60;
   const rows = el('div', 'settings');
-  if (choose) { const s = el('select'); s.append(...W.projects.map(p => new Option(p.name, p.id))); if (!project()) o.project = W.projects[0]?.id; s.value = o.project; s.setAttribute('aria-label', 'Project'); s.onchange = () => { o.project = s.value; o.check = null; own.hidden = true; loadChecks(); fit(); }; rows.append(row('Project', '', s)); }
+  if (choose) { if (!project()) o.project = W.projects[0]?.id; rows.append(settingRow('Project', '', dropdown('Project', W.projects.map(p => [p.id, p.name]), o.project, id => { o.project = id; o.check = null; own.hidden = true; loadChecks(); fit(); }))); }
   rows.append(checks, own, start, plan, wakes, named);
-  const foot = el('footer'), then = el('p', 'quiet'), no = el('button', 'btn edged', 'Cancel'), go = el('button', 'btn primary'); no.type = 'button'; no.onclick = () => { if (both) delete W.gave[o.project]; $('giving').close(); }; foot.append(then, no, go);
+  const foot = el('footer'), then = el('p', 'quiet'), go = primary('', null, { submit: true }); foot.append(then, edged('Cancel', () => { if (both) delete W.gave[o.project]; $('giving').close(); }), go);
   const ready = () => { go.disabled = o.what !== 'review' && !o.task.trim() || o.timed && (!o.days.length || !o.at); };
   const fit = () => {
-    const k = GIVE[o.what], goal = o.what === 'goal'; for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); for (const b of pick.children) b.setAttribute('aria-selected', b.timed === !!o.timed);
+    const k = GIVE[o.what], goal = o.what === 'goal'; for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); WHEN.forEach(([timed], i) => pick.children[i].setAttribute('aria-selected', timed === !!o.timed));
     asked.textContent = k.ask; task.placeholder = k.place; checks.hidden = !goal; if (!goal) own.hidden = true; else drawChecks(); pick.hidden = !both; plan.hidden = wakes.hidden = !o.timed;
     start.small.textContent = o.timed ? (o.days.length ? `${daysOf(o.days)} at ${o.at || '…'}, also while RemAI is closed.` : 'Pick at least one day.') : 'It waits its turn in the queue. You can close RemAI.';
     then.textContent = (goal && project()?.claude?.on ? 'Your Claude works on it first, then a model on this PC. ' : o.what === 'review' ? (o.timed ? 'It reads what was committed since the last review. ' : 'It reads what is not committed yet, or else the commits of the last day. ') : '') + k.then;
@@ -285,19 +273,12 @@ function giveForm(o, choose, both) {
 
 /* ---------- The windows of a project: its settings, starting work, and adding one ---------- */
 const WINDOWS = ['project-settings', 'giving', 'adding'];
-for (const id of WINDOWS) { // a press that began on text and ended outside is no click on the outside
-  const box = $(id); let out = false; box.onpointerdown = e => { out = e.target === box; }; box.onclick = e => { if (out && e.target === box) box.close(); };
-}
-// Opens one of them, with its name, a line below it and what stands in it. rest: a form around the part that scrolls, or that part itself.
-function openWindow(id, name, about, rest) {
-  const box = $(id), head = el('header'), words = el('div'), close = el('button', 'icon glass'); close.type = 'button'; close.append(icon('close')); close.setAttribute('aria-label', 'Close'); close.onclick = () => box.close();
-  words.append(el('h2', '', name)); if (about) words.append(el('p', 'quiet', about)); head.append(words, close); box.replaceChildren(head, rest); if (!box.open) box.showModal(); return box;
-}
+for (const id of WINDOWS) closesOutside($(id));
 const needsLook = p => (p.checks || []).some(c => c.state === 'asked');
 function settingsButton(p) {
-  const b = pageButton('Settings', 'sliders', () => openSettings(p), 'chip to-settings'); if (needsLook(p)) { b.append(el('i', 'dot')); b.title = 'Claude asks to run a check here'; } return b;
+  const b = button('Settings', () => openSettings(p), { pic: 'sliders', cls: 'chip to-settings' }); if (needsLook(p)) { b.append(el('i', 'dot')); b.title = 'Claude asks to run a check here'; } return b;
 }
-function openSettings(p) { W.settings = p.id; W.settled = W.noClaude = ''; openWindow('project-settings', 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
+function openSettings(p) { W.settings = p.id; W.settled = W.noClaude = ''; openWindow($('project-settings'), 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
 function drawSettings() {
   const box = $('project-settings'); if (!box.open) return; const p = W.projects.find(p => p.id === W.settings); if (!p) return box.close();
   const now = JSON.stringify([p, W.use, W.noClaude, S.models.map(m => m.name), M.probes.done]); if (W.settled === now) return; W.settled = now;
@@ -306,82 +287,66 @@ function drawSettings() {
 // A command Claude asks for holds its work up, so it stands on the page itself.
 function askedChecks(p) {
   return (p.checks || []).filter(c => c.state === 'asked').map(c => {
-    const box = el('div', 'may asked'), words = el('div'), set = state => async () => { await remai.setCheck(p.id, c.command, state); loadProjects(); };
-    words.append(el('b', '', 'Claude asks to run a check here'), el('code', '', c.command), el('small', '', 'It runs after a model changed files, with your rights in this folder.'));
-    const yes = el('button', 'btn primary', 'Allow'), no = el('button', 'btn edged', 'No'); yes.onclick = set('yes'); no.onclick = set('no');
-    box.append(words, no, yes); box.keep = JSON.stringify(['asked', p.id, c]);
-    return box;
+    const set = state => async () => { await remai.setCheck(p.id, c.command, state); loadProjects(); };
+    const box = askNote('Claude asks to run a check here', [el('code', '', c.command), 'It runs after a model changed files, with your rights in this folder.'], edged('No', set('no')), primary('Allow', set('yes')));
+    box.keep = JSON.stringify(['asked', p.id, c]); return box;
   });
 }
 const RUNS = { listed: ['Only the ones I allowed', 'Allow them under Checks. npm run * allows all that begin like that.'], ask: ['Ask me first', 'It waits for your yes, except for those you always allow.'], wide: ['Nearly everything', 'It still asks before risky ones, such as deleting files or going online.'] };
-function commandsRow(p, row) {
-  const now = RUNS[p.commands] ? p.commands : 'listed', pick = el('select'); pick.setAttribute('aria-label', 'Commands a model may run by itself');
-  for (const [k, [name]] of Object.entries(RUNS)) { const o = el('option', '', name); o.value = k; pick.append(o); } pick.value = now;
-  pick.onchange = async () => { await remai.setCommands(p.id, pick.value); loadProjects(); };
-  const r = row('Commands a model may run by itself', RUNS[now][1], pick); r.classList.add('picks'); return r;
+function commandsRow(p) {
+  const now = RUNS[p.commands] ? p.commands : 'listed';
+  return settingRow('Commands a model may run by itself', RUNS[now][1], dropdown('Commands a model may run by itself', Object.entries(RUNS).map(([k, [name]]) => [k, name]), now, async v => { await remai.setCommands(p.id, v); loadProjects(); }));
 }
 function settingsPart(p) {
-  const row = (name, about, end) => { const r = el('div', 'may'), words = el('div'); words.append(el('b', '', name), el('small', '', about)); r.append(words, end); return r; };
   const group = (title, more, ...rows) => { const g = el('section', 'group'), box = el('div', 'settings'); box.append(...rows); g.append(el('h3', '', title), box); g.keep = JSON.stringify([title, p, S.models.map(m => m.name), more]); return g; };
   return [group('Claude settings', [W.use, W.noClaude], claudeSwitch(p), claudeLine(p)),
     group('Project settings', null, modelsPart(p), rulesPart(p),
-      row('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. You can do that on the page of the project.', removeButtonOf(p))),
+      settingRow('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. You can do that on the page of the project.', removeButtonOf(p, 'chip'))),
     group('What models may do', null,
-      row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
-      commandsRow(p, row), checksPart(p), formatPart(p))];
+      settingRow('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
+      commandsRow(p), checksPart(p), formatPart(p))];
 }
 
 // Which model does Claude's work in this project. Left alone, the defaults hold.
 const USES = [['general', 'Everyday'], ['code', 'Coding'], ['audit', 'Auditing']];
 function modelsPart(p) {
-  const box = el('details', 'may rules models'), label = el('summary'), picks = el('div', 'picks'), own = USES.filter(([k]) => p.models?.[k]);
-  label.append(el('b', '', 'Models'), el('small', '', own.length ? own.map(([k, name]) => `${name}: ${p.models[k]}`).join(', ') : 'The defaults, for every kind of work'));
-  box.open = W.models === p.id; keepOpen(box, label, on => { W.models = on ? p.id : null; });
+  const picks = el('div', 'picks'), own = USES.filter(([k]) => p.models?.[k]);
   for (const [kind, name] of USES) {
-    const line = el('label'), pick = el('select');
-    pick.append(new Option(`Default (${p.usual?.[kind] || 'the smallest model'})`, ''), ...S.models.map(m => { const o = new Option(m.name, m.name), p = M.probes.done[m.name]; o.disabled = fromHugging(m.name) && !p?.chat; return o; }));
-    pick.value = S.models.some(m => m.name === p.models?.[kind]) ? p.models[kind] : '';
-    pick.onchange = async () => { await remai.projectModel(p.id, kind, pick.value); loadProjects(); };
-    line.append(name, pick); picks.append(line);
+    const line = el('label'); line.append(name, dropdown(name, [['', `Default (${p.usual?.[kind] || 'the smallest model'})`], ...S.models.map(m => [m.name, m.name, fromHugging(m.name) && !M.probes.done[m.name]?.chat])],
+      S.models.some(m => m.name === p.models?.[kind]) ? p.models[kind] : '', async v => { await remai.projectModel(p.id, kind, v); loadProjects(); })); picks.append(line);
   }
-  const inner = el('div', 'inner'); inner.append(el('small', '', 'Claude says what kind of work a job is, and the model chosen for it does the job.'), picks); box.append(label, inner);
-  return box;
+  const box = fold('Models', own.length ? own.map(([k, name]) => `${name}: ${p.models[k]}`).join(', ') : 'The defaults, for every kind of work', W.models === p.id, on => { W.models = on ? p.id : null; },
+    el('small', '', 'Claude says what kind of work a job is, and the model chosen for it does the job.'), picks); box.classList.add('models'); return box;
 }
-
-// Remembers what is folded out at the click already, because the page can be drawn anew before the browser says so.
-function keepOpen(box, label, set) { label.addEventListener('click', () => set(!box.open)); box.ontoggle = () => { if (box.isConnected) set(box.open); }; }
 
 /* ---------- Commands that check the work in a project ---------- */
 function checksPart(p) {
-  const box = el('details', 'may rules'), label = el('summary'), inner = el('div', 'inner'), list = p.checks || [], asked = list.filter(c => c.state === 'asked'), yes = list.filter(c => c.state === 'yes');
-  label.append(el('b', '', 'Checks'), el('small', '', asked.length ? `Claude asks to run ${asked.map(c => c.command).join(', ')}` : yes.length ? `${yes.map(c => c.command).join(', ')} may run after a change` : 'Commands such as npm test that may run after a change'));
-  box.append(label, inner); box.open = asked.length > 0 || W.checks === p.id; keepOpen(box, label, on => { W.checks = on ? p.id : null; });
+  const list = p.checks || [], asked = list.filter(c => c.state === 'asked'), yes = list.filter(c => c.state === 'yes');
+  const box = fold('Checks', asked.length ? `Claude asks to run ${asked.map(c => c.command).join(', ')}` : yes.length ? `${yes.map(c => c.command).join(', ')} may run after a change` : 'Commands such as npm test that may run after a change', asked.length > 0 || W.checks === p.id, on => { W.checks = on ? p.id : null; }), inner = box.inner;
   const set = async (command, state) => { W.checks = p.id; try { await remai.setCheck(p.id, command, state); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } };
   inner.append(el('small', '', 'When Claude asks for one, it runs after the model changed files, and the model repairs what it finds. It runs with your rights in this folder, together with the code the model just wrote.'));
   for (const c of [...asked, ...yes, ...list.filter(c => c.state === 'no')]) {
-    const row = el('div', 'rule'), text = el('code', '', c.command), press = (words, state, cls) => { const b = el('button', cls, words); b.onclick = () => set(c.command, state); return b; };
-    row.append(text);
-    if (c.state === 'yes') { const off = iconButton('close', `Remove ${c.command}`); off.onclick = () => set(c.command, ''); row.append(off); }
+    const row = el('div', 'rule'), press = (words, state, cls) => button(words, () => set(c.command, state), { cls });
+    row.append(el('code', '', c.command));
+    if (c.state === 'yes') row.append(iconButton('close', `Remove ${c.command}`, () => set(c.command, '')));
     else if (c.state === 'asked') row.append(press('Allow', 'yes', 'btn primary'), press('No', 'no', 'btn edged'));
     else row.append(el('small', '', 'You said no'), press('Allow after all', 'yes', 'chip'));
     inner.append(row);
   }
   const add = addLine('Add a command', text => set(text, 'yes'));
-  const row = el('div', 'answers'); inner.append(add, row);
-  remai.likelyChecks(p.id).then(all => { for (const c of all) if (!list.some(x => x.command === c)) { const b = el('button', 'chip', `Allow ${c}`); b.onclick = () => set(c, 'yes'); row.append(b); } }).catch(() => {});
+  const row = answers(); inner.append(add, row);
+  remai.likelyChecks(p.id).then(all => { for (const c of all) if (!list.some(x => x.command === c)) row.append(button(`Allow ${c}`, () => set(c, 'yes'))); }).catch(() => {});
   return box;
 }
 
 // The project's own formatter, for what a model changed.
 function formatPart(p) {
-  const box = el('details', 'may rules format'), label = el('summary'), inner = el('div', 'inner'), had = p.format, form = el('form', 'details'), line = el('input'), files = el('input'), row = el('div', 'answers'), save = el('button', 'btn primary', 'Save');
-  label.append(el('b', '', 'Tidy up after a change'), el('small', '', had ? `${had.command.replace(' {files}', '')}, for ${had.files.join(' ')}` : 'Run the formatter of this project on what a model changed')); box.append(label, inner); box.open = W.format === p.id; keepOpen(box, label, on => { W.format = on ? p.id : null; });
-  const set = async f => { W.format = p.id; try { await remai.setFormat(p.id, f); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } }, named = (text, n) => { const l = el('label'); l.append(el('span', '', text), n); return l; };
-  line.value = had?.command || ''; line.placeholder = 'npx prettier --write {files}'; files.value = had?.files.join(' ') || ''; files.placeholder = '*.js *.ts'; line.spellcheck = files.spellcheck = false; row.append(save);
-  if (had) { const off = el('button', 'chip', 'Do not tidy'); off.type = 'button'; off.onclick = () => set(null); row.append(off); }
-  form.append(named('Command', line), named('For these files', files), row); form.onsubmit = e => { e.preventDefault(); if (line.value.trim()) set({ command: line.value, files: files.value.split(/[\s,]+/) }); };
+  const had = p.format, box = fold('Tidy up after a change', had ? `${had.command.replace(' {files}', '')}, for ${had.files.join(' ')}` : 'Run the formatter of this project on what a model changed', W.format === p.id, on => { W.format = on ? p.id : null; }), inner = box.inner; box.classList.add('format');
+  const set = async f => { W.format = p.id; try { await remai.setFormat(p.id, f); await loadProjects(); } catch (e) { inner.querySelector('.bad')?.remove(); inner.append(el('p', 'bad', clearError(e))); } };
+  const form = el('form', 'details'), line = textField('', { value: had?.command, place: 'npx prettier --write {files}' }), files = textField('', { value: had?.files.join(' '), place: '*.js *.ts' }), row = answers(primary('Save', null, { submit: true })); if (had) row.append(button('Do not tidy', () => set(null)));
+  form.append(labelled('Command', '', line), labelled('For these files', '', files), row); form.onsubmit = e => { e.preventDefault(); if (line.value.trim()) set({ command: line.value, files: files.value.split(/[\s,]+/) }); };
   inner.append(el('small', '', 'It runs before the check, with your rights. Only what it does around the changed lines is kept, so a file that was never formatted does not change all over.'), form);
-  if (!had) remai.likelyFormats(p.id).then(all => { for (const f of all) { const b = el('button', 'chip'); b.type = 'button'; b.title = f.command; b.textContent = `Use ${f.command.replace('npx --no-install ', '').split(' ')[0]}`; b.onclick = () => set(f); row.append(b); } }).catch(() => {});
+  if (!had) remai.likelyFormats(p.id).then(all => { for (const f of all) row.append(button(`Use ${f.command.replace('npx --no-install ', '').split(' ')[0]}`, () => set(f), { title: f.command })); }).catch(() => {});
   return box;
 }
 
@@ -390,35 +355,27 @@ function formatPart(p) {
 function repeats(p) {
   remai.lessons(p.id).then(l => { const now = JSON.stringify(l); const had = (W.lessons ||= {})[p.id]; if (had?.now !== now) { W.lessons[p.id] = { now, l }; if (l.length || had?.l.length) { W.drawn = null; drawPage(); } } }).catch(e => console.error(e));
   return (W.lessons?.[p.id]?.l || []).map(g => {
-    const card = el('div', 'may asked lesson'), key = g.ids[0], text = el('textarea'), row = el('div', 'answers'), yes = el('button', 'btn primary', 'Make it a rule'), no = el('button', 'btn edged', 'No rule');
-    text.value = W.drafts?.[key] ?? g.whys[0]; text.rows = 2; text.setAttribute('aria-label', 'The rule'); text.oninput = () => { W.drafts = { ...W.drafts, [key]: text.value }; };
+    const key = g.ids[0], text = textField('The rule', { value: W.drafts?.[key] ?? g.whys[0], rows: 2, small: true, on: v => { W.drafts = { ...W.drafts, [key]: v }; } });
     const end = async (b, rule) => { working(b, 'Saving'); try { await remai.settleLesson(p.id, g.ids, rule); W.lessons[p.id] = null; W.drawn = null; drawPage(); } catch (e) { card.append(el('p', 'bad', clearError(e))); b.replaceWith(el('span')); } };
-    yes.onclick = () => text.value.trim() && end(yes, text.value.trim()); no.onclick = () => end(no, '');
-    row.append(yes, no); card.append(el('b', '', `Claude corrected the same thing ${g.ids.length} times`), el('small', '', g.whys.slice(0, 3).join(' ')), text, row, el('small', '', 'As a rule, every model in this project is told. Write it as what has to be done.'));
+    const card = askNote(`Claude corrected the same thing ${g.ids.length} times`, [g.whys.slice(0, 3).join(' '), text, answers(primary('Make it a rule', e => text.value.trim() && end(e.currentTarget, text.value.trim())), edged('No rule', e => end(e.currentTarget, ''))),
+      'As a rule, every model in this project is told. Write it as what has to be done.']); card.classList.add('lesson');
     card.keep = 'lesson' + key; return card;
   });
 }
 
 /* ---------- The rules of a project ---------- */
 const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude can add these too.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
-// A line to write in, with the button that adds it. Enter does the same.
-function addLine(place, fn, label = place) {
-  const row = el('form', 'addline'), text = el('input'), b = el('button', 'chip', 'Add'); b.prepend(icon('plus')); b.disabled = true; text.placeholder = place; text.setAttribute('aria-label', label); text.spellcheck = false;
-  text.oninput = () => { b.disabled = !text.value.trim(); }; row.onsubmit = e => { e.preventDefault(); if (text.value.trim()) fn(text.value.trim()); }; row.append(text, b); return row;
-}
 const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.length ? `, for ${t.when.join(', ')}` : ''}`;
 // A topic needs a document and a heading in it, so it has a small form of its own.
 function topicForm(change) {
-  const box = el('div'), open = pageButton('Add a topic', 'plus', () => { open.hidden = true; form.hidden = false; form.querySelector('input').focus(); }), form = el('form', 'details topic'), field = (name, place, small) => { const l = el('label'), i = el('input'); i.placeholder = place; i.spellcheck = false; l.append(el('span', '', name), ...(small ? [el('small', '', small)] : []), i); form.append(l); return i; };
+  const box = el('div'), open = button('Add a topic', () => { open.hidden = true; form.hidden = false; form.querySelector('input').focus(); }, { pic: 'plus' }), form = el('form', 'details topic'), field = (name, place, about) => { const i = textField('', { place }); form.append(labelled(name, about, i)); return i; };
   const name = field('Name', 'Damage'), file = field('Document', 'Docs/MASTER.md', 'A text file in this project'), heading = field('Heading', 'How damage works', 'The part under this heading is given to the model'), when = field('For work on (optional)', 'Source/Combat/, *.json', 'Files or folders, with commas between them. Without any, a model reads it when it sees fit.');
-  const row = el('div', 'answers'), yes = el('button', 'btn primary', 'Add topic'), no = el('button', 'btn edged', 'Cancel'); no.type = 'button'; no.onclick = () => { form.hidden = true; form.reset(); open.hidden = false; }; row.append(yes, no); form.append(row); form.hidden = true;
+  form.append(answers(primary('Add topic', null, { submit: true }), edged('Cancel', () => { form.hidden = true; form.reset(); open.hidden = false; }))); form.hidden = true;
   form.onsubmit = e => { e.preventDefault(); const empty = [name, file, heading].find(i => !i.value.trim()); if (empty) return empty.focus(); change({ add: [{ kind: 'topic', name: name.value, file: file.value, heading: heading.value, when: when.value.split(',').map(w => w.trim()).filter(Boolean) }] }); };
   box.append(open, form); return box;
 }
 function rulesPart(p) {
-  const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '', pastOpen = false;
-  label.append(el('b', '', 'Project rules'), words); box.append(label, inner);
-  box.open = W.rules === p.id; keepOpen(box, label, on => { W.rules = on ? p.id : null; });
+  const box = fold('Project rules', 'Reading them', W.rules === p.id, on => { W.rules = on ? p.id : null; }), words = box.small, inner = box.inner; let last = '', pastOpen = false;
   const say = e => { inner.querySelector('.bad')?.remove(); if (e) { const b = el('p', 'bad', clearError(e)); (inner.querySelector('form.topic:not([hidden]) .answers') || inner).append(b); b.scrollIntoView({ block: 'nearest' }); } };
   const change = async what => { try { await remai.writeRules(p.id, what); say(); await fill(true); return true; } catch (e) { say(e); return false; } };
   async function fill(force) {
@@ -430,10 +387,9 @@ function rulesPart(p) {
     for (const [kind, name, about] of RULEKINDS) {
       inner.append(el('h4', '', name), el('small', '', about));
       for (const i of r.items.filter(i => i.kind === kind)) {
-        const row = el('div', 'rule'), text = el(kind === 'topic' ? 'span' : 'textarea', '', kind === 'topic' ? topicText(i) : ''), off = iconButton('close', `Remove ${i.id}`);
-        if (kind !== 'topic') { text.value = text.was = i.text; text.rows = Math.ceil(i.text.length / 52) || 1; text.setAttribute('aria-label', i.id); text.onchange = async () => { if (text.value.trim() ? !await change({ change: [{ id: i.id, text: text.value }] }) : !await change({ remove: [i.id] })) text.focus(); }; }
-        off.onclick = () => change({ remove: [i.id] });
-        row.append(text, off); inner.append(row);
+        const row = el('div', 'rule'), text = kind === 'topic' ? el('span', '', topicText(i)) : textField(i.id, { value: i.text, rows: Math.ceil(i.text.length / 52) || 1, small: true });
+        if (kind !== 'topic') { text.was = i.text; text.onchange = async () => { if (text.value.trim() ? !await change({ change: [{ id: i.id, text: text.value }] }) : !await change({ remove: [i.id] })) text.focus(); }; }
+        row.append(text, iconButton('close', `Remove ${i.id}`, () => change({ remove: [i.id] }))); inner.append(row);
       }
       if (kind === 'topic') { inner.append(topicForm(change)); continue; }
       const place = kind === 'rule' ? 'Add a rule' : 'Add a file or folder';
@@ -445,7 +401,7 @@ function rulesPart(p) {
         const row = el('div', 'rule'), info = el('div'), show = i => (i.kind === 'topic' ? topicText(i) : i.text);
         info.append(el('b', '', `${e.by === 'claude' ? 'Claude' : 'You'}, ${when(e.at)}${e.why ? `: ${e.why}` : ''}`), ...e.steps.flatMap(x => [x.was && el('del', '', show(x.was)), x.now && el('ins', '', show(x.now))].filter(Boolean)));
         row.append(info);
-        if (e.undone) row.append(el('small', '', 'Undone')); else row.append(pageButton('Undo', 'retry', async () => { try { await remai.undoRule(p.id, e.id); say(); await fill(true); } catch (err) { say(err); } }));
+        if (e.undone) row.append(el('small', '', 'Undone')); else row.append(button('Undo', async () => { try { await remai.undoRule(p.id, e.id); say(); await fill(true); } catch (err) { say(err); } }, { pic: 'retry' }));
         past.append(row);
       }
       inner.append(past);
@@ -458,17 +414,15 @@ function rulesPart(p) {
 
 /* ---------- Adding a project ---------- */
 async function addProjects() {
-  const body = el('div', 'scroll'), box = openWindow('adding', 'Add a project', 'Your models and Claude can then work together in its folder.', body); body.append(loadingCards('Looking for folders Claude has worked in', 3));
+  const body = el('div', 'scroll'), box = openWindow($('adding'), 'Add a project', 'Your models and Claude can then work together in its folder.', body); body.append(loadingCards('Looking for folders Claude has worked in', 3));
   const found = await remai.claudeProjects().catch(() => []); if (!box.contains(body)) return;
-  const wrong = el('p', 'bad'), other = pageButton('Pick another folder', 'folder', () => add()), foot = el('footer');
+  const wrong = el('p', 'bad'), other = button('Pick another folder', () => add(), { pic: 'folder' }), foot = el('footer');
   const add = async folder => {
     wrong.textContent = ''; const p = await remai.addProject(folder).catch(e => { wrong.textContent = clearError(e); return null; });
     drawExtras(); if (p) return go(p.id); if (folder) list();
   };
   const list = () => body.replaceChildren(wrong, ...(found.length ? [el('h3', '', 'Folders Claude has worked in'), ...found.map(p => {
-    const line = el('div', 'entry'), info = el('div'), b = el('button', 'btn primary', 'Add'), where = el('small', 'cut', p.folder); where.title = p.folder;
-    info.append(el('b', '', p.name), where, ...(p.threads || p.at ? [el('small', '', [p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · '))] : []));
-    b.setAttribute('aria-label', `Add ${p.name}`); b.onclick = () => { working(b, 'Adding'); add(p.folder); }; line.append(info, b); return line;
+    return entry(p.name, [cut(p.folder), [p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')], primary('Add', e => { working(e.currentTarget, 'Adding'); add(p.folder); }, { label: `Add ${p.name}` }));
   })] : [emptyState('folder', 'Nothing new here', 'Every folder Claude has worked in is already added. You can pick any other folder.')]));
   list(); foot.append(el('p', 'quiet', 'Models may change files in a project you add. You can undo every change, or switch this off in its settings.'), other); box.append(foot);
 }
@@ -477,10 +431,7 @@ async function addProjects() {
 function jobCard(c) {
   const item = S.list.find(x => x.id === c.id), j = item?.job;
   if (!j) return null;
-  const card = el('div', 'jobcard ' + j.state), path = el('div', 'path');
-  const link = (text, fn) => { const b = el('button', '', text); b.onclick = fn; return b; };
-  path.append(link('Work', () => go('work')));
-  if (j.project) path.append('›', link(projectName(j.project), () => go(j.project)), '›', link(j.thread, () => go(j.project, j.thread)));
+  const card = el('div', 'jobcard ' + j.state), path = crumbs([['Work', () => go('work')], ...(j.project ? [[projectName(j.project), () => go(j.project)], [j.thread, () => go(j.project, j.thread)]] : [])]);
   const facts = el('p');
   facts.append(el('b', '', j.doing && j.question && !j.question.answer ? 'Waiting for an answer' : STATEWORD[j.state]), [j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind], j.model, j.parts > 1 && `${j.finished} of ${j.parts} ${j.tools ? 'steps' : 'parts'}`, j.attempt > 1 && `attempt ${j.attempt}`, j.round > 1 && `${active(j) ? 'round' : 'rounds:'} ${j.round}`, j.read && `${fmt.n(j.read)} tokens read`, j.wrote && `${fmt.n(j.wrote)} written`, j.ms && fmt.s(j.ms)].filter(Boolean).map(x => ` · ${x}`).join(''));
   card.append(path, facts);
@@ -494,22 +445,20 @@ function jobCard(c) {
   if (j.memory) card.append(el('p', '', `It kept up to ${fmt.n(j.memory.context)} tokens in mind.${j.memory.onCard != null ? j.memory.onCard > 99 ? ' The whole model was on the graphics card.' : ` ${j.memory.onCard}% of the model was on the graphics card, the rest in normal memory, which is slower.` : ''}`));
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.steps) card.append(stepList(j.steps));
-  if ((j.doing || j.phase) && !(j.question && !j.question.answer)) { const w = el('p', 'wait'); w.append(alive(), el('span', '', j.doing || j.phase)); card.append(w); }
+  if ((j.doing || j.phase) && !(j.question && !j.question.answer)) card.append(waitLine(j.doing || j.phase));
   if (j.check) { const d = el('details', 'checked'), s = el('summary', j.check.ok ? 'good' : 'bad', j.check.text.split('\n')[0] + (j.check.fixes ? ` It repaired its own work ${j.check.fixes === 1 ? 'once' : 'twice'}.` : '')); d.append(s, el('pre', '', j.check.text)); card.append(d); }
   if (j.doubts) card.append(el('p', 'why', 'Look at this yourself, it can make work seem done. ' + j.doubts.join(' ')));
   if (active(j)) {
     if (j.change) card.append(el('p', '', j.tools ? (j.copy ? 'It works in a separate copy. The project gets the result when it is finished and fits.' : 'It works in the folder of the project.') : 'Nothing is in the files yet. The code shows up below while it is written.'));
-    const row = el('div', 'answers'), b = pageButton('Stop this job', 'close', () => { W.stopping = c.id; working(b, 'Stopping'); remai.stop(c.id); });
+    const b = button('Stop this job', () => { W.stopping = c.id; working(b, 'Stopping'); remai.stop(c.id); }, { pic: 'close' });
     if (W.stopping === c.id) working(b, 'Stopping');
-    row.append(b); card.append(row);
+    card.append(answers(b));
   }
   else if (j.retried) { const next = S.list.find(x => x.id === j.retried); if (next) { const row = el('p', 'from', 'It was tried again in '); row.append(link(next.title, () => open(next.id))); card.append(row); } }
-  else if (j.state !== 'done') { const row = el('div', 'answers'), b = pageButton('Try again', 'retry', async () => { working(b, 'Asking for it again'); try { const id = await remai.retryJob(c.id); await refreshList(); open(id); } catch (err) { row.append(el('p', 'bad', clearError(err))); b.remove(); } }); row.append(b); card.append(row); }
+  else if (j.state !== 'done') { const row = answers(), b = button('Try again', async () => { working(b, 'Asking for it again'); try { const id = await remai.retryJob(c.id); await refreshList(); open(id); } catch (err) { row.append(el('p', 'bad', clearError(err))); b.remove(); } }, { pic: 'retry' }); row.append(b); card.append(row); }
   if (j.waits) {
-    const w = el('div', 'may asked'), words = el('div'), b = el('button', 'btn primary', 'Put it into the project');
-    words.append(el('b', '', 'Its last work is not in the project'), el('small', '', `${j.waits.why} It is about ${j.waits.files.join(', ')}.`));
-    b.onclick = async () => { working(b, 'Putting it in'); try { await remai.applyJob(c.id); await refreshList(); } catch (err) { words.append(el('p', 'bad', clearError(err))); b.replaceWith(el('span')); } };
-    w.append(words, b); card.append(w);
+    const b = primary('Put it into the project', async () => { working(b, 'Putting it in'); try { await remai.applyJob(c.id); await refreshList(); } catch (err) { b.previousSibling.append(el('p', 'bad', clearError(err))); b.replaceWith(el('span')); } });
+    card.append(askNote('Its last work is not in the project', `${j.waits.why} It is about ${j.waits.files.join(', ')}.`, b));
   }
   if (j.changes) card.append(changesPart(j, async () => { await remai.undoJob(c.id); await refreshList(); }, c.id, active(j) || j.waits ? null : async (path, block, to) => { await remai.review(c.id, null, path, block, to); await refreshList(); }));
   return card;
@@ -519,9 +468,8 @@ function stepList(steps) {
   const list = el('ol', 'steps'), word = { done: 'Done', failed: 'Did not work', running: 'Working on it', stopped: 'Stopped', todo: 'Not begun' };
   for (const s of steps) {
     const row = el('li', s.state), words = el('span'); row.title = word[s.state];
-    const mark = el('i', 'mark'); if (s.state === 'done') mark.append(icon('check')); else if (s.state === 'failed' || s.state === 'stopped') mark.append(icon('close'));
     words.append(el('b', '', s.title), el('small', '', [s.commit && `commit ${s.commit}`, s.rounds > 1 && `${s.rounds} rounds`, s.attempts > 1 && `${s.attempts} attempts`, s.note].filter(Boolean).join(' · ')));
-    row.append(mark, words); list.append(row);
+    row.append(s.state === 'stopped' ? mark('', 'close') : mark(s.state), words); list.append(row);
   }
   return list;
 }
@@ -534,14 +482,13 @@ function drawTalk() {
 }
 // Text for a job that is running. It hears it before its next step.
 function sayBox(id, hint) {
-  const f = el('form', 'say'), input = el('input'), b = el('button', 'chip', 'Send'); input.placeholder = hint; input.setAttribute('aria-label', hint); input.value = W.said?.[id] || '';
-  input.oninput = () => { W.said = { ...W.said, [id]: input.value }; };
+  const f = el('form', 'say'), input = textField(hint, { value: W.said?.[id], place: hint, raised: true, small: true, on: v => { W.said = { ...W.said, [id]: v }; } });
   f.onsubmit = async e => { e.preventDefault(); const text = input.value.trim(); if (!text) return; input.value = ''; W.said = {}; await remai.sayToJob(id, text); input.placeholder = 'Sent. It reads this before its next step'; };
-  f.append(input, b); return f;
+  f.append(input, button('Send', null, { submit: true })); return f;
 }
 function questionBox(id, q) {
-  const box = el('div', 'may asked question'), row = el('div', 'answers'); box.append(el('b', '', q.text));
-  for (const o of q.options || []) { const b = el('button', 'chip', o); b.onclick = async () => { working(b, 'Sending'); await remai.sayToJob(id, o); }; row.append(b); }
+  const row = answers(), box = askNote(q.text); box.classList.add('question');
+  for (const o of q.options || []) row.append(button(o, async e => { working(e.currentTarget, 'Sending'); await remai.sayToJob(id, o); }));
   if (q.user) { box.append(row, el('small', '', 'Only you can answer this, not Claude. Without an answer it goes on without the command after half an hour.')); return box; }
   row.append(sayBox(id, 'Your answer')); box.append(row, el('small', '', 'Claude can answer as well. Without an answer it goes on by itself after half an hour.')); return box;
 }
@@ -592,31 +539,30 @@ function codeWritten(text) {
 }
 // Changed files the way a commit shows them: the files at the side, and the one that is picked in full.
 // files: [{ path, made, about, list: [{ title, blocks }] }]. key: where the picked file is remembered.
-const here = text => { const s = el('span', '', text); s.setAttribute('aria-current', 'page'); return s; };
 // Nothing in it scrolls up or down by itself, so the page never gets stuck on it. Long lists and long files are cut, and open with one click.
 const FEW = 8, SHORT = 26;
 // act(path, block, to): keeps or takes back a file or one block in it.
 function commitView(files, key, act) {
   const box = el('div', 'commit' + (files.length === 1 ? ' one' : '')), side = el('div', 'names'), left = el('div', 'side'), view = el('div', 'view');
   const base = files.length > 1 ? shared(files.map(f => f.path.replaceAll('\\', '/').split('/').slice(0, -1))) : 0;
-  const open = W.opened ||= new Set(), more = (text, name, then) => { const b = el('button', 'more', text); b.onclick = () => { open.add(name); then(); }; return b; };
+  const open = W.opened ||= new Set(), more = (text, name, then) => button(text, () => { open.add(name); then(); }, { cls: 'more' });
   // Folds it again. The place where it stood stays in sight.
-  const less = (text, name, then) => { const b = el('button', 'more', text); b.onclick = () => { open.delete(name); then(); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' }); }; return b; };
+  const less = (text, name, then) => button(text, () => { open.delete(name); then(); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' }); }, { cls: 'more' });
   const show = f => {
     W.picked.set(key, f.path);
     for (const b of side.children) b.setAttribute('aria-selected', b.file === f);
     const head = el('header'), [plus, minus] = plusMinus(f.list); head.title = f.path;
     head.append(el('b', '', f.path.split(/[\\/]/).pop()), el('small', '', [f.made && 'new file', f.about].filter(Boolean).join(' · ')), el('span', 'plus', plus), el('span', 'minus', minus));
     const code = el('div', 'lines'), all = key + '\n' + f.path, one = f.list[0];
-    const press = (pic, words, block, to) => { const b = pageButton(words, pic, async () => { b.disabled = true; try { await act(f.path, block, to); } catch (err) { view.querySelector('.bad')?.remove(); head.after(el('p', 'bad', clearError(err))); b.disabled = false; } }, 'small'); b.setAttribute('aria-label', `${words}, ${block == null ? 'the whole file' : `line ${one.blocks[block].line}`}`); return b; };
+    const press = (pic, words, block, to) => { const b = button(words, async () => { b.disabled = true; try { await act(f.path, block, to); } catch (err) { view.querySelector('.bad')?.remove(); head.after(el('p', 'bad', clearError(err))); b.disabled = false; } }, { pic: pic, cls: 'small' }); b.setAttribute('aria-label', `${words}, ${block == null ? 'the whole file' : `line ${one.blocks[block].line}`}`); return b; };
     const marks = (x, block) => (x.undone ? [el('em', '', 'Undone'), press('retry', 'Put it back', block, 'back')] : x.kept ? [el('em', 'fine', 'Kept'), press('undo', 'Undo', block, 'undone')] : [press('check', 'Keep', block, 'kept'), press('undo', 'Undo', block, 'undone')]);
-    const folds = f.list.reduce((n, x) => n + codeLines(x.blocks).children.length, 0) > SHORT * 1.4, fold = folds && open.has(all) ? () => less('Show less', all, () => show(f)) : null;
-    if (fold) head.append(fold()); // the header stays in sight while the code goes by
+    const folds = f.list.reduce((n, x) => n + codeLines(x.blocks).children.length, 0) > SHORT * 1.4, shorter = folds && open.has(all) ? () => less('Show less', all, () => show(f)) : null;
+    if (shorter) head.append(shorter()); // the header stays in sight while the code goes by
     if (act) { const box = el('span', 'marks'); box.append(...marks(one, null)); head.append(box); }
     code.append(...f.list.flatMap(x => [x.title && el('p', 'by', x.title), codeLines(x.blocks, act && x.blocks.length > 1 ? marks : null)].filter(Boolean)));
     const lines = [...code.querySelectorAll('pre > *')], cut = !open.has(all) && lines.length > SHORT * 1.4 ? lines.slice(SHORT) : []; for (const l of cut) l.hidden = true;
     if (cut.length) for (const p of code.querySelectorAll('pre')) if (![...p.children].some(l => !l.hidden)) { p.hidden = true; if (p.previousElementSibling?.className === 'by') p.previousElementSibling.hidden = true; }
-    view.replaceChildren(head, code, ...cut.length ? [more(`Show all ${fmt.n(lines.length)} lines`, all, () => show(f))] : fold ? [fold()] : []);
+    view.replaceChildren(head, code, ...cut.length ? [more(`Show all ${fmt.n(lines.length)} lines`, all, () => show(f))] : shorter ? [shorter()] : []);
   };
   for (const f of files) {
     const b = el('button'), parts = f.path.replaceAll('\\', '/').split('/'), words = el('span'), [plus, minus] = plusMinus(f.list);
@@ -652,16 +598,16 @@ function threadCode(jobs) {
 }
 // What the job did to the files, line by line, and the way back.
 function changesPart(j, undo, key, act) {
-  const box = el('section', 'changes'), top = el('div', 'answers');
+  const box = el('section', 'changes'), top = answers();
   if (!j.changes.length) { box.append(el('p', '', 'It looked at the files and changed nothing.')); return box; }
   top.append(el('b', '', j.undone ? `${plural(j.changes.length, 'file')} changed, then undone` : `${plural(j.changes.length, 'file')} changed ${plusMinus(j.changes).join(' ')}`));
   const open = j.undone ? 0 : j.changes.filter(f => !f.kept && !f.undone && !f.blocks.every(b => b.kept || b.undone)).length;
-  if (act && !j.undone && open && j.changes.length > 1) { const b = pageButton('Keep all', 'check', async () => { working(b, 'Keeping'); for (const f of j.changes) for (const k of f.blocks.some(b => b.undone) ? f.blocks.keys() : [null]) if (!(k == null ? f : f.blocks[k]).undone) await act(f.path, k, 'kept'); }); top.append(b); }
+  if (act && !j.undone && open && j.changes.length > 1) { const b = button('Keep all', async () => { working(b, 'Keeping'); for (const f of j.changes) for (const k of f.blocks.some(b => b.undone) ? f.blocks.keys() : [null]) if (!(k == null ? f : f.blocks[k]).undone) await act(f.path, k, 'kept'); }, { pic: 'check' }); top.append(b); }
   if (act && !open && !j.undone) top.append(el('span', 'fine', 'You looked at all of it'));
-  if (!j.undone && !j.changes.every(f => f.undone)) top.append(pageButton('Undo these changes', 'retry', async e => {
+  if (!j.undone && !j.changes.every(f => f.undone)) top.append(button('Undo these changes', async e => {
     working(e.currentTarget, 'Undoing');
     try { await undo(); } catch (err) { box.append(el('p', 'bad', clearError(err))); }
-  }));
+  }, { pic: 'retry' }));
   box.append(top, commitView(j.changes.map(f => ({ path: f.path, made: f.made, list: [f] })), key, j.undone ? null : act));
   return box;
 }

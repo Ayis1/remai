@@ -1,0 +1,14 @@
+/* Only the page around the stories. The components bring their own look from app/components.css. */
+body { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+#index { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); overflow-y: auto; padding: var(--space-10); border-right: 1px solid var(--line); }
+#index h1 { margin: 0 0 var(--space-4); font-size: var(--size-xl); letter-spacing: var(--closer); }
+#index h2 { margin: var(--space-8) 0 0; font-size: var(--size-s); font-weight: var(--weight); color: var(--soft); }
+#index a { color: var(--text); font-size: var(--size-m); text-decoration: none; } #index a:hover { color: var(--accent); }
+#stories { overflow-y: auto; padding: var(--space-10) var(--space-12); }
+.story { max-width: 720px; margin-bottom: var(--space-12); }
+.story > h3 { margin: 0; font-size: var(--size-xl); letter-spacing: var(--close); }
+.story > code { color: var(--accent); }
+.story > p { margin: 0 0 var(--space-7); color: var(--soft); font-size: var(--size-m); }
+.show { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); } .show > :is(.entry, .may, .settings, .code, .loading, .nothing, .field, textarea, .labelled, .addline, progress, pre, .wide) { flex: 1 0 100%; min-width: 0; max-width: 100%; margin: 0; } .show > .menu { position: static; width: 300px; }
+.swatch { display: grid; gap: var(--space-2); width: 124px; font-size: var(--size-xs); color: var(--soft); } .swatch i { height: 44px; border: 1px solid var(--line); border-radius: var(--corner-m); }
+.sample { flex: 1 0 100%; display: flex; align-items: baseline; gap: var(--space-9); } .sample small { width: 130px; flex: none; color: var(--soft); font-size: var(--size-xs); } .sample i { display: block; height: var(--space-7); background: var(--accent-soft); } .sample .corner { width: 64px; height: 44px; border: 1px solid var(--soft); background: none; }

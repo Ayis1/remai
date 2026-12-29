@@ -259,7 +259,7 @@ function tokenSpan(t, i) {
 
 // Jobs leave the odds out unless the user wants to see them.
 function oddsSwitch() {
-  const b = el('button', 'chip'), show = on => { b.textContent = on ? 'Recorded from the next job on. Stop that' : 'Record it from the next job on'; b.setAttribute('aria-pressed', !!on); b.onclick = async () => { await remai.settings({ jobOdds: !on }); show(!on); }; };
+  const b = pressed('', false), show = on => { b.textContent = on ? 'Recorded from the next job on. Stop that' : 'Record it from the next job on'; b.setAttribute('aria-pressed', !!on); b.onclick = async () => { await remai.settings({ jobOdds: !on }); show(!on); }; };
   remai.settings({}).then(s => show(s.jobOdds)); return b;
 }
 
@@ -312,8 +312,7 @@ $('panel-body').addEventListener('mouseover', e => { const s = e.target.closest(
 function drawRaw() {
   const block = (title, about, data) => {
     const text = JSON.stringify(data, null, 2);
-    const copy = el('button', 'text', 'Copy');
-    copy.onclick = () => copied(copy, text);
+    const copy = link('Copy', () => copied(copy, text));
     const s = section(title, el('p', 'quiet', about), el('pre', '', text));
     s.firstChild.append(copy);
     return s;

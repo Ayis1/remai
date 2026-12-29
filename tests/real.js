@@ -12,7 +12,7 @@ h.run(async () => {
   const page = await h.start();
   const { until, ask, finished, shot, step } = h;
   await until(() => document.querySelector('#model-name').textContent !== 'Choose a model');
-  await shot('1-empty-dark'); await shot('1-empty-light', 'light');
+  await page.click('#new'); await shot('1-empty-dark'); await shot('1-empty-light', 'light');
   await page.click('#model');
   await page.locator('#models .pick', { hasText: MODEL }).click();
   await ask('Print hello in Python. Only a code block.');

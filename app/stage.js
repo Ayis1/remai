@@ -29,18 +29,18 @@ const addressOf = p => (p?.app ? `remai-app://${p.app}/` : p?.url || '');
 function drawStage() {
   if (!T.open || !T.page) return;
   const p = T.page, server = p?.project && T.servers.find(s => s.project === p.project), now = JSON.stringify([addressOf(p), T.turn]);
-  const head = el('header'), bar = el('div', 'bar drag'), name = el('b', '', p.name); name.title = p.name;
-  bar.append(name);
-  const again = iconButton('retry', p.app ? 'Start it again' : 'Load the page again'); again.onclick = () => { T.turn++; T.problems = []; drawStage(); }; bar.append(again);
-  if (p.app && !p.loose) { const save = iconButton('save', 'Save it as a file'); save.onclick = async () => { const f = await remai.saveApp(p.app, p.name).catch(e => { T.note = clearError(e); }); if (f) T.note = `Saved as ${f}.`; drawStage(); }; bar.append(save); }
-  if (p.url) { const out = iconButton('out', 'Open it in your browser'); out.onclick = () => remai.openOutside(p.url); bar.append(out); }
-  const close = iconButton('close', 'Close the split screen (Ctrl J)'); close.onclick = () => showStage(false); bar.append(close); head.append(bar);
+  const head = el('header'), top = el('div', 'bar drag'), name = el('b', '', p.name); name.title = p.name;
+  top.append(name);
+  const again = iconButton('retry', p.app ? 'Start it again' : 'Load the page again', () => { T.turn++; T.problems = []; drawStage(); }); top.append(again);
+  if (p.app && !p.loose) { top.append(iconButton('save', 'Save it as a file', async () => { const f = await remai.saveApp(p.app, p.name).catch(e => { T.note = clearError(e); }); if (f) T.note = `Saved as ${f}.`; drawStage(); })); }
+  if (p.url) top.append(iconButton('out', 'Open it in your browser', () => remai.openOutside(p.url)));
+  top.append(iconButton('close', 'Close the split screen (Ctrl J)', () => showStage(false))); head.append(top);
   // Where a page of this PC comes from. It is only shown, because the page follows from what runs.
   if (p.url) { const at = el('p', 'from'); at.append(icon('globe'), el('span', '', p.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))); head.append(at); }
-  if (server) { const row = el('p', 'serving'), stop = el('button', 'chip', 'Stop it'); stop.onclick = async () => { working(stop, 'Stopping'); await remai.stopServer(p.project); T.page = null; showStage(false); }; row.append(el('i', 'light on'), el('span', '', server.command), stop); head.append(row); }
+  if (server) { const row = el('p', 'serving'), stop = button('Stop it', async () => { working(stop, 'Stopping'); await remai.stopServer(p.project); T.page = null; showStage(false); }); row.append(el('i', 'light on'), el('span', '', server.command), stop); head.append(row); }
   if (T.note) head.append(el('p', 'quiet', T.note));
   if (T.problems.length) {
-    const box = el('details', 'wrong'), fix = el('button', 'chip', 'Ask the model to repair it'); box.open = T.showWrong; box.ontoggle = () => { T.showWrong = box.open; };
+    const box = el('details', 'wrong'), fix = button('Ask the model to repair it'); box.open = T.showWrong; box.ontoggle = () => { T.showWrong = box.open; };
     box.append(el('summary', '', plural(T.problems.length, 'problem')), el('pre', '', T.problems.join('\n')));
     fix.onclick = () => { $('input').value = `${p.name} goes wrong:\n${T.problems.join('\n')}\nRepair it.`; grow(); controls(); $('input').focus(); }; if (S.chat && !p.loose) box.append(fix); head.append(box);
   }
