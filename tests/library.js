@@ -50,7 +50,7 @@ server.listen(0, '127.0.0.1', () => {
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
     const text = () => page.textContent('#extras'), has = re => until(s => new RegExp(s, 's').test(document.querySelector('#extras').textContent), re.source);
-    await page.click('#open-extras'); await page.click('#extras >> text=Browse'); await has(/Context7Official.*Notion.*you sign in/);
+    await page.click('#open-extras'); await page.waitForSelector('#extras .segment'); assert.ok(await page.locator('#extras .segment').first().evaluate(n => n.offsetHeight >= 40 && n.scrollHeight <= n.clientHeight), 'the tabs are not squashed'); await h.shot('20-tabs'); await page.click('#extras >> text=Browse'); await has(/Context7Official.*Notion.*you sign in/);
     await h.shot('21-library');
     await page.fill('[data-keep=find]', 'nope'); assert.ok(await page.locator('.field .alive').isVisible(), 'shows at once that it is looking');
     await page.waitForSelector('.ghost'); await has(/Looking for nope in the MCP registry/); assert.ok(!/Context7/.test(await text()), 'old results do not pass for new ones'); await h.shot('27-loading');

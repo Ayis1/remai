@@ -94,7 +94,7 @@ function askedFor(p) {
 // What a search found, one card for each page, so it is clear where one ends.
 function foundPages(text) {
   const all = text.replace(/\s*\[(?:Found|Read) with [^\n]+\]\s*$/, '').split(/\n\n(?=Title: )/).map(t => /^Title: (.*)\nURL: (\S+)\n?([\s\S]*)$/.exec(t.trim())); if (!all.length || all.some(x => !x)) return null;
-  const list = el('ol', 'pages'); for (const [, title, url, words] of all) { const l = el('li'); let site = url; try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } const name = el('button', '', title || site); name.title = `Open ${url}`; name.onclick = () => { if (/^https?:/.test(url)) window.open(url); }; l.append(name, el('small', '', site), el('p', '', words.trim())); list.append(l); } return list;
+  const list = el('ol', 'found-pages'); for (const [, title, url, words] of all) { const l = el('li'); let site = url; try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } const name = el('button', '', title || site); name.title = `Open ${url}`; name.onclick = () => { if (/^https?:/.test(url)) window.open(url); }; l.append(name, el('small', '', site), el('p', '', words.trim())); list.append(l); } return list;
 }
 function cameBack(text) {
   if (/^\s*[[{]/.test(text)) try { return codeBox('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
