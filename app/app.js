@@ -9,6 +9,7 @@ const ICONS = {
   look: 'M3 13h4l3-8 4 14 3-6h4',
   'copy-mine': 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
   copy: 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a1 1 0 0 1-1-1v-8a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1',
+  list: 'M10.5 6.5H20M10.5 12H20M10.5 17.5H20M4 6.5l1.2 1.2L7.5 5.3M4 12l1.2 1.2 2.3-2.4M4 17.5l1.2 1.2 2.3-2.4',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   chat: 'M20 11.500a7.500 7 0 0 1-7.500 7H5.500l1.300-2.600A7 7 0 0 1 5 11.500a7.500 7 0 0 1 15 0z',
   save: 'M12 4.500v10m0 0 4-4M12 14.500l-4-4M5 16.500v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1',
@@ -18,6 +19,8 @@ const ICONS = {
   plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0zM12 17v3.5',
   book: 'M5 5.5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
   key: 'M11.5 12.5L20 4M16.500 7.5l2.500 2.500M12.500 16a4.250 4.250 0 1 1-8.500 0 4.250 4.250 0 0 1 8.500 0z',
+  cpu: 'M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3',
+  sliders: 'M4 8h8M16.500 8H20M4 16h3.500M12 16h8M16.500 8a2.250 2.250 0 1 1-4.500 0 2.250 2.250 0 0 1 4.500 0zM12 16a2.250 2.250 0 1 1-4.500 0 2.250 2.250 0 0 1 4.500 0z',
   folder: 'M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
   share: 'M8.5 13.5l7 4M15.5 6.5l-7 4M8.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
@@ -143,6 +146,7 @@ function showChat() {
   $('shared').textContent = c?.from === 'claude' ? c.job?.mine ? 'Started by you' : 'Job from Claude' : 'Shared with Claude';
   $('shared').hidden = !c?.shared;
   document.title = c ? `${c.title} - RemAI` : 'RemAI';
+  drawBegin();
   const nodes = [c && jobCard(c)].filter(Boolean);
   let asked;
   live = null;
@@ -281,7 +285,7 @@ remai.onEvent(e => {
   if (e.type === 'stage' || e.type === 'servers') return stageEvent(e);
   if (e.type === 'fit') { lookAtFits(); return; }
   if (e.type === 'probed') { lookAtProbes(); return; }
-  if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); return; }
+  if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); drawBegin(); return; }
   if (e.type === 'loading') {
     P.loading = e.on ? { model: e.model, since: Date.now() } : P.loading?.model === e.model ? null : P.loading;
     if (e.problem) { $('notice').textContent = `${e.model} could not be loaded. ${e.problem}`; $('notice').hidden = false; }
@@ -480,7 +484,8 @@ function drawModels() {
     if (i < 9) b.append(keys(`Ctrl ${i + 1}`));
     if (m.name === S.model) { const t = icon('check'); t.classList.add('tick'); b.append(t); }
     b.onclick = () => pick(m.name);
-    row.append(b);
+    const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.onclick = e => { e.stopPropagation(); openShop(m.name); };
+    row.append(b, set);
     return row;
   });
   if (S.models.some(m => m.loaded)) {
@@ -492,7 +497,7 @@ function drawModels() {
     out.push(el('hr'), free);
   }
   const more = el('button');
-  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Get more models' : 'Get your first model');
+  more.append(icon(S.models.length ? 'cpu' : 'plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'All models and their settings' : 'Get your first model');
   more.onclick = e => { e.stopPropagation(); openShop(); };
   out.push(el('hr'), more);
   const at = menu.scrollTop; menu.replaceChildren(...out); fitModels(); menu.scrollTop = at;
@@ -501,10 +506,10 @@ function drawModels() {
 
 async function download(name) {
   S.pull = { name, total: 0, completed: 0 };
-  drawModels(); drawShop();
+  drawModels(); drawShop(); drawBegin();
   const problem = await remai.pull(name);
   S.pull = { finished: true, message: problem || `${name} is ready.` };
-  await refreshModels(); drawShop();
+  await refreshModels(); drawShop(); drawBegin();
 }
 
 /* ---------- Composer ---------- */
@@ -623,7 +628,7 @@ async function connect() {
   const slow = setTimeout(() => { n.textContent = 'Starting Ollama.'; n.hidden = false; }, 700);
   const state = await remai.status();
   clearTimeout(slow);
-  n.hidden = state === 'ready';
+  B.state = state; n.hidden = state === 'ready';
   if (state !== 'ready') {
     const again = el('button', 'chip', 'Try again');
     again.onclick = connect;
@@ -631,5 +636,6 @@ async function connect() {
       ? 'Ollama, the program that runs the models, is not installed. Get it from ollama.com.'
       : 'Ollama did not start. Open it from the Start menu.', again);
   }
-  await refreshModels();
+  await refreshModels(); const first = !B.counted; B.counted = true;
+  if (first && beginning() && !S.id) newChat(); else drawBegin(); // the first steps stand on the start page
 }

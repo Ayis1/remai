@@ -41,7 +41,9 @@ A project is a folder on the PC. The plus next to Projects in the sidebar adds o
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
 - **Settings**: which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
 
-**Start work here** on the page of a project hands over a goal. A local model then works by itself in a separate copy, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
+**Start work** on the page of a project hands over a goal. A local model then works by itself in a separate copy, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
+
+**Use Claude first** on the same page lets the user's own Claude Code do such goals, until a chosen part of their Claude limit is used. A local model then goes on in the same files. It is off until the user switches it on.
 
 Local models never commit or push by themselves in a chat. Changes stay in the folder. Claude or the user looks at them and decides what goes into git.
 
@@ -51,7 +53,7 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 - **Queue**: what waits, in which order, pause, and work at set times such as every night. One job runs at a time, and chats go first.
 - **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`.
 
-The window for models opens from the name of the model, then Get more models. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and a test of which model does which work best.
+The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and a test of which model does which work best.
 
 The button with the pulse at the top shows what goes on behind the scenes: speed, tokens, the odds of every word, and everything that was sent.
 

@@ -30,7 +30,7 @@ function projectRows() {
     const row = inStep(el('div', 'item project' + (S.place === p.id && !S.thread ? ' on' : '') + (jobs.some(c => active(c.job)) ? ' busy' : '')));
     const b = el('button'); b.append(icon('folder'), el('span', '', p.name)); b.title = p.folder;
     const flip = () => { S.shut[shut ? 'delete' : 'add'](p.id); remai.settings({ shut: [...S.shut] }); drawList(); };
-    b.onclick = () => { if (inside) flip(); go(p.id); }; // the whole pill folds, and its page opens
+    b.onclick = () => { if (S.place === p.id && !S.thread && !S.id) { if (inside) flip(); } else go(p.id); }; // opens its page, and folds only when that is open already
     const fresh = iconButton('plus', `New chat about ${p.name}`); fresh.classList.add('fresh'); fresh.onclick = () => newChat(p.id);
     row.append(b, fresh);
     row.oncontextmenu = e => { e.preventDefault(); showMenu(row, b, removeButtonOf(p, 'bad')); };
@@ -126,13 +126,8 @@ function drawPage() {
   } else if (project) {
     const path = el('div', 'path'), work = el('button', '', 'Work'); work.onclick = () => go('work'); path.append(work, '›', here(project.name));
     head.append(path, el('h2', '', project.name), el('p', 'quiet', project.folder));
-    if (!project.linked) tools.append(pageButton('Let Claude send work from here', 'plug', async e => {
-      const b = e.currentTarget; working(b, 'Setting it up in Claude'); W.problem = '';
-      try { await remai.linkProject(project.id); W.note = 'Claude can use RemAI in this folder. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
-      loadProjects();
-    }, 'btn primary'));
-    tools.append(pageButton('New chat here', 'chat', () => newChat(project.id)), pageButton('Start work here', 'play', () => { W.giving = project.id; W.tab = 'work'; drawPage(); document.querySelector('#give textarea')?.focus(); }));
-    head.append(tools);
+    tools.append(pageButton('New chat', 'chat', () => newChat(project.id)), pageButton('Start work', 'play', () => { W.giving = project.id; W.tab = 'work'; drawPage(); document.querySelector('#give textarea')?.focus(); }));
+    if (project.edit !== false) tools.append(claudeSwitch(project)); head.append(tools); if (project.claude?.on && project.edit !== false) head.append(claudeLine(project)); if (!project.linked && W.giving !== project.id) head.append(connectCard(project));
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
@@ -179,6 +174,31 @@ function drawPage() {
 }
 
 /* ---------- Work without Claude, and what Claude left ---------- */
+// The user's own Claude does the work that is started here, up to a part of their limits. Off until they switch it on.
+const setClaude = async (p, o) => { W.problem = ''; try { await remai.setClaude(p.id, o); await loadUse(); } catch (e) { W.problem = clearError(e); } await loadProjects(); drawPage(); };
+async function loadUse() { W.use = await remai.claudeUse().catch(() => null); }
+function claudeSwitch(p) {
+  const on = !!p.claude?.on, b = el('button', 'claude-first'), knob = el('i', 'switch'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); knob.setAttribute('aria-checked', on); b.append(el('span', '', 'Use Claude first'), knob);
+  if (!on) b.title = 'Work you start here is done by your own Claude Code until your limit is nearly used, and by a local model after that';
+  b.onclick = async () => { b.disabled = true; knob.setAttribute('aria-checked', !on); if (!on) b.firstChild.textContent = 'Looking for Claude'; await setClaude(p, { on: !on }); }; return b;
+}
+function claudeLine(p) {
+  const box = el('div', 'may claude-line'), words = el('div'), use = W.use, o = p.claude, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = t => new Date(t).toLocaleString('en-GB', { ...(new Date(t).toDateString() !== new Date().toDateString() ? { weekday: 'long' } : {}), hour: '2-digit', minute: '2-digit' });
+  words.append(el('b', '', !over ? 'Work you start here goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
+  if (use?.windows.length) { const all = el('div', 'uses'); for (const w of use.windows) { const u = el('span', 'use'), bar = el('i'), fill = el('i', w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; bar.append(fill); const mark = el('em'); mark.style.left = limit + '%'; bar.append(mark); u.append(el('span', '', w.name === 'weekly' ? 'This week' : '5 hours'), bar, el('b', '', w.used + '%')); u.title = `Starts anew ${at(w.resets)}. As Claude said ${at(use.at)}`; all.append(u); } words.append(all); }
+  else if (use && !over) words.append(el('small', '', 'How much of your limit is used shows up here after the first round.'));
+  const pick = (label, list, now, fn) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [v, t] of list) { const x = el('option', '', t); x.value = v; x.selected = String(v) === String(now); s.append(x); } s.onchange = () => fn(s.value); return s; };
+  const picks = el('div', 'picks'); picks.append(pick('How much of the limit it may use', [50, 70, 80, 90, 95].map(n => [n, `Up to ${n}%`]), limit, v => setClaude(p, { limit: +v })), pick('Which Claude', [['', 'Usual model'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], o.model || '', v => setClaude(p, { model: v })));
+  box.append(words, picks); if (!W.use) loadUse().then(() => { if (W.use) drawPage(); }); return box;
+}
+function connectCard(p) {
+  const box = el('div', 'may connect'), words = el('div'); words.append(el('b', '', 'Claude does not know about RemAI in this project yet'), el('small', '', 'Connect them, and Claude Code can hand work in this folder to your local models and read the chats you have here. It adds RemAI to the tools of Claude for this folder, and changes no files in it.'));
+  box.append(icon('plug'), words, pageButton('Connect Claude', 'plug', async e => {
+    working(e.currentTarget, 'Connecting'); W.problem = '';
+    try { await remai.linkProject(p.id); W.note = 'Claude can use RemAI in this folder now. A Claude session that is already open sees it after a restart.'; } catch (err) { W.problem = clearError(err); }
+    loadProjects();
+  }, 'btn primary')); return box;
+}
 function chatLine(c) {
   const b = el('button', 'job done'), info = el('span', 'about'), mark = el('i', 'mark'), end = el('span', 'end'); mark.append(icon('chat'));
   info.append(el('b', '', c.title), el('small', '', c.shared ? 'Claude can read it' : 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark, info, end); b.onclick = () => open(c.id); return b;
@@ -189,15 +209,38 @@ function handPart(p) {
   gone.onclick = async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }; return s;
 }
 // A goal or a question for a local model, which then works by itself in the queue.
+const GOALS = ['Fix the bug where ', 'Add tests for ', 'Add a button that '], QUESTIONS = ['Where in the code is decided ', 'How does it work when ', 'What would I have to change to '];
 function giveForm(p) {
-  const f = el('form', 'details entry'), named = (text, n, small) => { const l = el('label'); l.append(el('span', '', text), ...(small ? [el('small', '', small)] : []), n); return l; };
-  const what = el('select'), task = el('textarea'), title = el('input'), check = el('select'), wrong = el('p', 'bad'), yes = (p.checks || []).filter(c => c.state === 'yes').map(c => c.command); f.id = 'give'; task.rows = 4; title.maxLength = 60;
-  what.append(new Option('Work on a goal', 'goal'), new Option('Find something out', 'ask')); check.append(new Option(yes.length ? 'None' : 'None. Allow one in the settings of the project', ''), ...yes.map(c => new Option(c, c)));
-  const about = el('small'), checks = named('The check that says it is reached', check), text = named('', task), row = el('div', 'answers'), go = el('button', 'btn primary', 'Start'), no = el('button', 'chip', 'Cancel'); no.type = 'button'; no.onclick = () => { W.giving = null; drawPage(); }; row.append(go, no);
-  const fit = () => { const goal = what.value === 'goal'; checks.hidden = !goal; text.firstChild.textContent = goal ? 'What has to be true in the end' : 'The question'; about.textContent = goal ? 'A local model works on it by itself, in a copy of the project. The result is put into the folder when it is finished, and nothing is committed. Claude hears of it in its next session here, and can check it.' : 'A local model searches the project and answers with files and lines. It changes nothing.'; }; what.onchange = fit; fit();
-  const two = el('div', 'pairs'); two.append(named('What', what), named('Name (optional)', title)); f.append(el('b', '', `Start work in ${p.name}`), about, two, text, checks, wrong, row);
-  f.onsubmit = async e => { e.preventDefault(); if (!task.value.trim()) return task.focus(); working(go, 'Starting'); wrong.textContent = ''; try { const id = await remai.giveWork(p.id, { what: what.value, task: task.value, title: title.value, check: check.value }); W.giving = null; await refreshList(); if (id) open(id); } catch (err) { wrong.textContent = clearError(err); go.disabled = false; go.classList.remove('working'); go.replaceChildren('Start'); } };
-  f.keep = 'give' + p.id; return f;
+  const f = el('form', 'details entry give'), o = W.gave ||= { what: 'goal', task: '', title: '', check: '' }; f.id = 'give'; f.keep = 'give' + p.id;
+  const part = (n, name, about) => { const s = el('div', 'ask-part'), h = el('b'); h.append(el('i', '', n), name); s.append(h); if (about) s.append(el('small', '', about)); return s; };
+  // 1: what kind of work
+  const kinds = el('div', 'kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of work');
+  for (const [id, pic, name, about] of [['goal', 'edit', 'Change something', 'A model writes the code, runs your check and repairs what is wrong, until it is done.'], ['ask', 'search', 'Find something out', 'A model searches the project and answers with files and lines. It changes nothing.']]) {
+    const b = el('button', 'kind'), words = el('span'); b.type = 'button'; b.dataset.what = id; b.setAttribute('role', 'radio'); words.append(el('b', '', name), el('small', '', about)); b.append(icon(pic), words); b.onclick = () => { o.what = id; fit(); task.focus(); }; kinds.append(b);
+  }
+  // 2: the task, with beginnings that show what a good one looks like
+  const two = part('1', ''), task = el('textarea'), starts = el('div', 'answers starts'); task.rows = 4; task.value = o.task; task.oninput = () => { o.task = task.value; go.disabled = !task.value.trim(); }; two.append(task, starts);
+  // 3: how it knows that it is finished
+  const three = part('2', 'How will it know that it worked?', 'A command that fails while something is wrong, such as your tests. The model runs it after every try. Without one, nobody checks the work but you.'), checks = el('div', 'answers proofs'), own = addLine('Another command, such as npm test', async c => { try { await remai.setCheck(p.id, c, 'yes'); o.check = c; own.reset(); await loadProofs(); } catch (e) { wrong.textContent = clearError(e); } }); own.querySelector('button').lastChild.data = 'Allow and use'; three.append(checks, own);
+  let proofs = { ready: [], likely: [] };
+  const drawProofs = () => {
+    const one = (text, value, act, small) => { const b = el('button', 'chip', text); b.type = 'button'; b.setAttribute('aria-pressed', o.check === value); if (small) b.title = small; b.onclick = act; return b; }, use = c => () => { o.check = c; drawProofs(); };
+    const words = c => proofs.unreal && c === 'test' ? 'Build it and run the tests' : proofs.unreal && c === 'build' ? 'Build it' : c;
+    checks.replaceChildren(...proofs.ready.map(c => one(words(c), c, use(c))), ...proofs.likely.map(c => one(`Allow and use ${c}`, null, async () => { try { await remai.setCheck(p.id, c, 'yes'); o.check = c; await loadProofs(); } catch (e) { wrong.textContent = clearError(e); } }, 'It then runs with your rights in this folder, now and later')), one('No check', '', use('')));
+  };
+  const loadProofs = async () => { proofs = await remai.proofs(p.id).catch(() => proofs); if (o.check == null || (o.check && !proofs.ready.includes(o.check))) o.check = ''; if (!o.touched) { o.touched = true; o.check = proofs.ready[0] || ''; } drawProofs(); };
+  // What happens then
+  const then = el('ol', 'then'), wrong = el('p', 'bad'), row = el('div', 'answers'), go = el('button', 'btn primary', 'Start'), no = el('button', 'chip', 'Cancel'), title = el('input'), named = el('label', 'named'); go.prepend(icon('play')); go.disabled = !o.task.trim(); no.type = 'button'; no.onclick = () => { W.giving = W.gave = null; drawPage(); };
+  title.maxLength = 60; title.value = o.title; title.placeholder = 'Name (optional)'; title.setAttribute('aria-label', 'Name'); title.oninput = () => { o.title = title.value; }; named.append(title); row.append(go, no, named);
+  const fit = () => {
+    const goal = o.what === 'goal'; for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); three.hidden = !goal;
+    two.firstChild.lastChild.data = goal ? 'What should be different when it is done?' : 'What do you want to know?'; task.placeholder = goal ? 'For example: The search also finds chats by their project name. Add a test for it.' : 'For example: Where is decided how much damage a hit from behind does?'; task.setAttribute('aria-label', two.firstChild.lastChild.data);
+    starts.replaceChildren(...(goal ? GOALS : QUESTIONS).map(t => { const b = el('button', 'chip', t.trim() + ' …'); b.type = 'button'; b.onclick = () => { task.value = o.task = t; go.disabled = false; task.focus(); task.setSelectionRange(t.length, t.length); }; return b; }));
+    then.replaceChildren(...(goal ? [['list', 'It waits its turn in the queue, and you can close RemAI meanwhile.'], ['folder', 'It works in a copy of the project where that is possible, so your files stay as they are until it is finished.'], ['undo', 'You see every changed line here and can undo it. Nothing is committed to git.']] : [['list', 'It waits its turn in the queue, and you can close RemAI meanwhile.'], ['chat', 'The answer shows up on this page, and Claude can read it too.']]).map(([pic, text]) => { const l = el('li'); l.append(icon(pic), el('span', '', text)); return l; }));
+  };
+  f.append(el('h3', '', `Start work in ${p.name}`), el('p', 'quiet', p.claude?.on ? 'Hand something over. Your Claude works on it first and a model on this PC after that, and you look at the result later.' : 'Hand something to a model on this PC. It works by itself, and you look at the result later.'), kinds, two, three, then, wrong, row); fit(); drawProofs(); loadProofs();
+  f.onsubmit = async e => { e.preventDefault(); if (!task.value.trim()) return task.focus(); working(go, 'Starting'); wrong.textContent = ''; try { const id = await remai.giveWork(p.id, { what: o.what, task: o.task, title: o.title, check: o.what === 'goal' ? o.check : '' }); W.giving = W.gave = null; await refreshList(); if (id) open(id); } catch (err) { wrong.textContent = clearError(err); go.disabled = false; go.classList.remove('working'); go.replaceChildren(icon('play'), 'Start'); } };
+  return f;
 }
 
 /* ---------- The two sides of a project: its work and its settings ---------- */
@@ -235,7 +278,7 @@ function settingsPart(p) {
     commandsRow(p, row),
     row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
     checksPart(p), formatPart(p), rulesPart(p),
-    row('This project in RemAI', p.linked ? 'Claude can send work from this folder.' : 'Claude cannot send work from here yet.', removeButtonOf(p)));
+    row('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. The Work tab has the button for it.', removeButtonOf(p)));
   box.keep = JSON.stringify(['settings', p, S.models.map(m => m.name)]);
   return box;
 }
@@ -275,7 +318,7 @@ function checksPart(p) {
     else row.append(el('small', '', 'You said no'), press('Allow after all', 'yes', 'chip'));
     inner.append(row);
   }
-  const add = el('input'); add.placeholder = 'Add a command'; add.setAttribute('aria-label', add.placeholder); add.spellcheck = false; add.onkeydown = e => { if (e.key === 'Enter' && add.value.trim()) set(add.value, 'yes'); };
+  const add = addLine('Add a command', text => set(text, 'yes'));
   const row = el('div', 'answers'); inner.append(add, row);
   remai.likelyChecks(p.id).then(all => { for (const c of all) if (!list.some(x => x.command === c)) { const b = el('button', 'chip', `Allow ${c}`); b.onclick = () => set(c, 'yes'); row.append(b); } }).catch(() => {});
   return box;
@@ -310,13 +353,26 @@ function repeats(p) {
 }
 
 /* ---------- The rules of a project ---------- */
-const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude adds these.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
+const RULEKINDS = [['rule', 'Rules', 'What always holds, such as: Balance belongs in the data files, not in the code.'], ['topic', 'Topics', 'Parts of your own documents, given to jobs on the files they are for. Claude can add these too.'], ['limit', 'Not to be changed', 'Files the models may not change, such as Docs/ or *.lock']];
+// A line to write in, with the button that adds it. Enter does the same.
+function addLine(place, fn, label = place) {
+  const row = el('form', 'addline'), text = el('input'), b = el('button', 'chip', 'Add'); b.prepend(icon('plus')); b.disabled = true; text.placeholder = place; text.setAttribute('aria-label', label); text.spellcheck = false;
+  text.oninput = () => { b.disabled = !text.value.trim(); }; row.onsubmit = e => { e.preventDefault(); if (text.value.trim()) fn(text.value.trim()); }; row.append(text, b); return row;
+}
 const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.length ? `, for ${t.when.join(', ')}` : ''}`;
+// A topic needs a document and a heading in it, so it has a small form of its own.
+function topicForm(change) {
+  const box = el('div'), open = pageButton('Add a topic', 'plus', () => { open.hidden = true; form.hidden = false; form.querySelector('input').focus(); }), form = el('form', 'details topic'), field = (name, place, small) => { const l = el('label'), i = el('input'); i.placeholder = place; i.spellcheck = false; l.append(el('span', '', name), ...(small ? [el('small', '', small)] : []), i); form.append(l); return i; };
+  const name = field('Name', 'Damage'), file = field('Document', 'Docs/MASTER.md', 'A text file in this project'), heading = field('Heading', 'How damage works', 'The part under this heading is given to the model'), when = field('For work on (optional)', 'Source/Combat/, *.json', 'Files or folders, with commas between them. Without any, a model reads it when it sees fit.');
+  const row = el('div', 'answers'), yes = el('button', 'btn primary', 'Add topic'), no = el('button', 'chip', 'Cancel'); no.type = 'button'; no.onclick = () => { form.hidden = true; form.reset(); open.hidden = false; }; row.append(yes, no); form.append(row); form.hidden = true;
+  form.onsubmit = e => { e.preventDefault(); const empty = [name, file, heading].find(i => !i.value.trim()); if (empty) return empty.focus(); change({ add: [{ kind: 'topic', name: name.value, file: file.value, heading: heading.value, when: when.value.split(',').map(w => w.trim()).filter(Boolean) }] }); };
+  box.append(open, form); return box;
+}
 function rulesPart(p) {
   const box = el('details', 'may rules'), label = el('summary'), words = el('small', '', 'Reading them'), inner = el('div', 'inner'); let last = '', pastOpen = false;
   label.append(el('b', '', 'Project rules'), words); box.append(label, inner);
   box.open = W.rules === p.id; keepOpen(box, label, on => { W.rules = on ? p.id : null; });
-  const say = e => { inner.querySelector('.bad')?.remove(); if (e) inner.append(el('p', 'bad', clearError(e))); };
+  const say = e => { inner.querySelector('.bad')?.remove(); if (e) { const b = el('p', 'bad', clearError(e)); (inner.querySelector('form.topic:not([hidden]) .answers') || inner).append(b); b.scrollIntoView({ block: 'nearest' }); } };
   const change = async what => { try { await remai.writeRules(p.id, what); say(); await fill(true); return true; } catch (e) { say(e); return false; } };
   async function fill(force) {
     const r = await remai.rules(p.id).catch(() => null), now = JSON.stringify(r); const at = inner.contains(document.activeElement) && document.activeElement;
@@ -332,10 +388,9 @@ function rulesPart(p) {
         off.onclick = () => change({ remove: [i.id] });
         row.append(text, off); inner.append(row);
       }
-      if (kind === 'topic') continue;
-      const add = el('input'); add.placeholder = kind === 'rule' ? 'Add a rule' : 'Add a file or folder'; add.setAttribute('aria-label', add.placeholder);
-      add.onkeydown = async e => { if (e.key === 'Enter' && add.value.trim() && await change({ add: [{ kind, text: add.value }] })) inner.querySelector(`[aria-label="${add.placeholder}"]`).focus(); };
-      inner.append(add);
+      if (kind === 'topic') { inner.append(topicForm(change)); continue; }
+      const place = kind === 'rule' ? 'Add a rule' : 'Add a file or folder';
+      inner.append(addLine(place, async text => { if (await change({ add: [{ kind, text }] })) inner.querySelector(`[aria-label="${place}"]`).focus(); }));
     }
     if (r.log.length) {
       const past = el('details'), s = el('summary', '', 'Changes'); past.append(s); past.open = pastOpen; past.ontoggle = () => { if (past.isConnected) pastOpen = past.open; };
@@ -399,6 +454,7 @@ function jobCard(c) {
   if (j.git) card.append(el('p', '', `It read ${j.git}.`));
   if (j.verdict) card.append(el('p', '', `Claude ${WENT[j.verdict.how]}${j.verdict.why ? `: ${j.verdict.why}` : '.'}`));
   { const n = tokensSaved(j); if (n != null && !active(j)) card.append(el('p', '', n >= 0 ? `About ${fmt.n(n)} tokens saved for Claude.` : `It cost Claude about ${fmt.n(-n)} tokens more than doing it itself.`)); }
+  if (j.byClaude) { const c = j.byClaude; card.append(el('p', '', c.now ? 'Your Claude is doing this round.' : [c.rounds ? `Claude did ${plural(c.rounds, 'round')} of this.` : '', c.why ? `A local model took over, because ${c.why}.` : ''].filter(Boolean).join(' '))); }
   if (j.memory) card.append(el('p', '', `It kept up to ${fmt.n(j.memory.context)} tokens in mind.${j.memory.onCard != null ? j.memory.onCard > 99 ? ' The whole model was on the graphics card.' : ` ${j.memory.onCard}% of the model was on the graphics card, the rest in normal memory, which is slower.` : ''}`));
   if (j.rules) card.append(el('p', '', [j.rules.count && `It was given ${plural(j.rules.count, 'project rule')}`, j.rules.topics.length && `${j.rules.count ? 'and' : 'It was given'} ${j.rules.topics.join(', ')}`].filter(Boolean).join(' ') + '. ' + j.rules.problems.join(' ')));
   if (j.steps) card.append(stepList(j.steps));

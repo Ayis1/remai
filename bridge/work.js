@@ -23,6 +23,8 @@ const checks = require('../lib/checks');
 const copy = require('../lib/copy');
 const game = require('../lib/unreal');
 const { barred, handy } = require('../lib/probe');
+const { Claude, wants } = require('../lib/claude');
+const { LOOK_BACK } = require('../lib/toolbox');
 
 const HOUR = 3600000, STILL = 3; // rounds without anything new before an attempt is given up
 const SMALL = 3; // rounds a smaller model gets before the usual one takes over
@@ -95,6 +97,21 @@ class Work {
     }
     if (reply.error) throw new Error(reply.error);
     return reply;
+  }
+  // Work the user started in RemAI goes to their own Claude first, when they switched that on for this project. A job Claude gave never does.
+  // Returns nothing when a local model has to do this round, and says why on the page of the job.
+  async claude(text, desk) {
+    const { jobs, job, state, wish } = this; if (!wish.mine && !wish.timed) return null;
+    const o = wants(jobs.projects.at(this.home)); if (!o.on) return null;
+    const claude = new Claude(jobs.root), part = state.byClaude ||= { rounds: 0 }, free = claude.free(o.limit), away = (why, until) => { part.why = why; part.until = until; this.save(); };
+    if (!free.ok) { away(free.why, free.until); return null; }
+    // It needs no graphics card, so another job can have it meanwhile.
+    await job.turn?.(); job.turn = null; state.state = 'running'; state.startedAt ||= Date.now(); delete part.why; delete part.until; part.now = true; this.save();
+    let r; try { r = await jobs.chats.lend(job.c, text, desk, box => { box.offered.set('look_back', { spec: LOOK_BACK, kind: 'kept' }); box.specs = [...box.specs, LOOK_BACK]; }, w => claude.run({ ...w, limit: o.limit, model: o.model })); } finally { delete part.now; }
+    const stuck = job.stalled; if (stuck) { Object.assign(job, { stalled: false }); claude.fails('Claude gave no sign of life for a while'); }
+    Object.assign(job, { since: Date.now(), count: -1 }); if (r.reply.stopped && !stuck) { job.stopped = true; return r.reply; }
+    if (r.limit || r.error || stuck) { away(r.limit || r.error || 'Claude gave no sign of life for a while', claude.free(o.limit).until); if (![...this.files].some(([, f]) => !same(f.before, f.after))) return null; }
+    part.rounds++; r.reply.cut ||= !!(r.limit || r.error || stuck || r.cut); this.save(); return r.reply;
   }
   desk(more) {
     const { jobs } = this, topics = this.rules.of('topic').map(t => `- ${t.name}: under "${t.heading}" in ${t.file}${t.when.length ? `, for work on ${t.when.join(', ')}` : ''}`);
@@ -237,7 +254,7 @@ class Work {
       w.round++; this.rec.tries = 1; this.save(); // a job that gets on is not given up because it was cut off a few times
       const desk = this.desk({ about: step.goal, write: true, folder: this.folder(), files: this.files, may: step.may_change || wish.may_change, fixed: !!step.check && !(step.change_tests ?? wish.change_tests), saved: () => this.store(),
         terminal: this.terminal(), commands: step.check ? [step.check] : [], check: () => run(`Running ${step.check}`) });
-      const reply = await this.ask(this.brief(step, last), desk); if (job.stopped) return {};
+      const what = this.brief(step, last), reply = await this.claude(what, desk) || (job.stopped ? null : await this.ask(what, desk)); if (job.stopped) return {};
       const said = reply.content.trim(), open = !said || reply.cut || /^\W*NOT DONE\b/mi.test(said); one.said = said.slice(0, 1500);
       await this.neat(); if (job.stopped) return {};
       if (said) w.notes.push(`Round ${w.round}: ${bothEnds(said, 1200)}`);
@@ -336,7 +353,7 @@ class Work {
     if (!copy.topOf(this.home)) return say('It was not committed, because the project is not a git repository.');
     const other = back.files.filter(f => !same(fs.readFileSync(f.path), f.after)); if (other.length) return say(`It was not committed, because somebody else changed ${other.map(f => path.basename(f.path)).join(', ')} meanwhile.`);
     if (back.dirty.length) return say(`It was not committed, because ${back.dirty.map(f => path.basename(f)).join(', ')} already had changes that were not committed.`);
-    const r = copy.commit(this.home, back.files.map(f => f.path), `${one.title}\n\nMade by a local model in RemAI${step.check ? `, and checked with ${step.check}` : ''}.`);
+    const r = copy.commit(this.home, back.files.map(f => f.path), `${one.title}\n\nMade ${this.state.byClaude?.rounds ? 'with Claude' : 'by a local model'} in RemAI${step.check ? `, and checked with ${step.check}` : ''}.`);
     if (r.problem) return say(`It was not committed: ${r.problem}`);
     one.commit = r.name; w.commits.push(r.name);
   }

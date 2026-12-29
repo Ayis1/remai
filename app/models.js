@@ -4,7 +4,9 @@ const M = { q: '', list: null, problem: '', open: null, versions: {}, turn: 0, t
 const SITES = { ollama: 'ollama.com', hugging: 'Hugging Face' };
 const fromHugging = name => /^hf\.co\//.test(name), lookAtProbes = async () => { M.probes = await remai.probes(); drawShop(); };
 shop.onclick = e => { if (e.target === shop) shop.close(); };
-function openShop() { $('models').hidden = true; shop.showModal(); drawShop(); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
+$('open-models').onclick = () => openShop();
+// name: the model whose settings are shown at once.
+function openShop(name) { $('models').hidden = true; M.tuning = typeof name === 'string' ? name : null; shop.showModal(); drawShop(); if (M.tuning) shop.querySelector('.tune')?.closest('.entry').scrollIntoView({ block: 'start' }); remai.settings({}).then(s => { M.tuned = s.tuning || {}; M.now = s; drawShop(); }); lookAtTrial(); lookAtProbes(); lookAtFits(); if (!M.list?.length && !M.looking) findModels(); }
 
 async function findModels() {
   const turn = ++M.turn;
@@ -19,7 +21,7 @@ async function showVersions(name) {
   if (!M.versions[name]) { M.versions[name] = await remai.versions(name).catch(() => []); drawShop(); }
 }
 // How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
-const lookAtFits = async () => { M.fits = await remai.fits(); if (M.tunePart) drawFit(); };
+const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (!had) drawShop(); };
 function drawFit() {
   const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return; const now = f.now, all = Object.entries(f.best[model] || {}).sort((a, b) => a[0] - b[0]), button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; };
   const out = [el('b', '', 'On the graphics card'), el('small', '', 'Ollama plays safe with a model that does not fit whole. RemAI can try how much more goes on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')];
@@ -108,6 +110,8 @@ function drawShop() {
     else { const b = el('button', 'chip', 'Use'); b.onclick = () => { shop.close(); pick(m.name); }; row.insertBefore(b, row.lastChild); }
     const set = el('button', 'chip', M.tuned[m.name] ? 'Settings, changed' : 'Settings'); set.setAttribute('aria-expanded', M.tuning === m.name); set.onclick = () => { M.tuning = M.tuning === m.name ? null : m.name; drawShop(); };
     row.insertBefore(set, row.lastChild);
+    // A model that is too big for the card is the one that gains from a better split, so it says so here.
+    if (P.pc?.vram && m.size * 1.1 + 1e9 > P.pc.vram && m.size < P.pc.vram * 1.6 && M.fits && !M.fits.best[m.name] && M.tuning !== m.name) { const p = el('button', 'text faster', 'This model may run faster. Find the best split'); p.onclick = () => { M.tuning = m.name; drawShop(); shop.querySelector('.split')?.scrollIntoView({ block: 'center' }); }; info.append(p); }
     if (M.tuning !== m.name) return row;
     row.append(tunePart(m)); return row;
   }));

@@ -73,7 +73,9 @@ For you, as a chat app:
 - **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
 - **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
 - **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
-- **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start work here" on the project's page gives a question, a review or a goal to a local model, and so can a chat, with your yes.
+- **Claude first, then local**: "Use Claude first" on a project's page lets your own Claude Code do the goals you start in RemAI, until a part of your limit that you choose is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
+- **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
+- **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start work" on the project's page gives a question, a review or a goal to a local model, and so can a chat, with your yes.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.
 - **Skills and connectors when they are needed**: the model can look for one, add it or write a skill, each only with your yes. One that needs a key or a sign-in is left to you.
 - **The web when it is needed**: the model decides itself when to search. A switch under Connectors and skills takes the web away.
@@ -91,6 +93,7 @@ For you, as a chat app:
 
 ## What it cannot do yet
 
+- "Use Claude first" is only for goals started in RemAI, never for questions or for work Claude itself gave. How much of the limit is used comes from a line Claude Code prints that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
 - The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
 - One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
 - A job that was cut off, by a restart of Windows for example, is taken up again only when a Claude session starts or asks for it, within a day and three tries at most.
@@ -140,6 +143,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
+- `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/begin.js`: the first steps.
 - `lib/fit.js`: how much of a model goes on the card, kept in `fit.json`.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
@@ -182,12 +186,13 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 - Any other connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
 - Once a chat has used a connector, web calls ask, because an address or a search can carry private details out.
 - Once a chat has read the web, tools that can change things ask again, even if always allowed.
+- With "Use Claude first", RemAI starts the Claude Code you installed and never sees its sign-in. Keys in the environment are left out, so only your plan is used, and it stops before paid extra usage. Claude gets the tools of the job and no others, over a port on this PC that is open for that one round and needs a key made for it. What it reads of the project goes to Claude.
 - Skill scripts are never run. Connector settings and sign-ins are encrypted for this Windows account.
 - A connector that is a program runs with your rights. RemAI cannot limit what that program itself does.
 
 - `edit_file` changes files in a chat about a project. It does not ask, follows the rules of `lib/edits.js`, and can be undone. The switch on the project's page takes it away.
 
-Tests: `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
+Tests: `tests/claude.js` covers Claude first, and `tests/begin.js` the first steps. `tests/aware.js` covers what a model knows, chats about a project, the split screen and the way to Claude and back. `tests/library.js` covers the library. `tests/web.js` covers the hidden browser and the search. `tests/tools.js` plays a model that obeys every attack. `tests/real-web.js` uses real models and the real search.
 
 ## Working in Unreal
 

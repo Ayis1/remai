@@ -3,7 +3,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 
-const ALL = ['edits', 'fit', 'partly', 'tidy', 'commands', 'rules', 'search', 'judge', 'steps', 'engine', 'jobs', 'work', 'plan', 'handover', 'queue', 'times', 'controls', 'chat', 'models', 'library', 'tools', 'web', 'unreal', 'bridge', 'aware', 'ui'];
+const ALL = ['edits', 'fit', 'begin', 'claude', 'partly', 'tidy', 'commands', 'rules', 'search', 'judge', 'steps', 'engine', 'jobs', 'work', 'plan', 'handover', 'queue', 'times', 'controls', 'chat', 'models', 'library', 'tools', 'web', 'unreal', 'bridge', 'aware', 'ui'];
 const args = process.argv.slice(2), named = args.filter(a => !a.startsWith('--')), slow = args.includes('--one-by-one');
 const unknown = named.filter(n => !ALL.includes(n)); if (unknown.length) { console.error(`There is no test called ${unknown.join(', ')}. There are: ${ALL.join(', ')}`); process.exit(1); }
 const run = name => new Promise(done => {

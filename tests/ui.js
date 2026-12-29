@@ -170,7 +170,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(await page.textContent('#model-name'), 'gamma:3b');
     step('picker by keyboard');
 
-    await page.keyboard.press('Control+m'); await page.click('text=Get more models');
+    await page.keyboard.press('Control+m'); await page.click('text=All models and their settings');
     await until(() => /delta.*A & new one.*1,234 downloads/s.test(document.querySelector('#shop').textContent));
     assert.ok(!/vec/.test(await text('#shop .entry.model')));
     { // Which model for what: the scores of earlier jobs, and a button for what they suggest.

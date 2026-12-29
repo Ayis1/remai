@@ -1,0 +1,55 @@
+// Claude first: work started in RemAI is done by the user's own Claude Code up to a
+// part of their limit, and by a local model after that. With stand-ins for both, no
+// window. Usage: node tests/claude.js
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+
+let script = [], bodies = [];
+const server = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c; const json = o => res.end(JSON.stringify(o));
+  if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }] });
+  if (req.url === '/api/ps') return json({ models: [] });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
+  if (req.url !== '/api/chat') return json({ version: 'test', done: true });
+  bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left' };
+  res.write(JSON.stringify({ message: { role: 'assistant', content: now.say || '', ...(now.use ? { tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] } }] } : {}) }, done: false }) + '\n'); res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e7 }) + '\n');
+});
+server.listen(0, '127.0.0.1', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), data = path.join(dir, 'data'), at = f => path.join(home, f), write = (f, o) => fs.writeFileSync(f, JSON.stringify(o));
+  fs.mkdirSync(path.join(home, 'test'), { recursive: true }); fs.mkdirSync(data); const fresh = () => { fs.writeFileSync(at('sum.js'), 'exports.sum = 0;\n'); }; fresh(); fs.writeFileSync(at('test/sum.js'), "if (require('../sum').sum !== 3) { console.log('WRONG SUM'); process.exit(3); }\n");
+  write(path.join(data, 'shared.json'), { folders: [home] }); write(path.join(data, 'settings.json'), { model: 'tool:1b' });
+  const setup = claude => write(path.join(data, 'projects.json'), [{ id: 'p1', name: 'game', folder: home, edit: true, claude, checks: [{ command: 'node test/sum.js', state: 'yes', by: 'you' }] }]);
+  Object.assign(process.env, { REMAI_OLLAMA: `http://127.0.0.1:${server.address().port}`, REMAI_DATA: data, REMAI_CLAUDE_HOME: dir, REMAI_CLAUDE: `node "${path.join(__dirname, 'fake', 'claude.js')}"`, REMAI_ANSWER: '3000', ANTHROPIC_API_KEY: 'sk-test', CLAUDE_CODE_SESSION_ID: 'x' });
+  const { Jobs } = require('../bridge/jobs'), { Claude } = require('../lib/claude'), claude = new Claude(data);
+  const seen = () => { try { return fs.readFileSync(path.join(dir, 'claude-seen.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } };
+  const begin = (plan, local = [], more = {}) => { fresh(); bodies = []; script = local; write(path.join(dir, 'claude-script.json'), plan); fs.rmSync(path.join(dir, 'claude-seen.jsonl'), { force: true }); const jobs = new Jobs(data, { folder: home }); return jobs.submit({ tools: 'work', kind: 'code', title: 'Sum', task: 'Make the sum 3', check: 'node test/sum.js', mine: true, ...more }).then(id => ({ id, jobs, end: () => jobs.wait(id, { patience: 40000 }), chat: () => JSON.parse(fs.readFileSync(jobs.chatFile(id), 'utf8')) })); };
+  const edit = (old, now, p = 'sum.js') => ['edit_file', { path: p, old, new: now }], right = edit('exports.sum = 0;', 'exports.sum = 3;');
+
+  setup({ on: true }); let j = await begin([{ use: [['read_file', { path: 'sum.js' }], edit('x', 'y', '../data/settings.json'), edit('WRONG', 'OK', 'test/sum.js'), right, ['run_check', {}], ['zebra', {}]], say: 'The sum is 3.', five: 0.26, week: 0.43 }]), r = await j.end();
+  assert.equal(r.problem, ''); assert.equal(fs.readFileSync(at('sum.js'), 'utf8'), 'exports.sum = 3;\n'); assert.equal(bodies.length, 0, 'no local model was asked'); const [s] = seen();
+  assert.equal(s.stranger, 403); assert.deepEqual(s.tools.slice(0, 5), ['find_files', 'search_files', 'read_file', 'edit_file', 'run_check']); assert.match(s.task, /The goal:\nMake the sum 3/); assert.match(s.system, /A map of the project/);
+  assert.match(s.results[1][0], /did not work/); assert.match(s.results[2][0], /did not work/); assert.match(s.results[4][0], /passed|exit code 0|OK/i); assert.match(s.results[5][0], /no such tool/); assert.ok(!s.env.some(k => /ANTHROPIC|CLAUDE_CODE_SESSION/.test(k)), 'no key goes along');
+  assert.equal(s.args[s.args.indexOf('--tools') + 1], ''); assert.equal(s.args[s.args.indexOf('--setting-sources') + 1], ''); assert.ok(!s.args.includes('--model')); assert.equal(fs.readdirSync(path.join(data, 'claude')).length, 0, 'nothing is left behind');
+  let c = j.chat(); assert.equal(c.job.byClaude.rounds, 1); assert.equal(c.messages.at(-1).model, 'Claude'); assert.equal(c.messages.at(-1).content, 'The sum is 3.'); assert.deepEqual(claude.state().windows.map(w => [w.name, w.used]), [['5-hour', 26], ['weekly', 43]]); assert.equal(c.job.changes.length, 1);
+  console.log('ok - Claude does the work with the tools of the job and nothing else');
+
+  j = await begin([{ use: [edit('exports.sum = 0;', 'exports.sum = 2;')], five: 0.93, late: true }], [{ use: edit('exports.sum = 2;', 'exports.sum = 3;') }, { say: 'Done.' }]); r = await j.end();
+  assert.equal(r.problem, ''); assert.equal(seen().length, 1); assert.ok(bodies.length >= 2); assert.match(bodies[0].messages.at(-1).content, /round 2.*with changes in sum\.js/s, 'it goes on in the same files'); c = j.chat(); assert.match(c.job.byClaude.why, /^93% of the 5-hour limit of Claude is used$/); assert.ok(c.job.byClaude.until > Date.now());
+  j = await begin([{ say: 'x' }], [{ use: right }, { say: 'Done.' }]); r = await j.end(); assert.equal(r.problem, ''); assert.equal(seen().length, 0, 'it is not asked while the limit is reached');
+  assert.equal(claude.free(95).ok, true); assert.equal(claude.free(90, Date.now() + 2 * 3600000).ok, true, 'a new window is empty');
+  console.log('ok - near the limit a local model goes on in the same files, until the limit starts anew');
+
+  fs.rmSync(claude.file); j = await begin([{ five: 0.2, over: true, late: true, use: [] }], [{ use: right }, { say: 'Done.' }]); r = await j.end(); assert.equal(r.problem, ''); assert.match(j.chat().job.byClaude.why, /paid extra usage/); assert.match(claude.free().why, /paid extra/);
+  fs.rmSync(claude.file); j = await begin([{ fail: 'Not logged in' }], [{ use: right }, { say: 'Done.' }]); r = await j.end(); assert.equal(r.problem, ''); assert.match(j.chat().job.byClaude.why, /Not logged in/); assert.ok(claude.state().bad);
+  write(path.join(dir, 'auth.json'), { loggedIn: false }); await assert.rejects(claude.check(), /not signed in/); write(path.join(dir, 'auth.json'), { loggedIn: true, authMethod: 'api_key' }); await assert.rejects(claude.check(), /billed by use/); fs.rmSync(path.join(dir, 'auth.json')); await claude.check(); assert.equal(claude.state().bad, null);
+  console.log('ok - it never spends extra money, and what goes wrong with Claude only means a local model');
+
+  for (const [set, more] of [[{ on: false }, {}], [{ on: true }, { mine: false }]]) { setup(set); j = await begin([{ say: 'x' }], [{ use: right }, { say: 'Done.' }], more); r = await j.end(); assert.equal(r.problem, ''); assert.equal(seen().length, 0); assert.equal(j.chat().job.byClaude, undefined); }
+  setup({ on: true, model: 'haiku', limit: 50 }); j = await begin([{ wait: 20000, say: 'late', five: 0.1 }]); for (let i = 0; i < 100 && !seen().length; i++) await new Promise(k => setTimeout(k, 100)); assert.equal(seen()[0].args.at(-1), 'haiku'); const from = Date.now(); await j.jobs.stop(j.id); assert.ok(Date.now() - from < 8000); assert.equal(j.chat().job.state, 'stopped'); assert.equal(fs.readFileSync(at('sum.js'), 'utf8'), 'exports.sum = 0;\n');
+  console.log('ok - only for work the user started, when it is switched on, and it can be stopped');
+  server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); console.log('all passed'); process.exit(0);
+});
+process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

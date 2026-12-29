@@ -78,9 +78,9 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#home'); await page.click('#add-project');
     assert.match(await page.textContent('.adding'), /website/); assert.ok(!/game/.test(await page.textContent('.adding')), 'offers only what is not there yet');
     await h.shot('17-add-project');
-    await page.click('[aria-label="Add website"]'); await page.click('text=Let Claude send work from here'); await page.waitForSelector('text=Claude can use RemAI in this folder');
+    await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=Claude can use RemAI in this folder');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
-    assert.equal(await page.locator('#page >> text=New chat here').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
+    assert.equal(await page.locator('#page header >> text=New chat').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('text=Settings >> nth=0'); await page.click('text=Remove from the list'); await page.click('text=Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
     const rows = page.locator('#list .project');
     await page.click('#home'); await page.click('#add-project'); await page.click('[aria-label="Add website"]'); await until(() => document.querySelector('#page h2')?.textContent === 'website');
@@ -89,7 +89,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#ctx button'); await until(() => document.querySelectorAll('#list .project').length === 1 && document.querySelector('#ctx').hidden); assert.equal(await page.textContent('#page h2'), 'game', 'the page on screen stays');
     // Its jobs stay, and it comes back with the next one
     await rows.nth(0).click({ button: 'right' }); await page.click('#ctx button'); await page.click('#ctx button'); await until(() => !document.querySelector('#list .project') && /Work from Claude.*Fruit/.test(document.querySelector('#page').textContent));
-    await use('local_job', { task: 'x', kind: 'general', title: 'Back again', thread: 'Fix the "jump"' }); await until(() => /game/.test(document.querySelector('#list .project')?.textContent || '')); await page.click('.fold'); await page.waitForSelector('.sub');
+    await use('local_job', { task: 'x', kind: 'general', title: 'Back again', thread: 'Fix the "jump"' }); await until(() => /game/.test(document.querySelector('#list .project')?.textContent || '')); await page.waitForSelector('.sub');
     assert.equal(await page.evaluate(() => S.list.filter(c => c.job?.project).length), 2, 'with all its jobs');
     step('adds other projects from Claude, connects them, and takes them off the list by page or menu');
 

@@ -36,6 +36,7 @@ const { decode } = require('./lib/files');
 const { Times } = require('./lib/times');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
+const { Claude } = require('./lib/claude');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress, MINE } = require('./lib/toolbox');
 const { Extras } = require('./lib/extras');
@@ -120,7 +121,7 @@ app.whenReady().then(() => {
     openUrl, changed: () => emit({ type: 'connectors' })
   });
   shared = new Shared(app.getPath('userData'));
-  projects = new Projects(app.getPath('userData'));
+  projects = new Projects(app.getPath('userData')); const claude = new Claude(app.getPath('userData'));
   if (!fs.existsSync(projects.file)) for (const f of shared.folders()) if (projects.fromClaude().some(p => p.folder.toLowerCase() === f.toLowerCase())) projects.add(f);
   search = new Search(app.getPath('userData'), connectors.vault, status => emit({ type: 'search', status }));
   const line = new Line(app.getPath('userData'));
@@ -186,9 +187,13 @@ app.whenReady().then(() => {
   handle('lessons', id => lessons([...store.items.values()].filter(c => c.job), id, rulesOf(id).data.settled));
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
+  handle('claudeUse', () => claude.state());
+  handle('setClaude', async (id, o) => { if (o.on === true) await claude.check(); projects.setClaude(id, o); });
   handle('setCommands', (id, level) => projects.setCommands(id, level));
   handle('setFormat', (id, format) => projects.setFormat(id, format));
   handle('likelyFormats', id => { const p = projects.list().find(p => p.id === id); return p ? likelyFormats(p.folder) : []; });
+  // What can say that a piece of work is finished: what is allowed already, and what this project probably has.
+  handle('proofs', id => { const p = projects.list().find(p => p.id === id); if (!p) return { ready: [], likely: [] }; const ready = [...unreal.find(p.folder) ? ['test', 'build'] : [], ...(p.checks || []).filter(c => c.state === 'yes').map(c => c.command)]; return { ready, likely: projects.likely(p.folder).filter(c => !ready.includes(c)), unreal: !!unreal.find(p.folder) }; });
   handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
   handle('undoJob', id => {
     const c = store.get(id);

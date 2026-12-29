@@ -9,7 +9,7 @@ Claude is a stronger model in the cloud, and the user pays for it in tokens. Rem
 
 ## From Claude to RemAI
 
-Claude gets RemAI as a connector. On the page of a project, "Let Claude send work from here" sets that up. Claude can then:
+Claude gets RemAI as a connector. On the page of a project, "Connect Claude" sets that up. Claude can then:
 
 - hand over reading and summing up, reviews, a search in the project or on the web, exact edits, or a goal that a test can judge
 - follow, correct and stop those jobs, and say how good they were
@@ -28,7 +28,7 @@ Claude and the user have the last word on what goes into git. Local models chang
 
 ## When the user is out of Claude tokens
 
-1. Pick the project under the message box and start a chat, or press "Start work here" on the page of the project.
+1. Pick the project under the message box and start a chat, or press "Start work" on the page of the project.
 2. Read the handover, if there is one, and `claude_progress`, to see where Claude stopped.
 3. Do the parts a small model can do well: routine edits, tests, documentation, finding things, a first version. Name design decisions and unclear problems, and leave those for Claude or the user.
 4. End with what was done and what is still open.

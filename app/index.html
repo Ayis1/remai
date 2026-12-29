@@ -15,6 +15,7 @@
   <button id="home" class="row"><svg class="i tray" viewBox="0 0 24 24"><path d="M4 13.500l2.500-7.500a2 2 0 0 1 1.900-1.400h7.200a2 2 0 0 1 1.900 1.400l2.500 7.500V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></svg>Work from Claude</button>
   <button id="queue" class="row"><svg class="i line" viewBox="0 0 24 24"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.01M4.500 12v.01M4.500 17.500v.01"/></svg>Queue<span id="paused" class="role" hidden>Paused</span><span id="count" hidden></span></button>
   <nav id="list" aria-label="Claude's projects and your chats"></nav>
+  <button id="open-models" class="row"><svg class="i cpu" viewBox="0 0 24 24"><path d="M8.500 6.500h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.500 3.500v3M14.500 3.500v3M9.500 17.500v3M14.500 17.500v3M3.500 9.500h3M3.500 14.500h3M17.500 9.500h3M17.500 14.500h3"/></svg>Models</button>
   <button id="open-extras" class="row"><svg class="i plug" viewBox="0 0 24 24"><path d="M9 3.500v4M15 3.500v4M6.500 7.500h11v4a5.500 5.500 0 0 1-11 0zM12 17v3.500"/></svg>Connectors and skills</button>
 </aside>
 <main>
@@ -33,6 +34,7 @@
   <div id="page" hidden><div></div></div>
   <div id="scroll"><div id="thread" role="log"></div></div>
   <div id="dock">
+    <div id="begin" hidden></div>
     <h2 id="hello">What's on your mind?</h2>
     <div id="notice" hidden></div>
     <div id="composer">
@@ -84,6 +86,7 @@
 <script src="models.js"></script>
 <script src="network.js"></script>
 <script src="inspect.js"></script>
+<script src="begin.js"></script>
 <script src="start.js"></script>
 </body>
 </html>
