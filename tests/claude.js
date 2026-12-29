@@ -7,12 +7,12 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 
-let script = [], bodies = [];
+let script = [], bodies = [], thinks = false;
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c; const json = o => res.end(JSON.stringify(o));
   if (req.url === '/api/tags') return json({ models: [{ name: 'tool:1b', size: 1e9, digest: 'a', details: {} }] });
   if (req.url === '/api/ps') return json({ models: [] });
-  if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools'], model_info: {} });
+  if (req.url === '/api/show') return json({ capabilities: ['completion', 'tools', ...(thinks ? ['thinking'] : [])], model_info: {} });
   if (req.url !== '/api/chat') return json({ version: 'test', done: true });
   bodies.push(JSON.parse(body)); const now = script.shift() || { say: 'nothing left' }; if (now.full) { res.statusCode = 500; return json({ error: 'llama-server process has terminated: CUDA error: shared object initialization failed' }); }
   res.write(JSON.stringify({ message: { role: 'assistant', content: now.say || '', ...(now.use ? { tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] } }] } : {}) }, done: false }) + '\n'); res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e7 }) + '\n');
@@ -61,6 +61,8 @@ server.listen(0, '127.0.0.1', async () => {
   const lines = f => Array.from({ length: 900 }, (_, i) => f(i)).join('\n'), parts = async text => { fs.writeFileSync(at('big.txt'), text); return (await new Jobs(data, { folder: home }).prepare({ task: 'Read it', kind: 'general', files: ['big.txt'], memory: 16384 })).rounds.length; };
   const log = lines(i => `2026-12-${10 + i % 20} 10:${10 + i % 50} ${100000 + i} ok`), words = lines(() => 'a line of words that is long.'); assert.ok(log.length < words.length && log.length < 36000); assert.equal(await parts(words), 1); assert.equal(await parts(log), 2, 'a log full of numbers takes more room than words'); fs.rmSync(at('big.txt'));
   console.log('ok - numbers weigh what they cost');
+  thinks = true; const thought = async more => { fresh(); bodies = []; script = [{ say: 'Nothing.' }]; const jobs = new Jobs(data, { folder: home }), id = await jobs.submit({ kind: 'audit', title: 'Look', task: 'Find mistakes', files: ['sum.js'], ...more }); await jobs.wait(id, { patience: 40000 }); return bodies[0].think; };
+  assert.equal(await thought({}), true); assert.equal(await thought({ think: false }), false); assert.ok(!await thought({ kind: 'general' })); console.log('ok - a review thinks first, unless it is told not to');
   server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); console.log('all passed'); process.exit(0);
 });
 process.on('unhandledRejection', e => { console.error('FAILED', e); process.exit(1); });

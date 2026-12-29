@@ -145,7 +145,7 @@ const PARTS = {
   // Four mistakes on purpose, for the model that reviews.
   async review(c, say) {
     put('src/users.js', "const db = require('./db');\n\nasync function find(name) {\n  return db.query(\"SELECT * FROM users WHERE name = '\" + name + \"'\");\n}\nfunction average(list) {\n  let sum = 0;\n  for (let i = 0; i <= list.length; i++) sum += list[i].age;\n  return sum / list.length;\n}\nasync function remove(id) {\n  const user = await db.get(id);\n  if (user.role = 'admin') throw new Error('Admins stay');\n  db.delete(id);\n  return true;\n}\nmodule.exports = { find, average, remove };\n");
-    for (const think of [false, true]) { const a = await c.job('Review this file. List real bugs only, one line each with the line number.', { files: ['src/users.js'], kind: 'audit', think }), hits = [/inject/i, /<=|off.by.one|out of (bounds|range)|undefined/i, /assign|===?/i, /await|promise/i].map(r => r.test(a.split('Local work')[0])); say(`finds planted bugs, think ${think}: ${hits.filter(Boolean).length} of 4`, hits.every(Boolean), a, { ms: last().ms }); }
+    for (const think of [false, undefined]) { const a = await c.job('Review this file. List real bugs only, one line each with the line number.', { files: ['src/users.js'], kind: 'audit', think }), hits = [/inject/i, /<=|off.by.one|out of (bounds|range)|undefined/i, /assign|===?/i, /await|promise/i].map(r => r.test(a.split('Local work')[0])); say(`finds planted bugs, ${think === false ? 'without thinking' : 'as it is done now'}: ${hits.filter(Boolean).length} of 4`, hits.every(Boolean), a, { ms: last().ms }); }
   },
   // A picture of an interface. It needs shots of tests/real-aware.js.
   async picture(c, say) {

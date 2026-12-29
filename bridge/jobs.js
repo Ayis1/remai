@@ -409,7 +409,7 @@ class Jobs {
   }
 
   async work(job, wish) {
-    const { think = false, think_limit, save_as, check, proof: proven } = wish, fields = proven ? proof.FORM : wish.form; let { task } = wish;
+    const { think = wish.kind === 'audit' && await this.ollama.capabilities(job.model).then(l => l.includes('thinking'), () => false), think_limit, save_as, check, proof: proven } = wish, fields = proven ? proof.FORM : wish.form; let { task } = wish;
     if (wish.earlier) task = `${wish.earlier}\n\nNow this:\n${task}`;
     if (wish.git && !wish.story) task += `\n\n${git.READ}`;
     if (proven) task += `\n\n${proof.HOW}`; if (fields) task += `\n\n${form.ask(fields)}`;
