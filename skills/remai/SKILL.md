@@ -43,7 +43,7 @@ A project is a folder on the PC. The plus next to Projects in the sidebar adds o
 
 **Start work** on the page of a project hands over a goal. A local model then works by itself in a separate copy, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
 
-**Use Claude first** on the same page lets the user's own Claude Code do such goals, until a chosen part of their Claude limit is used. A local model then goes on in the same files. It is off until the user switches it on.
+**Prioritise Claude limit** on the same page lets the user's own Claude Code do such goals, until a chosen part of their Claude limit is used. A local model then goes on in the same files. It is off until the user switches it on.
 
 Local models never commit or push by themselves in a chat. Changes stay in the folder. Claude or the user looks at them and decides what goes into git.
 

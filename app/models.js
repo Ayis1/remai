@@ -21,13 +21,15 @@ async function showVersions(name) {
   if (!M.versions[name]) { M.versions[name] = await remai.versions(name).catch(() => []); drawShop(); }
 }
 // How much of it goes on the graphics card, tried out by RemAI. See lib/fit.js.
-const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (!had) drawShop(); };
+const lookAtFits = async () => { const had = M.fits; M.fits = await remai.fits(); if (M.tunePart) drawFit(); if (JSON.stringify(had?.best) !== JSON.stringify(M.fits.best)) drawShop(); };
+const fittedMark = model => { const t = el('span', 'kept fitted'), at = Math.max(...Object.values(M.fits.best[model]).map(r => r.at || 0)); t.append(icon('check'), 'Fitted'); t.title = `RemAI tried how much of it goes on the graphics card${at ? `, on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}`; return t; };
 function drawFit() {
   const box = M.tunePart?.querySelector('.split'), model = M.tunePart?.model, f = M.fits; if (!box || !f) return; const now = f.now, all = Object.entries(f.best[model] || {}).sort((a, b) => a[0] - b[0]), button = (name, fn) => { const b = el('button', 'chip', name); b.type = 'button'; b.onclick = () => Promise.resolve(fn()).then(lookAtFits); return b; };
-  const out = [el('b', '', 'On the graphics card'), el('small', '', 'Ollama plays safe with a model that does not fit whole. RemAI can try how much more goes on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')];
+  const title = el('b', '', 'On the graphics card'); if (all.length && now?.model !== model) title.append(fittedMark(model));
+  const out = [title, el('small', '', 'Ollama plays safe with a model that does not fit whole. RemAI can try how much more goes on the card before it gets slower. It takes a few minutes, and chats and jobs wait meanwhile.')];
   for (const [size, r] of all) out.push(el('p', '', `With ${fmt.n(+size)} tokens of memory: ${r.fits ? 'all of it fits already.' : r.layers ? `${r.speed} tokens a second instead of ${r.was}.` : 'the way Ollama does it is the best.'}`));
   if (now?.model === model) { out.push(alive(), el('small', '', now.doing), button('Stop', () => remai.stopFit())); }
-  else { if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why)); const row = el('div', 'acts'), b = button(all.length ? 'Try again' : 'Find the best split', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (all.some(([, r]) => r.layers)) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row); }
+  else { if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why)); const row = el('div', 'acts'), b = button(all.length ? 'Fit it again' : 'Find the best split', () => remai.findFit(model)); b.disabled = !!now; row.append(b); if (all.some(([, r]) => r.layers)) row.append(button('Leave it to Ollama', () => remai.forgetFit(model))); out.push(row); }
   box.replaceChildren(...out);
 }
 // A model needs its own size plus some room for the chat.
@@ -44,7 +46,9 @@ function tunePart(m) {
   const mind = el('select'); mind.append(new Option('Default, 16,384 tokens', ''), ...[8192, 32768, 65536, 131072].map(n => new Option(`${fmt.n(n)} tokens`, n))); mind.value = own.context || '';
   heat.inputMode = 'decimal'; heat.placeholder = 'Default'; heat.value = own.temperature ?? ''; extra.rows = 3; extra.value = own.extra || ''; extra.placeholder = 'Nothing extra';
   level.append(new Option(m.usual ? `Default, ${levelName(m.usual).toLowerCase()}` : 'Default', ''), ...(m.levels || []).map(l => new Option(levelName(l), l))); level.value = own.think && m.levels?.length ? nearest(m, own.think) : '';
-  const save = async () => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); } catch (e) { bad.textContent = clearError(e); } };
+  // There is no button to save, so the field that changed says that it is kept.
+  const kept = input => { const name = input.closest('label').querySelector('b'); name.querySelector('.kept')?.remove(); const t = el('span', 'kept'); t.setAttribute('role', 'status'); t.append(icon('check'), 'Saved'); name.append(t); setTimeout(() => t.remove(), 2600); };
+  const save = async e => { bad.textContent = ''; try { const now = await remai.tune(m.name, { temperature: heat.value.trim(), think: level.value, extra: extra.value, context: mind.value }); if (Object.keys(now).length) M.tuned[m.name] = now; else delete M.tuned[m.name]; S.defaults.tuning = M.tuned; controls(); kept(e.target); } catch (e) { bad.textContent = clearError(e); } };
   for (const x of [heat, level, extra, mind]) x.onchange = save;
   box.append(field('Temperature', '0 is the most predictable, 2 the most free. Without a number the model’s own holds, and 0.7 for code without thinking.', heat), ...(m.levels?.length ? [field('Thinking', 'How much, whenever thinking is on. In a chat, what you pick next to the message goes before this.', level)] : []), field('Memory', 'How much of a chat it keeps in mind. More needs more graphics memory, and what does not fit there is slower.', mind), field('Extra instructions', 'Given with every chat and job of this model.', extra), bad);
   box.append(el('div', 'split')); drawFit(); return box;
@@ -112,6 +116,7 @@ function drawShop() {
     row.insertBefore(set, row.lastChild);
     // A model that is too big for the card is the one that gains from a better split, so it says so here.
     if (P.pc?.vram && m.size * 1.1 + 1e9 > P.pc.vram && m.size < P.pc.vram * 1.6 && M.fits && !M.fits.best[m.name] && M.tuning !== m.name) { const p = el('button', 'text faster', 'This model may run faster. Find the best split'); p.onclick = () => { M.tuning = m.name; drawShop(); shop.querySelector('.split')?.scrollIntoView({ block: 'center' }); }; info.append(p); }
+    if (Object.keys(M.fits?.best[m.name] || {}).length) info.firstChild.append(fittedMark(m.name));
     if (M.tuning !== m.name) return row;
     row.append(tunePart(m)); return row;
   }));

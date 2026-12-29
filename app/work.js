@@ -106,7 +106,7 @@ function drawPage() {
   const thread = project && S.thread;
   const jobs = S.list.filter(c => c.job && (S.place === 'work' || S.place === 'queue' || c.job.project === S.place) && (!thread || c.job.thread === thread));
   // Drawn again only when something in it changed, so nothing jumps under the pointer.
-  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], W.giving, W.use, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
+  const now = JSON.stringify([Q.paused, Q.order, Q.times, Q.form, S.defaults.tell, S.models.map(m => m.name), S.loaded, S.place, S.thread, W.tab, W.projects, W.adding, W.problem, W.note, [...W.folded], W.giving, W.use, W.about, W.hand, project && chatsOf(project.id), jobs, jobs.some(c => c.job.state === 'running') && Math.floor(Date.now() / 1000)]);
   if (W.drawn === now) return;
   W.drawn = now;
   const settle = (out, wide) => {
@@ -127,7 +127,7 @@ function drawPage() {
     const path = el('div', 'path'), work = el('button', '', 'Work'); work.onclick = () => go('work'); path.append(work, '›', here(project.name));
     head.append(path, el('h2', '', project.name), el('p', 'quiet', project.folder));
     tools.append(pageButton('New chat', 'chat', () => newChat(project.id)), pageButton('Start work', 'play', () => { W.giving = project.id; W.tab = 'work'; drawPage(); document.querySelector('#give textarea')?.focus(); }));
-    if (project.edit !== false) tools.append(claudeSwitch(project)); head.append(tools); if (project.claude?.on && project.edit !== false) head.append(claudeLine(project)); if (!project.linked && W.giving !== project.id) head.append(connectCard(project));
+    if (project.edit !== false) tools.append(claudeSwitch(project)); head.append(tools); if (W.about && project.edit !== false) head.append(el('p', 'quiet about-claude', ABOUT)); if (!project.linked && W.giving !== project.id) head.append(connectCard(project));
     if (W.note) head.append(el('p', 'quiet linked', W.note));
   } else {
     head.append(el('h2', '', 'Work from Claude'));
@@ -169,7 +169,7 @@ function drawPage() {
     if (W.adding) out.splice(1, 0, addCard());
   }
   // The top and the code stay in place while jobs move on, so an open list of models or a place in the code is not lost.
-  head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, W.use, W.giving, !jobs.length]);
+  head.keep = JSON.stringify([S.models.map(m => m.name), S.loaded, S.place, S.thread, W.projects, W.problem, W.note, W.about, W.giving, !jobs.length]);
   settle(out, thread);
 }
 
@@ -179,16 +179,17 @@ const setClaude = async (p, o) => { W.problem = ''; try { await remai.setClaude(
 async function loadUse() { W.usedAt = Date.now(); W.use = await remai.claudeUse().catch(() => null); }
 // A round of Claude changes the numbers, so they are read again while the page is open.
 setInterval(() => { if (!document.hidden && W.projects.find(p => p.id === S.place)?.claude?.on && Date.now() - W.usedAt > 5000) loadUse().then(drawPage); }, 2000);
+const ABOUT = 'Changes you start here with Start work are made by your own Claude Code first, on your Claude plan. When your limit is nearly used, a local model goes on in the same files, and Claude comes back when the limit starts anew. What Claude reads of this project goes to Claude. How much it may use is under Settings.';
 function claudeSwitch(p) {
-  const on = !!p.claude?.on, b = el('button', 'claude-first'), knob = el('i', 'switch'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); knob.setAttribute('aria-checked', on); b.append(el('span', '', 'Use Claude first'), knob);
-  if (!on) b.title = 'Work you start here is done by your own Claude Code until your limit is nearly used, and by a local model after that';
-  b.onclick = async () => { b.disabled = true; knob.setAttribute('aria-checked', !on); if (!on) b.firstChild.textContent = 'Looking for Claude'; await setClaude(p, { on: !on }); }; return b;
+  const on = !!p.claude?.on, box = el('div', 'claude-first'), b = el('button', 'set'), knob = el('i', 'switch'), ask = el('button', 'explain', '?'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); knob.setAttribute('aria-checked', on); b.append(el('span', '', 'Prioritise Claude limit'), knob);
+  ask.setAttribute('aria-label', 'What this does'); ask.setAttribute('aria-expanded', !!W.about); if (!W.about) ask.title = 'What this does'; ask.onclick = () => { W.about = !W.about; drawPage(); };
+  b.onclick = async () => { b.disabled = true; knob.setAttribute('aria-checked', !on); if (!on) b.firstChild.textContent = 'Looking for Claude'; await setClaude(p, { on: !on }); }; box.append(ask, b); return box;
 }
 function claudeLine(p) {
-  const box = el('div', 'may claude-line'), words = el('div'), use = W.use, o = p.claude, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = t => new Date(t).toLocaleString('en-GB', { ...(new Date(t).toDateString() !== new Date().toDateString() ? { weekday: 'long' } : {}), hour: '2-digit', minute: '2-digit' });
-  words.append(el('b', '', !over ? 'Work you start here goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
+  const box = el('div', 'may claude-line'), words = el('div'), use = W.use, o = p.claude || {}, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = t => new Date(t).toLocaleString('en-GB', { ...(new Date(t).toDateString() !== new Date().toDateString() ? { weekday: 'long' } : {}), hour: '2-digit', minute: '2-digit' });
+  words.append(el('b', '', !o.on || !over ? 'Your Claude limit' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', !o.on ? 'Used first for changes you start here, once Prioritise Claude limit is on. The switch is at the top of this page.' : over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'Changes you start here use it first. A local model takes over at the mark, in the same files.'));
   if (use?.windows.length) { const all = el('div', 'uses'); for (const w of use.windows) { const u = el('span', 'use'), bar = el('i'), fill = el('i', w.used >= limit ? 'full' : ''); fill.style.width = Math.min(100, w.used) + '%'; bar.append(fill); const mark = el('em'); mark.style.left = limit + '%'; bar.append(mark); u.append(el('span', '', w.name === 'weekly' ? 'This week' : '5 hours'), bar, el('b', '', w.used + '%')); u.title = `Starts anew ${at(w.resets)}. As Claude said ${at(use.at)}`; all.append(u); } words.append(all); }
-  else if (use && !over) words.append(el('small', '', 'How much of your limit is used shows up here after the first round.'));
+  else if (use && o.on && !over) words.append(el('small', '', 'How much of your limit is used shows up here after the first round.'));
   const pick = (label, list, now, fn) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [v, t] of list) { const x = el('option', '', t); x.value = v; x.selected = String(v) === String(now); s.append(x); } s.onchange = () => fn(s.value); return s; };
   const picks = el('div', 'picks'); picks.append(pick('How much of the limit it may use', [50, 70, 80, 90, 95].map(n => [n, `Up to ${n}%`]), limit, v => setClaude(p, { limit: +v })), pick('Which Claude', [['', 'Usual model'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], o.model || '', v => setClaude(p, { model: v })));
   box.append(words, picks); if (!W.use) loadUse().then(() => { if (W.use) drawPage(); }); return box;
@@ -279,9 +280,10 @@ function settingsPart(p) {
   box.append(modelsPart(p),
     commandsRow(p, row),
     row('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
+    ...(p.edit === false ? [] : [claudeLine(p)]),
     checksPart(p), formatPart(p), rulesPart(p),
     row('This project in RemAI', p.linked ? 'Connected to Claude, which can hand work in this folder to your models.' : 'Not connected to Claude yet. The Work tab has the button for it.', removeButtonOf(p)));
-  box.keep = JSON.stringify(['settings', p, S.models.map(m => m.name)]);
+  box.keep = JSON.stringify(['settings', p, W.use, S.models.map(m => m.name)]);
   return box;
 }
 

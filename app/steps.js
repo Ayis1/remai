@@ -91,6 +91,11 @@ function askedFor(p) {
   }
   return list.children.length || blocks.length ? [el('h4', '', 'Asked for'), ...(list.children.length ? [list] : []), ...blocks] : [];
 }
+// What a search found, one card for each page, so it is clear where one ends.
+function foundPages(text) {
+  const all = text.replace(/\s*\[(?:Found|Read) with [^\n]+\]\s*$/, '').split(/\n\n(?=Title: )/).map(t => /^Title: (.*)\nURL: (\S+)\n?([\s\S]*)$/.exec(t.trim())); if (!all.length || all.some(x => !x)) return null;
+  const list = el('ol', 'pages'); for (const [, title, url, words] of all) { const l = el('li'); let site = url; try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } const name = el('button', '', title || site); name.title = `Open ${url}`; name.onclick = () => { if (/^https?:/.test(url)) window.open(url); }; l.append(name, el('small', '', site), el('p', '', words.trim())); list.append(l); } return list;
+}
 function cameBack(text) {
   if (/^\s*[[{]/.test(text)) try { return codeBox('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
   return el('pre', '', text);
@@ -112,7 +117,8 @@ function drawStep(n, p) {
   d.className = p.status;
   d.append(label, ...askedFor(p));
   if (way) d.append(el('h4', '', p.tool === 'open_page' ? 'Read by' : 'Found by'), el('p', 'by', way.name + (way.why ? `. ${way.why}` : '')));
-  if (p.result) d.append(el('h4', '', 'Came back'), cameBack(p.result));
+  const pages = p.result && p.tool === 'web_search' && foundPages(p.result);
+  if (p.result) d.append(el('h4', '', pages ? `Came back, ${pages.children.length} ${pages.children.length === 1 ? 'page' : 'pages'}` : 'Came back'), pages || cameBack(p.result));
   n.replaceChildren(d);
   if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
