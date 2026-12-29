@@ -103,6 +103,9 @@ server.listen(0, '127.0.0.1', async () => {
   assert.match(r, /^NOT FINISHED\. Step 3 of 3, "Third", did not work: It worked 1 round,.*1\. Add: done, commit \w{7}\n2\. Take away: done, commit \w{7}\n3\. Third: did not work.*NOT IN THE PROJECT: src\/less\.js.*2 of 3 steps/s);
   assert.deepEqual(git('log', '--format=%s').trim().split('\n'), ['Take away', 'Add', 'Sum', 'gen', 'first']); assert.equal(text('src/less.js'), 'exports.less = (a, b) => a - b;\n'); assert.equal(git('status', '--porcelain').trim(), 'M other.txt'); assert.match(bodies[2].messages[1].content, /step 2 of 3.*Already done: Add.*A calculator.*less takes away/s);
   assert.match(await call('follow_job', { job: numberIn(r), action: 'apply' }), /less\.js/); assert.equal(text('src/less.js'), 'exports.less = 5;\n'); git('reset', '-q', '--hard', 'HEAD~3');
+  { const at_ = git('rev-parse', 'HEAD').trim(); git('reset', '-q', '--hard', git('rev-list', '--max-parents=0', 'HEAD').trim()); bodies.length = 0; // one step does the work of the next as well
+    r = await work({ check: undefined, task: 'A calculator', plan: plan.slice(0, 2).map(s => ({ ...s, fails_first: true })), max_rounds: 2 }, good, edit('src/less.js', 'exports.less = () => 0;', 'exports.less = (a, b) => a - b;'), say('Both.'));
+    assert.match(r, /^All 2 steps are done.*2\. Take away: done\. Not worked on, because its check passed already/s); assert.match(bodies[0].messages.at(-1).content, /Not for you, because later steps do it: Take away\./); git('reset', '-q', '--hard', at_); }
   console.log('ok - a plan goes step by step, commits only its own files, and stops where it fails');
 
   let waiting = work({}, use('read_file', { path: 'src/sum.js' }), say('', { slow: 15 }), good, say('Done.')); await until(() => bodies.length === 2, 'it works'); put('src/sum.js', 'exports.sum = () => 5;\n'); r = await waiting;

@@ -180,7 +180,7 @@ class Work {
       const one = w.done[w.step]; one.state = 'running'; this.save();
       let r; try { r = await this.step(this.steps[w.step], one); } catch (e) { if (job.stopped) break; r = { problem: e.message }; if (w.place?.copy && this.files) { this.waits(e.message, this.steps[w.step]); this.away(); } }
       if (job.stopped) { one.state = 'stopped'; break; }
-      Object.assign(one, { state: r.problem ? 'failed' : 'done', rounds: w.round, attempts: w.attempt, said: r.said, ...(r.problem ? { note: r.problem } : {}) });
+      Object.assign(one, { state: r.problem ? 'failed' : 'done', rounds: w.round, attempts: w.attempt, said: r.said, ...(r.problem || r.already ? { note: r.problem || r.already } : {}) });
       if (r.check) state.check = r.check;
       if (r.problem) { problem = this.steps.length > 1 ? `Step ${w.step + 1} of ${this.steps.length}, "${one.title}", did not work: ${r.problem}` : r.problem; this.save(); break; }
       w.failed = [...w.failed || [], ...w.tried];
@@ -217,7 +217,7 @@ class Work {
     const run = doing => { job.verify = { run: how => (slow ? engine(how) : checks.command(step.check, this.folder(), how)) }; return jobs.checked(job, doing); };
     if (verify && !w.before && (step.fails_first || !slow)) {
       const r = await run('Checking how it is before the change'); w.before = { ok: r.ok, text: bothEnds(r.text, 2000) }; this.save();
-      if (step.fails_first && r.ok) { this.away(); return { problem: 'The check passes already, so it would not prove the work. Nothing was changed.' }; }
+      if (step.fails_first && r.ok) { this.away(); if (w.step && w.commits?.length) return { already: 'Not worked on, because its check passed already. An earlier step probably did it, so look whether that is right.' }; return { problem: 'The check passes already, so it would not prove the work. Nothing was changed.' }; }
     }
     let last = w.last || null, reason = '';
     if (wish.plan_with && !w.idea && !w.round) w.idea = await this.think(step);
@@ -275,7 +275,7 @@ class Work {
   brief(step, last) {
     const { w, wish } = this, changed = [...this.files].filter(([, f]) => !same(f.before, f.after)).map(([rel]) => rel.replaceAll('\\', '/')), part = (name, text) => text && `${name}\n${text}`;
     return [
-      this.steps.length > 1 && `This is step ${w.step + 1} of ${this.steps.length} of a larger plan. Do only this step. ${w.step ? `Already done: ${w.done.slice(0, w.step).map(d => d.title).join('; ')}.` : ''}${wish.task ? `\nWhat the plan is for: ${wish.task}` : ''}`,
+      this.steps.length > 1 && `This is step ${w.step + 1} of ${this.steps.length} of a larger plan. Do only this step. ${w.step ? `Already done: ${w.done.slice(0, w.step).map(d => d.title).join('; ')}.` : ''}${w.step + 1 < this.steps.length ? ` Not for you, because later steps do it: ${this.steps.slice(w.step + 1).map(s => s.title).join('; ')}. Tests that belong to those may still fail.` : ''}${wish.task ? `\nWhat the plan is for: ${wish.task}` : ''}`,
       wish.earlier && `This goes on from an earlier job.\n${wish.earlier}`,
       part('The goal:', step.goal),
       (step.files || wish.files)?.length && `Start with these files: ${(step.files || wish.files).join(', ')}`,
