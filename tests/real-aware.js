@@ -21,6 +21,7 @@ const TASKS = {
   hello: ['Hi! Give me three names for a grey cat.'],
   web: ['What is the weather in Copenhagen today?'],
   app: ['Make me a small calculator I can use.'],
+  here: ['can you make a small calculator app i can use here inside remai?'],
   image: ['Can you make a picture of a fox for me? If you cannot, find something that can.'],
   left: ['Where did Claude stop, and what is the next step?', 'shop'],
   change: ['Do the first thing that Claude had planned, nothing more.', 'shop'],
@@ -39,7 +40,7 @@ h.run(async () => {
     }
     const steps = (await page.locator('.step summary').allTextContents()).join(' | '), said = await page.locator('.md.text').allInnerTexts();
     console.log(`\n=== ${model} ${part} ${Math.round((Date.now() - began) / 1000)} s\nsteps: ${steps || 'none'}${cards.length ? `\nasked: ${cards.join(' // ')}` : ''}\n${said.join('\n').slice(0, 1300)}`);
-    if (part === 'app') console.log('errors:', await page.locator('#stage .wrong').allInnerTexts(), 'apps:', await page.locator('#stage iframe').count());
+    if (/app|here/.test(part)) console.log('errors:', await page.locator('#stage .wrong').allInnerTexts(), 'apps:', await page.locator('#stage iframe').count());
     if (part === 'change') console.log(git('diff').toString());
     await h.shot(`real-${part}-${model.replace(/\W+/g, '-')}`);
   }

@@ -137,13 +137,13 @@ function trialPart() {
   return box;
 }
 const nameOf = m => { const n = el('span', 'name'); n.append(el('b', '', m.name), ...[fitMark(m), ownMark(m.name)].filter(Boolean)); return n; };
-// One model on this PC, like a row in the menu of models: a click picks it, and the sliders open its settings.
+// One model on this PC, like a row in the menu of models: a click picks it, and the sliders open its settings. While those are open, a click on the top closes them.
 function modelCard(m) {
   const on = m.name === S.model, open = M.tuning === m.name, row = el('div', 'entry card' + (on ? ' used' : '') + (open ? ' open' : '')), top = el('div', 'top'), info = el('button', 'who'), t = P.totals[m.name];
   const flip = split => { M.tuning = open && !split ? null : m.name; drawShop(); if (split) toSplit(); };
   info.append(nameOf(m), el('small', '', `${gb(m.size)}${speedOf(m.name)}${t ? ` · ${plural(t.replies, 'reply', 'replies')}, ${fmt.n(t.tokens)} tokens written` : ''}`));
   if (on) info.setAttribute('aria-current', 'true'); const words = el('div', 'words'), link = fitLink(m, () => flip(true)); words.append(info, ...(link ? [link] : [])); top.append(words);
-  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (b && b !== info || on) return; pick(m.name); drawShop(); shop.querySelector('.card.used .who')?.focus({ preventScroll: true }); };
+  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (b && b !== info) return; if (open) return flip(); if (on) return; pick(m.name); drawShop(); shop.querySelector('.card.used .who')?.focus({ preventScroll: true }); };
   if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
     const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
     if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; top.append(b); }
