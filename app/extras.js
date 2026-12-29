@@ -104,18 +104,18 @@ function reviewCard() {
 
 function skillsPart(d) {
   const out = [el('h3', '', 'Skills'), el('p', 'quiet', 'Instructions the model reads when a task calls for them, in the same format as Claude skills. RemAI reads the text and never runs scripts that come with a skill.')];
-  for (const s of d.skills) {
+  for (const s of [...d.skills].sort((a, b) => !!a.own - !!b.own)) {
     const row = el('div', 'entry'), info = el('div');
     const about = el('small', 'two', s.description); about.title = s.description;
     info.append(el('b', '', s.name), about);
-    if (s.own) { info.append(el('small', '', 'Comes with RemAI')); }
+    if (s.own) { info.append(el('small', '', 'Part of RemAI, always on')); }
     else if (d.projects.length) {
       const where = el('select', 'where'); where.setAttribute('aria-label', `Where ${s.name} is used`);
       where.append(new Option('In every chat', ''), ...d.projects.map(p => new Option(`Only in chats about ${p.name}`, p.id))); where.value = s.home;
       where.onchange = async () => { await remai.skillHome(s.name, where.value); drawExtras(); };
       info.append(where);
     }
-    row.append(info, ...s.own ? [] : [removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name))], toggle(s.on, s.name, on => remai.toggleSkill(s.name, on)));
+    row.append(info, ...s.own ? [] : [removeButton(`Remove ${s.name}`, () => remai.removeSkill(s.name))], ...s.own ? [] : [toggle(s.on, s.name, on => remai.toggleSkill(s.name, on))]);
     out.push(row);
   }
   if (!d.skills.length) out.push(emptyState('book', 'No skills yet', 'Pick one from the library, or write one with a model on this PC.', [['Browse skills', 'search', () => browse('skills')]]));

@@ -270,7 +270,7 @@ app.whenReady().then(() => {
   handle('totals', () => store.totals);
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({ connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
+  handle('extras', () => ({ connectors: connectors.list(), projects: projects.list().map(p => ({ id: p.id, name: p.name })), skills: skills.list().map(s => ({ ...s, home: homeOf(s, projects.list(), store.settings().skillFor), on: !!s.own || !(store.settings().skillsOff || []).includes(s.name) })), allowed: store.settings().allowed || [], search: search.status(), folders: shared.folders() }));
   handle('readConnector', (name, text) => Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({ name: n, url: c.url, command: c.command && [c.command, ...c.args].join(' '), secrets: Object.keys({ ...c.env, ...c.headers }) })));
   handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
   handle('removeConnector', async name => { await connectors.remove(name); store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) }); });
@@ -287,7 +287,7 @@ app.whenReady().then(() => {
   });
   handle('connect', name => connectors.connect(name, true));
   handle('forget', key => store.settings({ allowed: (store.settings().allowed || []).filter(k => k !== key) }));
-  handle('toggleSkill', (name, on) => { const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });
+  handle('toggleSkill', (name, on) => { if (skills.list().some(s => s.own && s.name === name)) return; const off = (store.settings().skillsOff || []).filter(n => n !== name); store.settings({ skillsOff: on ? off : [...off, name] }); });
   handle('skillHome', (name, id) => { store.settings({ skillFor: { ...store.settings().skillFor, [name]: String(id || '') } }); });
   handle('addSkill', async () => {
     const folder = process.env.REMAI_TEST_SKILL || (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] })).filePaths[0];

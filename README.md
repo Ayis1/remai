@@ -71,7 +71,7 @@ For you, as a chat app:
 - **Who searched**: fold out a web search or a page in a reply to see who did it, such as RemAI with DuckDuckGo, or Exa as the backup and why.
 - Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
 - **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
-- **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that come with RemAI say more, about the app and about working with Claude.
+- **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
 - **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
 - **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start work here" on the project's page gives a question, a review or a goal to a local model, and so can a chat, with your yes.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.

@@ -46,10 +46,10 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => document.querySelector('#model-name').textContent === 'tool:1b');
 
     await fresh(); await h.ask(call('use_skill', { name: 'remai' })); await h.finished(); assert.match(sys(), /assistant inside RemAI/); assert.match(sys(), /Decide yourself whether to search/); assert.match(told(), /The split screen/); assert.ok(tools().includes('web_search') && !tools().includes('read_file')); assert.match(sys(), /picks a project with the Project button/);
-    await page.click('#open-extras'); await until(() => /working-with-claude/.test(document.querySelector('#extras').textContent)); assert.equal(await page.locator('#extras [aria-label="Remove remai"]').count(), 0); await h.shot('90-own-skills'); await page.keyboard.press('Escape');
+    await page.click('#open-extras'); await until(() => /working-with-claude/.test(document.querySelector('#extras').textContent)); assert.equal(await page.locator('#extras [aria-label="Remove remai"]').count(), 0); await h.shot('90-own-skills'); assert.equal(await page.locator('#extras .entry', { hasText: 'always on' }).count(), 2); assert.equal(await page.locator('#extras .entry', { hasText: 'always on' }).locator('[role=switch], input').count(), 0); await page.evaluate(() => remai.settings({ skillsOff: ['remai', 'working-with-claude'] })); await page.evaluate(() => remai.toggleSkill('remai', false)); await page.keyboard.press('Escape');
     step('every model knows what RemAI is, and can read more');
 
-    await fresh('', true); await h.ask('plan a party'); await h.finished(); assert.match(sys(), /The user wants a plan first/); assert.ok(!tools().some(t => /show_app|add_extra|make_skill/.test(t))); await page.click('text=Go ahead'); await until(() => document.querySelectorAll('.reply').length === 2); await h.finished(); assert.ok(tools().includes('show_app'));
+    await fresh('', true); await h.ask('plan a party'); await h.finished(); assert.match(sys(), /^- remai: /m, 'the manual stays, also when an older version switched it off'); assert.match(sys(), /^- working-with-claude: /m); assert.match(sys(), /The user wants a plan first/); assert.ok(!tools().some(t => /show_app|add_extra|make_skill/.test(t))); await page.click('text=Go ahead'); await until(() => document.querySelectorAll('.reply').length === 2); await h.finished(); assert.ok(tools().includes('show_app'));
     step('a plan works without a project');
 
     // Apps next to the chat
