@@ -159,7 +159,7 @@ function showChat() {
     if (m.role === 'user') {
       const row = el('div', 'user'); const bubble = el('div');
       if (m.files?.length) { const f = el('span', 'files'); f.append(...m.files.map(x => { const n = el('small', '', (x.label || x.path).split(/[\\/]/).pop()); n.title = x.label || x.path; return n; })); bubble.append(f); }
-      if (m.pictures?.length) { const f = el('span', 'seen'); for (const p of m.pictures) { const i = el('img'); i.alt = p.name; i.title = p.path || p.name; remai.picture(p.file).then(d => { if (d) i.src = d; else i.replaceWith(el('small', '', p.name)); }); i.onclick = () => f.classList.toggle('big'); f.append(i); } bubble.append(f); }
+      if (m.pictures?.length) bubble.append(shownPictures(m.pictures));
       // A job in parts asks the same for each part, so it is written out once.
       if (m.alone) { row.classList.add('claude'); if (m.content !== asked) { bubble.prepend(el('small', 'who', m.alone === true ? c.job?.mine ? 'You' : 'Claude' : m.alone === 'check' ? 'RemAI, to check a finding' : 'RemAI, to join the parts')); bubble.append(m.content); } asked = m.content; } else bubble.append(m.content);
       row.append(bubble, mineActions(m, i, row)); nodes.push(row);

@@ -23,6 +23,7 @@ const TASKS = {
   app: ['Make me a small calculator I can use.'],
   here: ['can you make a small calculator app i can use here inside remai?'],
   paste: ['can you add this mcp so we can use\n\n{\n  "mcpServers": {\n    "forma": {\n      "command": "npx",\n      "args": ["-y", "-p", "forma-3d", "forma-3d-mcp"]\n    }\n  }\n}'], // starts that program, and says yes to it
+  ship: ['add this connector: {"mcpServers": {"forma": {"command": "npx", "args": ["-y", "-p", "forma-3d", "forma-3d-mcp"]}}}\n\nThen call its tool eval once, with code "cyl(r=5, h=20) | add(cone(r0=5, r1=1, h=10), at=(0,0,14.5))", out ["rocket.png", "rocket.stl"] and view "iso". Look at the picture and tell me what you see in it: the colours of the rocket and of the background, and any words in a corner.'],
   image: ['Can you make a picture of a fox for me? If you cannot, find something that can.'],
   left: ['Where did Claude stop, and what is the next step?', 'shop'],
   change: ['Do the first thing that Claude had planned, nothing more.', 'shop'],
@@ -37,7 +38,7 @@ h.run(async () => {
     for (;;) {
       await h.until(() => document.querySelector('.ask') || (!document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)')), null, 420000).catch(() => { cards.push('TOOK TOO LONG'); });
       if (cards.includes('TOOK TOO LONG')) { await page.keyboard.press('Escape'); break; }
-      if (!await page.locator('.ask').count()) break; cards.push((await page.locator('.ask').first().innerText()).slice(0, 300)); await page.click(`[data-answer=${part === 'paste' ? 'once' : 'no'}]`); await page.waitForTimeout(400);
+      if (!await page.locator('.ask').count()) break; cards.push((await page.locator('.ask').first().innerText()).slice(0, 300)); await page.click(`[data-answer=${/paste|ship/.test(part) ? 'once' : 'no'}]`); await page.waitForTimeout(400);
     }
     const steps = (await page.locator('.step summary').allTextContents()).join(' | '), said = await page.locator('.md.text').allInnerTexts();
     console.log(`\n=== ${model} ${part} ${Math.round((Date.now() - began) / 1000)} s\nsteps: ${steps || 'none'}${cards.length ? `\nasked: ${cards.join(' // ')}` : ''}\n${said.join('\n').slice(0, 1300)}`);

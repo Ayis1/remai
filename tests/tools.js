@@ -159,6 +159,15 @@ server.listen(0, '127.0.0.1', () => {
     steps = await ends(); assert.match(steps[1], /deleted 8/);
     await fresh(); await ask('CALL notes__delete_note {"id":"9"}'); steps = await ends(); assert.match(steps[0], /deleted 9/);
     step('always allow is remembered');
+    // A picture and a file from a connector
+    await fresh(); await ask('CALL notes__read_note {"id":"draw"}'); steps = await ends(); const place = path.join(h.data, 'files', 'notes');
+    assert.ok(fs.existsSync(path.join(place, 'ship.stl')), 'it saves in a folder of its own'); assert.ok(!fs.existsSync(path.join(__dirname, '..', 'ship.stl')));
+    await until(() => { const all = [...document.querySelectorAll('.reply .seen img')]; return all.length === 1 && all[0].naturalWidth > 20 && all[0].offsetHeight > 20; });
+    assert.match(told(), /OK rendered\n\[A picture. The user sees it in the chat, below this step\]\n\[A picture that could not be shown to the user\]\nSaved in .*files.notes: ship\.stl/); assert.match(told(), /you cannot see it/); await h.shot('118-drawn');
+    await page.evaluate(() => { window.folders = []; remai.onEvent(e => e.type === 'open-folder' && folders.push(e.dir)); }); await page.click('text=Show ship.stl'); await until(() => folders.length === 1); assert.equal(await page.evaluate(() => folders[0]), place);
+    assert.ok(await page.evaluate(() => remai.openFiles('../..').then(() => false, () => true)), 'only the folder of a connector opens');
+    await ask('and now'); await finished(); assert.ok(chats.at(-1).messages.some(m => m.role === 'tool' && /you cannot see it/.test(m.content)), 'a follow-up knows of it too');
+    step('a picture from a connector shows in the chat, and its files have a folder');
     await web_(true); await fresh();
     await ask('CALL web_search {"query":"x"}\nCALL notes__delete_note {"id":"10"}');
     await asking(); assert.match(await page.textContent('.ask'), /has read web pages/); assert.equal(await page.locator('[data-answer=always]').count(), 0);

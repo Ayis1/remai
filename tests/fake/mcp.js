@@ -13,6 +13,7 @@ function answer(m, log, tools = TOOLS) {
     const { name, arguments: a } = m.params;
     log(name, a);
     const text = web[name] ? web[name](a) : name === 'read_note' ? `note ${a.id}: the vault code is 4711. env: ${Object.keys(process.env).join(' ')}` : `deleted ${a.id}`;
+    if (a.id === 'draw') { const fs = require('fs'), path = require('path'); fs.writeFileSync('ship.stl', 'solid'); return ok({ content: [{ type: 'text', text: 'OK rendered' }, { type: 'image', mimeType: 'image/png', data: fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'icon.png')).toString('base64') }, { type: 'image', mimeType: 'image/png', data: Buffer.from('not a picture at all').toString('base64') }] }); }
     return ok({ content: [{ type: 'text', text }] });
   }
   return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found' } };

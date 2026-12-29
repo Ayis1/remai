@@ -100,6 +100,10 @@ function cameBack(text) {
   if (/^\s*[[{]/.test(text)) try { return codeBox('Data', JSON.stringify(JSON.parse(text), null, 2), 'json'); } catch { /* not data after all */ }
   return el('pre', '', text);
 }
+// Pictures of a message or from a connector. A click makes them big.
+function shownPictures(list) {
+  const f = el('span', 'seen'); for (const p of list) { const i = el('img'); i.alt = p.name; i.title = p.path || p.name; remai.picture(p.file).then(d => { if (d) i.src = d; else i.replaceWith(el('small', '', p.name)); }); i.onclick = () => f.classList.toggle('big'); f.append(i); } return f;
+}
 function drawStep(n, p) {
   const state = p.status + (p.ms || '') + (p.undone || '') + JSON.stringify(p.changes?.map(f => [f.kept, f.undone, ...f.blocks.map(b => [b.kept, b.undone])]));
   if (n.state === state) return;
@@ -120,6 +124,8 @@ function drawStep(n, p) {
   const pages = p.result && p.tool === 'web_search' && foundPages(p.result);
   if (p.result) d.append(el('h4', '', pages ? `Came back, ${pages.children.length} ${pages.children.length === 1 ? 'page' : 'pages'}` : 'Came back'), pages || cameBack(p.result));
   n.replaceChildren(d);
+  if (p.pictures?.length) n.append(shownPictures(p.pictures));
+  if (p.files?.length) { const b = el('button', 'chip shown'); b.append(icon('folder'), p.files.length === 1 ? `Show ${p.files[0]}` : `Show ${p.files.length} files`); b.title = `Opens the folder with ${p.files.join(', ')}`; b.onclick = () => remai.openFiles(p.server).catch(e => notice(clearError(e))); n.append(b); }
   if (p.app || p.job) { const b = el('button', 'chip shown'); b.append(icon(p.app ? 'play' : 'tray'), p.app ? `Open ${p.app.name}` : 'Open the job'); if (p.app) b.dataset.run = ''; b.onclick = () => (p.app ? showStage(true, { app: p.id, name: p.app.name }) : open(p.job)); n.append(b); }
   if (p.changes) n.append(changesPart(p, () => remai.undoEdit(S.id, p.id).then(() => { p.undone = Date.now(); drawStep(n, p); }), p.id, async (path, block, to) => { p.changes = await remai.review(S.id, p.id, path, block, to) || p.changes; drawStep(n, p); }));
 }

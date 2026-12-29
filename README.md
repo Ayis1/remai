@@ -184,6 +184,7 @@ The rules are in `lib/toolbox.js`, not in the prompt, because a web page can tal
 - RemAI reads pages in a separate program without a window: a sandboxed browser with an empty profile in memory for every page, so there are no logins to misuse. Pictures, downloads, new windows and permissions are blocked. All its traffic goes through a filter that looks up each name itself and connects only to public addresses, so a page cannot reach this PC or the home network. Only text comes back.
 - A page opens without asking only if you or a search result gave the exact address. Addresses on this PC or the home network are refused.
 - Reading and changing files in a project you added never asks, and neither does the Unreal connector that comes with RemAI. After a chat has read the web, that connector does ask, because building runs code.
+- Pictures a connector returns are shown in the chat and given to models that can see. A connector that is a program saves its files in `Documents\RemAI\<its name>`, unless it is told another place.
 - Any other connector asks before each use, unless you chose "Always allow". A tool that changes later asks again.
 - Once a chat has used a connector, web calls ask, because an address or a search can carry private details out.
 - Once a chat has read the web, tools that can change things ask again, even if always allowed.

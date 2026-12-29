@@ -191,6 +191,7 @@ main .bar { padding: 0 14px; gap: 12px; }
 .user .seen { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .user .seen img { max-height: 120px; max-width: 100%; border-radius: 10px; cursor: zoom-in; }
 .user .seen.big img { max-height: none; cursor: zoom-out; }
+.reply .seen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .reply .seen img { max-height: 340px; max-width: 100%; border-radius: 14px; cursor: zoom-in; } .reply .seen.big img { max-height: none; cursor: zoom-out; }
 .user .files small { padding: 2px 9px; border-radius: 8px; background: var(--surface); font-size: 12.5px; }
 #scroll { flex: 1; overflow-y: auto; scrollbar-gutter: stable both-edges; }
 #thread, #dock, #talk { width: 100%; max-width: 784px; margin: 0 auto; padding: 0 24px; }

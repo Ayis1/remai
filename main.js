@@ -119,7 +119,7 @@ app.whenReady().then(() => {
   skills = new Skills(app.getPath('userData'));
   connectors = new Connectors(app.getPath('userData'), {
     vault: { seal: t => safeStorage.encryptString(t).toString('base64'), open: t => safeStorage.decryptString(Buffer.from(t, 'base64')) },
-    openUrl, changed: () => emit({ type: 'connectors' })
+    openUrl, changed: () => emit({ type: 'connectors' }), ...(process.env.REMAI_DATA ? {} : { files: path.join(app.getPath('documents'), 'RemAI') })
   });
   shared = new Shared(app.getPath('userData'));
   projects = new Projects(app.getPath('userData')); const claude = new Claude(app.getPath('userData'));
@@ -321,6 +321,7 @@ app.whenReady().then(() => {
   handle('searchBackup', on => { search.backup(!!on); });
   handle('searchAgain', id => search.wake(id));
   handle('openSkills', () => shell.openPath(skills.dir));
+  handle('openFiles', name => { const dir = connectors.folder(String(name)); if (!dir || !fs.existsSync(dir)) throw new Error('That folder is not here any more.'); if (process.env.REMAI_DATA) return emit({ type: 'open-folder', dir }); return shell.openPath(dir); });
   handle('catalog', (q, from, free) => (from === 'hugging' ? hugging.search(String(q || ''), !!free) : catalog.search(String(q || ''))));
   handle('versions', name => (String(name).includes('/') ? hugging : catalog).versions(String(name)));
   handle('removeModel', async name => { await ollama.remove(String(name)); probes.keep(store.root, String(name)); });
