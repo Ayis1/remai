@@ -18,12 +18,13 @@ Claude gets RemAI as a connector. On the page of a project, "Connect Claude" set
 
 ## From RemAI to Claude
 
-There are two ways, and the user picks one:
+There are three ways, and the user picks one:
 
 1. **Claude answers here, now.** The user picks **Claude** in the list of models next to the send button, or presses **Ask Claude** on the page of a project. Their own Claude Code answers in the chat, with the same tools a local model has here. It uses their Claude plan, up to the part of the limit set for the project. When Claude Code is not installed or not signed in, picking Claude opens the window with models, where both are done with a press. **Open in Claude** at the top of such a chat goes on with the same conversation in Claude Desktop, in the folder of the project. What is written there is not shown in RemAI.
 2. **Claude Code hears of it.** In a chat about a project that is connected, the user names Claude in a message. A session of Claude Code in that folder gets the message: an open one wakes up, one that works gets it at the end of its turn, and otherwise the next one that starts gets it first. It answers in the same chat.
+3. **A message to one conversation.** The page of a project lists its conversations in Claude under **In Claude**, and says which are open now. **Write to it** starts a chat whose messages go straight to that one, and its answer comes back in the chat. Open ones also stand in the list next to the send button. The user can also choose there which conversation gets the messages that name Claude. Claude can take them itself when the user asks it to link this conversation with RemAI.
 
-The top of the chat says how it stands: waiting for Claude, Claude got your message, Claude read it, Claude answered, or that Claude is not connected here.
+The top of the chat says how it stands: waiting for Claude, Claude got your message, Claude read it, Claude answered, or that Claude is not connected.
 
 Also:
 
@@ -45,7 +46,7 @@ Claude and the user have the last word on what goes into git. Local models chang
 
 ## What RemAI cannot do with Claude
 
-- A local model cannot ask Claude by itself. Only the user can, in the two ways above.
+- A local model cannot ask Claude by itself. Only the user can, in the ways above.
 - It cannot wake Claude when no session is open in the project, or when the session is older than the connection.
 - It does not see Claude chats on claude.ai, only conversations of Claude Code on this PC.
 - It knows how much of the Claude limit is used only from the last answer of Claude that went through RemAI.

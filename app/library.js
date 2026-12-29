@@ -87,7 +87,7 @@ function foundSkill(s, d) {
   const have = d.skills.some(x => x.name === s.name), b = addButton(have); b.disabled = have || !!L.busy;
   if (L.busy === s.repo + s.dir) working(b, 'Adding');
   b.onclick = async () => { L.busy = s.repo + s.dir; L.problem = L.done = ''; drawExtras(); try { await remai.fetchSkill(s.repo, s.dir); L.done = `${s.name} is ready. The model reads it when a task fits.`; } catch (e) { L.problem = said(e); } L.busy = ''; drawExtras(); };
-  return entry(s.name, [cut(s.about, 'two'), `github.com/${s.repo}`, s.scripts && el('small', 'fit mid', 'Leans on scripts, so only the written part helps here')], b);
+  return entry(s.name, [cut(s.about, 'two'), `github.com/${s.repo}`, s.scripts && el('small', 'fit mid', 'Leans on scripts, so only the written part helps')], b);
 }
 const foundRepo = r => entry(r.repo, [cut(r.about, 'two'), `${fmt.n(r.stars)} stars`], button('Look inside', () => lookIn(r.repo)));
 function foundConnector(e, d) {

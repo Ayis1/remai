@@ -31,7 +31,7 @@ server.listen(0, '127.0.0.1', () => {
     const cfg = path.join(dir, 'mcp.json'); fs.writeFileSync(cfg, JSON.stringify({ mcpServers: { remai: { command: 'node', args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { REMAI_DATA: h.data } } } }));
     const env = { ...Object.fromEntries(Object.entries(plain()).filter(([k]) => !/ENABLE_TOOL|CLAUDE_CODE_/.test(k))), REMAI_DATA: h.data, REMAI_WAIT: '1' };
     const q = spawn(`claude -p --input-format stream-json --output-format stream-json --verbose --strict-mcp-config --mcp-config "${cfg}" --allowedTools "mcp__remai,Read,Glob,Edit" --max-turns 14 --no-session-persistence --model ${model}`, { cwd: home, shell: true, env }), s = { turns: [], used: [] }; let rest = '', next = null;
-    q.stdout.on('data', d => { rest += d; const all = rest.split('\n'); rest = all.pop(); for (const l of all) { let m; try { m = JSON.parse(l); } catch { continue; } if (m.type === 'assistant') for (const b of m.message.content) if (b.type === 'tool_use') { s.used.push(b.name); s.onUse?.(b.name); } if (m.type === 'result') { s.turns.push(m.result); next?.(); } } });
+    q.stdout.on('data', d => { rest += d; const all = rest.split('\n'); rest = all.pop(); for (const l of all) { let m; try { m = JSON.parse(l); } catch { continue; } s.id ||= m.session_id; if (m.type === 'assistant') for (const b of m.message.content) if (b.type === 'tool_use') { s.used.push(b.name); s.onUse?.(b.name); } if (m.type === 'result') { s.turns.push(m.result); next?.(); } } });
     s.turn = n => new Promise((ok, no) => { const t = setTimeout(() => no(new Error(`Claude did not finish turn ${n}`)), 90000), look = () => { if (s.turns.length >= n) { clearTimeout(t); ok(s.turns[n - 1]); } }; next = look; look(); });
     s.end = () => new Promise(ok => { q.on('close', ok); q.stdin.end(); }); q.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: first } }) + '\n'); return s;
   };
@@ -51,7 +51,11 @@ server.listen(0, '127.0.0.1', () => {
     await h.model(1);
     await idle.turn(1); await new Promise(r => setTimeout(r, 2500)); const from = Date.now();
     await page.click('#new'); await h.about('shop'); await h.ask('just saying hello to claude, claude if you can read this please answer: should the price be rounded to whole cents?'); await h.finished();
-    await answered(90000); say(`${Math.round((Date.now() - from) / 1000)} s:`, await last()); assert.ok(idle.used.includes('mcp__remai__answer_chat')); await h.shot('real-claude-woken'); step('an open, idle session of the real Claude Code wakes up and answers in the chat'); await idle.turn(2); await idle.end();
+    await answered(90000); say(`${Math.round((Date.now() - from) / 1000)} s:`, await last()); assert.ok(idle.used.includes('mcp__remai__answer_chat')); await h.shot('real-claude-woken'); step('an open, idle session of the real Claude Code wakes up and answers in the chat'); await idle.turn(2);
+
+    // Written to that conversation itself, with no word of Claude in it.
+    await new Promise(r => setTimeout(r, 2500)); await page.click('#new'); const put = await page.evaluate(async ([to, project]) => (await remai.send({ id: null, model: 'claude:' + to, project, text: 'Which file did you look at in your very first turn? Only its name.', title: 'To the open one' })).id, [idle.id, p.id]); await until(() => document.querySelector('#list')); const answer = () => page.evaluate(id => remai.open(id).then(c => c.messages.filter(m => m.role === 'assistant').at(-1)?.content), put);
+    for (let i = 0; i < 90 && !await answer(); i++) await new Promise(r => setTimeout(r, 1000)); say(await answer()); assert.match(await answer() || '', /price\.js/); step('a message goes straight to a conversation that is open, which remembers what it did'); await idle.turn(3); await idle.end();
 
     // While it works, and with a new one.
     await page.click('#new'); await h.about('shop'); const busy = open('Add a function vat(n) to price.js that gives only the tax part, and mention it in README.md.'); await new Promise(ok => { busy.onUse = ok; });

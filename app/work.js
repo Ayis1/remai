@@ -89,7 +89,7 @@ function totalsLine(jobs) {
   const sum = k => jobs.reduce((n, c) => n + (c.job[k] || 0), 0);
   const box = el('dl', 'totals'), counted = jobs.map(c => tokensSaved(c.job)).filter(n => n != null), all = counted.reduce((n, x) => n + x, 0), part = counted.length < jobs.length ? ` in ${fmt.n(counted.length)} of ${fmt.n(jobs.length)} jobs` : '';
   box.title = 'An estimate: what Claude would have read and written itself, less what it wrote to ask, what it read of the answers, and what it had to do again';
-  for (const [name, value] of [[jobs.length === 1 ? 'job from Claude' : 'jobs from Claude', fmt.n(jobs.length)], counted.length ? [`tokens saved for Claude${part}, estimated`, `${all < 0 ? '−' : ''}${fmt.n(Math.abs(all))}`] : ['tokens read here', fmt.n(sum('read'))], counted.length ? ['tokens read and written here', fmt.n(sum('read') + sum('wrote'))] : ['tokens written here', fmt.n(sum('wrote'))], ['time the model worked', fmt.s(sum('ms'))]])
+  for (const [name, value] of [[jobs.length === 1 ? 'job from Claude' : 'jobs from Claude', fmt.n(jobs.length)], counted.length ? [`tokens saved for Claude${part}, estimated`, `${all < 0 ? '−' : ''}${fmt.n(Math.abs(all))}`] : ['tokens read', fmt.n(sum('read'))], counted.length ? ['tokens read and written', fmt.n(sum('read') + sum('wrote'))] : ['tokens written', fmt.n(sum('wrote'))], ['time the model worked', fmt.s(sum('ms'))]])
     box.append(el('dt', '', name), el('dd', '', value));
   return box;
 }
@@ -137,13 +137,13 @@ function drawPage() {
   } else {
     head.append(el('h2', '', 'Work from Claude'));
     if (!S.loaded) head.append(loadingCards('Reading your work', 3));
-    else if (!jobs.length) head.append(emptyState('folder', 'No work yet', 'When Claude hands a job to this PC, it shows up here by itself: what it asked for, which model did it, how it went and what came back.'));
+    else if (!jobs.length) head.append(emptyState('folder', 'No work yet', 'When Claude hands a job to this PC, it shows up by itself: what it asked for, which model did it, how it went and what came back.'));
   }
   if (W.problem) head.append(el('p', 'bad', W.problem));
   out.push(head);
   if (jobs.length) out.push(totalsLine(jobs));
   if (Q.paused && jobs.some(c => active(c.job))) out.push(pausedNote());
-  if (project && !thread) out.push(...askedChecks(project), ...repeats(project), el('h3', 'work-head', 'Work'));
+  if (project && !thread) out.push(...askedChecks(project), ...repeats(project), ...(project.hears && project.talks?.length ? [talksPart(project)] : []), el('h3', 'work-head', 'Work'));
 
   const running = jobs.filter(c => active(c.job)).sort((a, b) => (b.job.state === 'running') - (a.job.state === 'running') || a.job.startedAt - b.job.startedAt), past = jobs.filter(c => !active(c.job));
   if (running.length) { const s = el('section', 'now'); s.append(el('h3', '', 'Now'), ...running.map(c => jobRow(c, !project))); out.push(s); }
@@ -160,7 +160,7 @@ function drawPage() {
       s.append(label, ...done.map(c => jobRow(c)));
       out.push(s);
     }
-    if (!jobs.length && !chats.length) out.push(emptyState('folder', 'No work here yet', project.linked ? 'Start a chat or a piece of work here, or ask Claude in this project to hand something to RemAI. It all shows up here by itself.' : 'Start a chat or a piece of work here, or let Claude send work with the button above.'));
+    if (!jobs.length && !chats.length) out.push(emptyState('folder', 'No work yet', project.linked ? 'Start a chat or some work, or ask Claude in this project to hand something to RemAI.' : 'Start a chat or some work, or connect Claude with the button above.'));
   } else {
     if (thread) out.push(threadCode(jobs));
     let last; const pages = Math.ceil(past.length / PAGE), at = W.page = Math.max(0, Math.min(W.page, pages - 1));
@@ -179,7 +179,7 @@ function drawPage() {
 /* ---------- Work without Claude, and what Claude left ---------- */
 // The user's own Claude does the work that is started here, up to a part of their limits. Off until they switch it on.
 const setClaude = async (p, o) => { W.noClaude = ''; try { await remai.setClaude(p.id, o); await loadUse(); } catch (e) { W.noClaude = clearError(e); } await loadProjects(); drawPage(); };
-const ABOUT = 'Changes you start here with Start or schedule work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
+const ABOUT = 'Changes you start with Start or schedule work go to your own Claude Code first, on your Claude plan, and it reads what it needs of this project. When your limit is nearly used, a local model goes on in the same files. You choose below how much of it may be used.';
 function claudeSwitch(p) {
   const on = !!p.claude?.on, can = p.edit !== false, name = el('b', 'set-name', 'Prioritise Claude limit'), ask = el('span', 'explain', '?'), b = toggle(on, 'Prioritise Claude limit', now => { b.disabled = true; if (now) name.textContent = 'Looking for Claude'; return setClaude(p, { on: now }); });
   ask.title = ABOUT; ask.tabIndex = 0; ask.setAttribute('role', 'img'); ask.setAttribute('aria-label', ABOUT);
@@ -188,7 +188,7 @@ function claudeSwitch(p) {
 }
 function claudeLine(p) {
   const can = p.edit !== false, box = el('div', 'may claude-line' + (p.claude?.on && can ? '' : ' off')), words = el('div'), use = CL.use, o = p.claude || {}, limit = o.limit || 90, over = use?.bad || use?.windows.find(w => w.used >= limit), at = clockOf;
-  words.append(el('b', '', !o.on ? 'Your Claude limit' : !over ? 'Work you start here goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', !o.on ? can ? 'Once the switch is on, changes you start here use it first, up to the part you choose.' : 'Claude does changes only, and RemAI may not change files here.' : over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
+  words.append(el('b', '', !o.on ? 'Your Claude limit' : !over ? 'Work you start goes to Claude first' : `A local model does the work until ${at(over.until || over.resets)}`), el('small', '', !o.on ? can ? 'Once the switch is on, changes you start in this project use it first, up to the part you choose.' : 'Claude does changes only, and RemAI may not change files in this project.' : over ? `${over.why || `${over.used}% of your ${over.name} limit is used`}. After that Claude is asked again.` : 'It uses your Claude plan, so what it reads of this project goes to Claude. Near the limit a local model takes over in the same files.'));
   if (CL.state === 'ready') words.append(usageOfClaude(limit)); else if (CL.state && can) { const [about, more] = claudeSetup(); words.append(el('small', 'set-up', about), ...more); }
   const pick = (...x) => { const s = dropdown(...x); s.disabled = !o.on || !can; return s; };
   const picks = el('div', 'picks'); picks.append(pick('How much of the limit it may use', [50, 70, 80, 90, 95].map(n => [n, `Up to ${n}%`]), limit, v => setClaude(p, { limit: +v })), pick('Which Claude', [['', 'Usual model'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], o.model || '', v => setClaude(p, { model: v })));
@@ -196,15 +196,23 @@ function claudeLine(p) {
 }
 const linkButton = p => primary(p.linked ? 'Update the connection' : 'Connect Claude', async e => {
   working(e.currentTarget, 'Connecting'); W.problem = '';
-  try { await remai.linkProject(p.id); W.note = 'Connected. A session of Claude Code that is already open here has to be started again once.'; } catch (err) { W.problem = clearError(err); }
+  try { await remai.linkProject(p.id); W.note = 'Connected. Start a session of Claude Code that is already open in this folder again once.'; } catch (err) { W.problem = clearError(err); }
   loadProjects();
 }, { pic: 'plug' });
 function connectCard(p) {
-  const box = settingRow(p.linked ? 'Let Claude hear what you write here' : 'Let Claude and RemAI work together here', p.linked ? 'Claude can hand work to your models here, but it does not hear you. With this it gets a message that names it, answers in the chat, and wakes up when it is open.' : 'Claude Code can then hand work in this folder to your models. And when you name Claude in a chat here, it gets the message and answers in the chat.', linkButton(p)); box.classList.add('connect'); box.prepend(icon('plug')); return box;
+  const box = settingRow(p.linked ? 'Let Claude hear what you write' : 'Let Claude and RemAI work together', p.linked ? 'Claude can hand work to your models, but it does not hear you yet. After this it gets every message that names it, and answers in the chat.' : 'Claude Code can then hand work in this folder to your models. When you name Claude in a chat of this project, it answers there.', linkButton(p)); box.classList.add('connect'); box.prepend(icon('plug')); return box;
 }
 function chatLine(c) {
   const b = el('button', 'job done'), info = el('span', 'about'), end = el('span', 'end');
   info.append(el('b', '', c.title), el('small', '', standing(c)?.[0] || 'Only on this PC')); end.append(el('time', '', when(c.updatedAt))); b.append(mark('done', 'chat'), info, end); b.onclick = () => open(c.id); return b;
+}
+// The conversations of Claude in this project, and which one gets what the user writes to Claude.
+function talksPart(p) {
+  const s = el('section', 'talks'), any = '', choose = async id => { await remai.setTalk(p.id, id); loadProjects(); };
+  s.append(el('h3', '', 'In Claude'), settingRow('Messages that name Claude go to', p.talk ? 'Only this conversation gets them. A closed one gets them when you open it again.' : 'The first one that is free takes the message.', dropdown('Messages that name Claude go to', [[any, 'Any open conversation'], ...p.talks.map(t => [t.id, t.title])], p.talk || any, choose)),
+    ...p.talks.map(t => entry(t.title, [t.open ? [t.busy ? 'At work now' : 'Open now', !t.hears && 'started before it was connected, so start it again to let it hear you'].filter(Boolean).join(', ') : `Last used ${when(t.at)}`],
+      ...(t.open && t.hears ? [button('Write to it', () => { newChat(p.id); pickTalk(t.id); }, { pic: 'chat', label: `Write to ${t.title}` })] : !t.open ? [button('Open in Claude', () => remai.openTalk(p.id, t.id), { label: `Open ${t.title} in Claude` })] : []))));
+  s.keep = JSON.stringify(['talks', p.talk, p.talks.map(t => [t.id, t.title, t.open, t.busy, t.hears])]); return s;
 }
 function handPart(p) {
   const s = el('section'), d = el('details', 'details entry hand'), body = el('div', 'md'), gone = button('Remove', async () => { await remai.leaveHandover(p.id, ''); W.hand = null; drawPage(); }); markdown(body, W.hand.text);
@@ -273,19 +281,20 @@ const WINDOWS = ['project-settings', 'queue-settings', 'giving', 'adding'];
 for (const id of WINDOWS) closesOutside($(id));
 const needsLook = p => (p.checks || []).some(c => c.state === 'asked');
 function settingsButton(p) {
-  const b = button('Settings', () => openSettings(p), { pic: 'sliders', cls: 'chip to-settings' }); if (needsLook(p)) { b.append(el('i', 'dot')); b.title = 'Claude asks to run a check here'; } return b;
+  const b = button('Settings', () => openSettings(p), { pic: 'sliders', cls: 'chip to-settings' }); if (needsLook(p)) { b.append(el('i', 'dot')); b.title = 'Claude asks to run a check'; } return b;
 }
-function openSettings(p) { lookForClaude(); W.settings = p.id; W.settled = W.noClaude = ''; openWindow($('project-settings'), 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
+function openSettings(p) { lookForClaude(); W.settings = p.id; W.settled = W.noClaude = ''; loadAdvice(p.id); openWindow($('project-settings'), 'Settings', p.name, el('div', 'scroll')); drawSettings(); }
 function drawSettings() {
   const box = $('project-settings'); if (!box.open) return; const p = W.projects.find(p => p.id === W.settings); if (!p) return box.close();
-  const now = JSON.stringify([p, CL, W.noClaude, S.models.map(m => m.name), M.probes.done]); if (W.settled === now) return; W.settled = now;
+  if (box.querySelector('select:open')) { clearTimeout(W.later); W.later = setTimeout(drawSettings, 300); return; } // as in the window with models
+  const now = JSON.stringify([p, W.advice?.[p.id], CL, W.noClaude, S.models.map(m => m.name), M.probes.done]); if (W.settled === now) return; W.settled = now;
   const body = box.querySelector('.scroll'); settle(body, body, settingsPart(p));
 }
 // A command Claude asks for holds its work up, so it stands on the page itself.
 function askedChecks(p) {
   return (p.checks || []).filter(c => c.state === 'asked').map(c => {
     const set = state => async () => { await remai.setCheck(p.id, c.command, state); loadProjects(); };
-    const box = askNote('Claude asks to run a check here', [el('code', '', c.command), 'It runs after a model changed files, with your rights in this folder.'], edged('No', set('no')), primary('Allow', set('yes')));
+    const box = askNote('Claude asks to run a check', [el('code', '', c.command), 'It runs after a model changed files, with your rights in this folder.'], edged('No', set('no')), primary('Allow', set('yes')));
     box.keep = JSON.stringify(['asked', p.id, c]); return box;
   });
 }
@@ -295,15 +304,30 @@ function commandsRow(p) {
   return settingRow('Commands a model may run by itself', RUNS[now][1], dropdown('Commands a model may run by itself', Object.entries(RUNS).map(([k, [name]]) => [k, name]), now, async v => { await remai.setCommands(p.id, v); loadProjects(); }));
 }
 // On from the moment a project is connected, until the user switches it off.
-const hearsRow = p => settingRow('Claude hears you here', 'A message that names Claude reaches Claude Code in this folder, also while it works, and wakes a session that is open. That uses your Claude plan.', toggle(!!p.hears, 'Claude hears you here', async on => { try { await remai.hear(p.id, on); } catch (e) { W.problem = clearError(e); } loadProjects(); }));
+const hearsRow = p => settingRow('Claude hears you', 'A message that names Claude reaches Claude Code in this folder, also while it works, and wakes a session that is open. That uses your Claude plan.', toggle(!!p.hears, 'Claude hears you', async on => { try { await remai.hear(p.id, on); } catch (e) { W.problem = clearError(e); } loadProjects(); }));
 function settingsPart(p) {
   const group = (title, more, ...rows) => { const g = el('section', 'group'), box = el('div', 'settings'); box.append(...rows.filter(Boolean)); g.append(el('h3', '', title), box); g.keep = JSON.stringify([title, p, S.models.map(m => m.name), more]); return g; };
-  return [group('Claude settings', [CL, W.noClaude], p.linked ? hearsRow(p) : settingRow('Claude is not connected here', 'Connected, it can hand work in this folder to your models, and it hears you when you name it in a chat.', linkButton(p)), claudeSwitch(p), claudeLine(p)),
-    group('Project settings', null, modelsPart(p), rulesPart(p),
+  return [group('Claude settings', [CL, W.noClaude], p.linked ? hearsRow(p) : settingRow('Claude is not connected', 'Connected, it can hand work in this folder to your models, and it hears you when you name it in a chat.', linkButton(p)), claudeSwitch(p), claudeLine(p)),
+    group('Project settings', W.advice?.[p.id], advicePart(p), modelsPart(p), rulesPart(p),
       settingRow('Remove this project', `Takes ${p.name} out of RemAI. The folder and its files stay as they are, and its jobs are kept under Work from Claude.`, removeButtonOf(p, 'chip'))),
     group('What models may do', null,
-      settingRow('RemAI may change files here', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files here', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
+      settingRow('RemAI may change files', p.edit === false ? 'Jobs from Claude can only read.' : 'You see every change and can undo it.', toggle(p.edit !== false, 'RemAI may change files', async on => { await remai.allowEdits(p.id, on); loadProjects(); })),
       commandsRow(p), checksPart(p), formatPart(p))];
+}
+
+// A model on this PC suggests rules and settings, and the user picks what is kept. See lib/advise.js
+const ADVICE = { rule: ['Rules', 'Given to every job and chat of this project'], topic: ['Topics', 'Given only for the files they fit'], limit: ['Limits', 'Files no model may change'], check: ['Checks', 'Commands that may run by themselves after a change, with your rights'] };
+async function loadAdvice(id) { (W.advice ||= {})[id] = await remai.advice(id).catch(() => null); drawSettings(); }
+function advicePart(p) {
+  const a = W.advice?.[p.id], redo = () => loadAdvice(p.id), ask = async () => { try { await remai.advise(p.id); } catch (e) { (W.advice ||= {})[p.id] = { state: 'bad', why: clearError(e) }; drawSettings(); return; } redo(); }, end = async () => { await remai.endAdvice(p.id); redo(); };
+  if (a?.state === 'working') return settingRow('A model reads this project', waitLine(a.waiting ? 'Waiting for the graphics card' : a.n ? 'Writing its suggestions' : `${a.model} reads the documents`), button('Stop', end));
+  if (a?.state !== 'ready') return settingRow('Suggest rules and settings', [a?.why && el('small', 'bad', a.why), 'A model on this PC reads the documents of this project. You choose what is kept.'].filter(Boolean), button(a ? 'Try again' : 'Suggest', ask, { pic: 'bulb' }));
+  if (!a.items.length) return settingRow('Nothing to add', `${a.model} found nothing that is missing.`, button('Close', end));
+  const picks = a.picks ||= new Set(a.items.flatMap((x, i) => (x.kind === 'check' ? [] : [i]))), box = el('div', 'advice'), wrong = el('p', 'bad'), use = primary('', async e => { working(e.currentTarget, 'Saving'); try { await remai.takeAdvice(p.id, [...picks]); await loadProjects(); redo(); } catch (err) { wrong.textContent = clearError(err); count(); } });
+  const count = () => { use.replaceChildren(icon('check'), picks.size ? `Keep ${picks.size}` : 'Keep none'); use.disabled = !picks.size; }; box.append(el('b', '', 'Suggestions'), el('small', '', `From ${a.model}. A small model can be wrong, so read them before you keep them. You can change them later.`));
+  for (const [kind, [name, about]] of Object.entries(ADVICE)) { const l = a.items.map((x, i) => [x, i]).filter(([x]) => x.kind === kind); if (!l.length) continue; box.append(el('h4', '', name), el('small', '', about));
+    for (const [x, i] of l) { const row = el('div', 'rule'), info = el('div'), words = kind === 'topic' ? topicText(x) : x.text; info.append(el(kind === 'rule' || kind === 'topic' ? 'span' : 'code', '', words)); if (x.why) info.append(el('small', '', x.why)); row.append(info, toggle(picks.has(i), `Keep: ${words}`, on => { picks[on ? 'add' : 'delete'](i); count(); })); box.append(row); } }
+  const row = answers(use, button('Throw away', end)); count(); box.append(wrong, row); return box;
 }
 
 // Which model does Claude's work in this project. Left alone, the defaults hold.
@@ -381,7 +405,7 @@ function rulesPart(p) {
     const r = await remai.rules(p.id).catch(() => null), now = JSON.stringify(r); const at = inner.contains(document.activeElement) && document.activeElement;
     if (!r || (!force && (now === last || at && at.matches('input, textarea') && at.value !== (at.was || '')))) return; // not while somebody types
     last = now; const count = k => r.items.filter(i => i.kind === k).length;
-    words.textContent = r.stale.length ? 'Something needs a look' : r.items.length ? `${plural(count('rule'), 'rule')}, ${plural(count('topic'), 'topic')} and ${plural(count('limit'), 'limit')}, given to every job here` : 'None yet. Ask Claude in this project to write them, or start here.';
+    words.textContent = r.stale.length ? 'Something needs a look' : r.items.length ? `${plural(count('rule'), 'rule')}, ${plural(count('topic'), 'topic')} and ${plural(count('limit'), 'limit')}, given to every job` : 'None yet. Ask Claude in this project to write them, or add the first one yourself.';
     inner.replaceChildren(...r.stale.map(s => el('p', 'why', s + ' Ask Claude to check the rules.')));
     for (const [kind, name, about] of RULEKINDS) {
       inner.append(el('h4', '', name), el('small', '', about));
@@ -422,7 +446,7 @@ async function addProjects() {
   };
   const list = () => body.replaceChildren(wrong, ...(found.length ? [el('h3', '', 'Folders Claude has worked in'), ...found.map(p => {
     return entry(p.name, [cut(p.folder), [p.threads && `${plural(p.threads, 'thread')} in Claude`, p.at && `last used ${when(p.at)}`].filter(Boolean).join(' · ')], primary('Add', e => { working(e.currentTarget, 'Adding'); add(p.folder); }, { label: `Add ${p.name}` }));
-  })] : [emptyState('folder', 'Nothing new here', 'Every folder Claude has worked in is already added. You can pick any other folder.')]));
+  })] : [emptyState('folder', 'Nothing new', 'Every folder Claude has worked in is already added. You can pick any other folder.')]));
   list(); foot.append(el('p', 'quiet', 'Models may change files in a project you add. You can undo every change, or switch this off in its settings.'), other); box.append(foot);
 }
 

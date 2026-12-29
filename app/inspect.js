@@ -182,7 +182,7 @@ function drawStats() {
       out.push(section('Chat memory', meter('Context used', used, room, `${fmt.n(used)} of ${fmt.n(room)}`)));
     }
   } else {
-    out.push(section('This reply', el('p', 'quiet', msg ? 'There are no stats for this reply.' : 'Its numbers show up here, live, when the model starts.')));
+    out.push(section('This reply', el('p', 'quiet', msg ? 'There are no stats for this reply.' : 'Its numbers show up live when the model starts.')));
   }
 
   const g = pcPart();
@@ -274,9 +274,9 @@ function drawTokens(reset) {
     P.drawnTokens = 0; P.lastPhase = null;
     flow = el('div', 'flow');
     const detail = el('div', 'odds');
-    detail.append(el('p', 'quiet', 'Point at a token to see what else the model considered.'));
-    const bare = P.trace.request && !P.trace.request.logprobs;
-    body.replaceChildren(el('p', 'quiet', bare ? 'Every piece in the order it was written. How sure the model was is not recorded for work from Claude, because that takes time and space.' : 'Every token in the order it was written. The stronger the colour, the less sure the model was.'), ...(bare ? [oddsSwitch()] : []), flow, ...(bare ? [] : [detail]));
+    detail.append(el('p', 'quiet', 'Point at a token to see how sure the model was, and what else it considered.'));
+    const bare = P.trace.request && !P.trace.request.logprobs, few = !bare && P.trace.request && !P.trace.request.top_logprobs;
+    body.replaceChildren(el('p', 'quiet', bare ? 'Every piece in the order it was written. How sure the model was is not recorded for work from Claude, because that takes time and space.' : `Every token in the order it was written. The stronger the colour, the less sure the model was.${few ? ' What else it considered is only recorded while this page is open, because it makes the model slower.' : ''}`), ...(bare ? [oddsSwitch()] : []), flow, ...(bare ? [] : [detail]));
   }
   const atEnd = flow.scrollHeight - flow.scrollTop - flow.clientHeight < 40;
   const frag = document.createDocumentFragment();

@@ -27,7 +27,7 @@ const home = () => { const p = jobs.projects.at(jobs.from.folder); return p && {
 // What the user wrote in RemAI and this Claude does not know yet. only: just what waits for an answer.
 const SESSION = jobs.from.session || (NOWHERE ? 'desktop' : `connector ${process.pid}`);
 function mail(only, mark) {
-  const list = feed.mail(jobs.root, feed.lately(jobs.root), NOWHERE ? null : home()?.id || 'none', SESSION).filter(c => !only || c.asked); if (mark) feed.tell(jobs.root, SESSION, list);
+  const list = feed.mail(jobs.root, feed.lately(jobs.root), NOWHERE ? null : home()?.id || 'none', SESSION, jobs.projects.chosen()).filter(c => !only || c.asked); if (mark) feed.tell(jobs.root, SESSION, list);
   return list.length ? feed.said(list, NOWHERE ? Object.fromEntries(jobs.projects.list().map(p => [p.id, p.name])) : {}) : '';
 }
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
@@ -348,6 +348,19 @@ tool('share_note', {
   if (!a.handover) { if (!a.name?.trim()) throw new Error('Give the note a name.'); return jobs.shared.write(a.name, a.text); }
   const p = jobs.projects.add(jobs.from.folder); if (!p) throw new Error(NOWHERE ? 'A handover belongs to a project. Name it with project.' : 'A handover belongs to a project, and Claude is not working in one now.');
   feed.leave(jobs.root, p, a.text); return a.text.trim() ? `Every chat in ${p.name} starts from this now. It replaces the one before.` : 'The handover is gone.';
+});
+
+tool('link_project', {
+  title: 'Link this conversation with RemAI',
+  description: 'Shows which project in RemAI this folder belongs to and how it is connected. With here: true, what the user writes to Claude in that project in RemAI comes to this conversation and to no other. Use it when the user asks to link or connect RemAI with this conversation. here: false gives the messages back to whichever conversation is open.',
+  inputSchema: object({ here: { type: 'boolean' } }),
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+}, async a => {
+  const p = a.here === undefined ? home() : jobs.projects.add(jobs.from.folder); if (!p) throw new Error(`This folder is no project in RemAI yet. ${NOWHERE ? 'Name one with project.' : 'With here: true it becomes one.'}`);
+  if (a.here !== undefined && (NOWHERE || !jobs.from.session)) throw new Error('A chat without a folder cannot be woken by RemAI. The user can link a session of Claude Code in the folder of the project instead.');
+  if (a.here !== undefined) jobs.projects.setTalk(p.id, a.here ? SESSION : ''); const now = jobs.projects.list().find(x => x.id === p.id), hears = jobs.projects.hears(p.folder);
+  return [`This is the project ${now.name} in RemAI, in ${now.folder}.`, now.talk ? now.talk === SESSION ? 'What the user writes to Claude there comes to this conversation.' : 'What the user writes to Claude there goes to another conversation, which the user or Claude chose.' : 'What the user writes to Claude there goes to whichever conversation is open.',
+    hears ? '' : 'Claude does not hear the user in this folder yet. Only the user can switch that on: in RemAI, on the page of the project, with the button Connect Claude or Update the connection.'].filter(Boolean).join(' ');
 });
 
 // The ready-made jobs as commands the user can type in Claude Code.

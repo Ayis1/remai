@@ -50,14 +50,15 @@ function drawFit() {
     let s = box.querySelector('.fitting');
     if (!s) {
       s = el('div', 'fitting'); const top = el('div', 'far'); top.append(el('span'), el('b')); s.append(top, bar('How far the fitting is', 0, 1), waitLine(''));
-      box.replaceChildren(el('b', '', 'Layers on the graphics card'), el('small', '', 'RemAI puts more and more layers on the card and measures the speed each time. It takes a few minutes. Chats and jobs wait until it is done.'), s, press('Stop', () => remai.stopFit()));
+      box.replaceChildren(el('b', '', 'Layers on the graphics card'), el('small', '', 'RemAI puts more and more layers on the card and measures the speed each time. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.'), s, press('Stop', () => remai.stopFit()));
     }
     const [name, share] = s.querySelector('.far').children, part = now.part;
     name.textContent = !part ? 'Not started yet' : `${part.of > 1 ? `Part ${part.at} of ${part.of}: ` : ''}${part.big ? 'big jobs' : 'chats and normal jobs'}, ${fmt.n(part.context)} tokens of memory`;
     share.textContent = part ? `About ${Math.round((now.share || 0) * 100)}%` : ''; s.querySelector('progress').value = now.share || 0; s.querySelector('.wait span').textContent = now.doing; return;
   }
   const out = [el('b', '', 'Layers on the graphics card')], say = (...t) => out.push(el('p', '', t.join(' ')));
-  if (r?.fits) say(`All${r.total ? ` ${r.total}` : ''} layers fit on the graphics card, so this model already runs as fast as it can here.`);
+  if (r?.fits) say(`All${r.total ? ` ${r.total}` : ''} layers fit on the graphics card, so this model already runs as fast as it can.`);
+  else if (r?.crowded) say(`Other programs held ${Math.round(r.others / 102.4) / 10} GB of the graphics card when this was measured. ${r.layers}${of} layers fitted beside them${r.speed ? `, at ${r.speed} tokens per second` : ''}. Close them and fit it again, to see what the free card can do.`);
   else if (r?.layers) {
     say(`This model runs ${Math.round((r.speed / r.was - 1) * 100)}% faster with RemAI's setting: ${r.speed} tokens per second instead of ${r.was}. By default, Ollama puts ${r.usual}${of} layers on the graphics card. RemAI tested it and found room for ${r.layers}.`);
     if (r.total) {
@@ -66,7 +67,7 @@ function drawFit() {
     }
     out.push(el('small', '', 'If a game or another program is using the graphics card when the model loads, RemAI puts fewer layers on it.'));
   } else if (r) say(`Ollama's default is already the best setting for this model: ${r.usual}${of} layers on the graphics card. RemAI tested more, and it did not get clearly faster.`);
-  else { const small = S.models.some(m => m.name === model && fit(m.size)[0] === 'good'); if (other) say(`This model was fitted for a different memory size. Fit it again for ${fmt.n(memoryOf(model))} tokens.`); out.push(el('small', '', small ? 'A model is made of layers, and it runs fastest when all of them are on the graphics card. This one is small enough for that, so fitting it only helps if you give it much more memory.' : 'A model is made of layers, and the more of them are on the graphics card, the faster it runs. Ollama leaves some room unused. RemAI can test how many layers really fit. It takes a few minutes, and chats and jobs wait until it is done.')); }
+  else { const small = S.models.some(m => m.name === model && fit(m.size)[0] === 'good'); if (other) say(`This model was fitted for a different memory size. Fit it again for ${fmt.n(memoryOf(model))} tokens.`); out.push(el('small', '', small ? 'A model is made of layers, and it runs fastest when all of them are on the graphics card. This one is small enough for that, so fitting it only helps if you give it much more memory.' : 'A model is made of layers, and the more of them are on the graphics card, the faster it runs. Ollama leaves some room unused. RemAI can test how many layers really fit. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.')); }
   if (f.bad?.model === model) out.push(el('p', 'bad', f.bad.why));
   const b = press(r || other ? 'Fit again' : 'Fit to the card', () => remai.findFit(model)), row = answers(b); b.disabled = !!now; if (r?.layers) row.append(press('Use Ollama\'s default', () => remai.forgetFit(model))); out.push(row);
   box.replaceChildren(...out);
@@ -116,8 +117,10 @@ function modelCard(m) {
   if (open) row.append(tunePart(m)); return row;
 }
 let typingWait;
+let shopLater = 0;
 function drawShop() {
   if (!shop.open) return;
+  if (shop.querySelector('select:open')) { clearTimeout(shopLater); shopLater = setTimeout(drawShop, 300); return; } // news waits until a choice is made, or the list would close
   const old = shop.querySelector('#find-model'), focus = document.activeElement === old, y = shop.querySelector('.scroll')?.scrollTop || 0;
   const body = el('div', 'scroll');
   if (S.models.length) {
@@ -125,7 +128,7 @@ function drawShop() {
     top.append(el('h3', '', 'On this PC'), button('Add models', () => { toAdding(); shop.querySelector('#find-model').focus({ preventScroll: true }); }, { pic: 'plus' })); body.append(top, ...S.models.map(modelCard));
   }
   body.append(el('h3', '', 'Claude'), claudeCard());
-  if (S.models.length) body.append(el('h3', '', 'Which model for what'), usualPart());
+  if (S.models.length) body.append(el('h3', '', 'Models for jobs'), el('p', 'quiet', 'For work that runs by itself: jobs from Claude, work you start in a project, and work at set times. A project can have its own under its settings. A chat uses the model you pick next to your message.'), usualPart());
   if (S.pull) {
     body.append(S.pull.finished ? entry(S.pull.message) : entry(`Downloading ${S.pull.name}`, [S.pull.total && `${gb(S.pull.completed)} of ${gb(S.pull.total)}`, bar('Download', S.pull.completed, S.pull.total)], button('Stop', () => remai.cancelPull())));
   }

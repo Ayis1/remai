@@ -55,7 +55,7 @@ server.listen(0, '127.0.0.1', () => {
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env: { ...env, REMAI_DATA: h.data, REMAI_STALL: '2500', CLAUDE_PROJECT_DIR: path.join(project, 'src'), CLAUDE_CODE_SESSION_ID: 'abc-1' } }));
     const use = async (name, args) => { const r = await claude.callTool({ name, arguments: args }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
-    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_web', 'local_work', 'ready_job', 'local_jobs', 'project_rules', 'follow_job', 'shared_chats', 'answer_chat', 'share_note']);
+    assert.deepEqual((await claude.listTools()).tools.map(t => t.name), ['local_job', 'local_edit', 'local_search', 'local_web', 'local_work', 'ready_job', 'local_jobs', 'project_rules', 'follow_job', 'shared_chats', 'answer_chat', 'share_note', 'link_project']);
 
     let r = await use('local_job', { task: 'List the fruit', files: ['src/*.cpp'], title: 'Fruit', kind: 'audit' });
     assert.match(r, /tool:1b.*Not checked.*w0 w1 w2.*1,000 tokens read, 3 written.*1 of 1 parts/s);
@@ -78,7 +78,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#home'); await page.click('#add-project'); await page.waitForSelector('#adding .entry');
     assert.match(await page.textContent('#adding'), /website/); assert.ok(!/game/.test(await page.textContent('#adding')), 'offers only what is not there yet');
     await h.shot('17-add-project');
-    await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=A session of Claude Code that is already open here');
+    await page.click('[aria-label="Add website"]'); await page.click('text=Connect Claude'); await page.waitForSelector('text=Start a session of Claude Code that is already open');
     assert.match(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'))).projects[fs.realpathSync(other)].mcpServers.remai.join(' '), /mcp add --scope local remai -- node .*bridge.server\.js$/);
     assert.equal(await page.locator('#page header >> text=New chat').count(), 1); assert.match(await page.textContent('#list'), /^Projects/); assert.ok(await page.locator('#panel').isHidden(), 'a project has no stats');
     await page.click('.to-settings'); await page.click('text=Remove from RemAI'); await page.click('text=Remove? Jobs are kept'); await until(() => document.querySelectorAll('#list .project').length === 1);
@@ -182,7 +182,7 @@ server.listen(0, '127.0.0.1', () => {
     await bad({ files: ['.claude/settings.json'] }, /^ERROR.*may not be changed/); await bad({ files: ['src/c.cpp'], new_files: ['../out.txt'] }, /^ERROR.*may not be changed/);
     await bad({ files: ['src/c.cpp'], new_files: ['.env.local'] }, /^ERROR.*secrets/); await bad({ files: [path.join(h.data, 'shared', 'plan.md')] }, /^ERROR.*may not be changed/);
     replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
-    await page.click('#list .project'); await page.click('.to-settings'); await page.click('[aria-label="RemAI may change files here"]'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/); await page.keyboard.press('Escape');
+    await page.click('#list .project'); await page.click('.to-settings'); await page.click('[aria-label="RemAI may change files"]'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/); await page.keyboard.press('Escape');
     step('a change that does not fit, or is out of bounds, writes nothing');
 
     // Closed halfway: the file stays as it was, and nobody says so

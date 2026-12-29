@@ -37,6 +37,8 @@ const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const desktop = require('./lib/desktop');
+const { talks } = require('./lib/talks');
+const { advise, gather, keep: keepAdvice } = require('./lib/advise');
 const { Claude } = require('./lib/claude');
 const { draft } = require('./lib/draft');
 const { Toolbox, badAddress, MINE } = require('./lib/toolbox');
@@ -147,7 +149,7 @@ app.whenReady().then(() => {
 
   machine = new Machine(chats.emit);
   // A game or Unreal gets the card back from a model that nobody is using.
-  new Idle({ ollama, working: async () => chats.running.size > 0 || await line.busy(), mine: () => [...ollama.used], freed: names => emit({ type: 'freed', names }) }).watch();
+  new Idle({ ollama, working: async () => !!line.group || chats.running.size > 0 || await line.busy(), mine: () => [...ollama.used], freed: names => emit({ type: 'freed', names }) }).watch();
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   handle('status', () => ollama.ensureRunning());
@@ -163,16 +165,19 @@ app.whenReady().then(() => {
   let fitting = null; const fitted = () => ({ best: fits.all().best, usual: ollama.context, now: fitting && { model: fitting.model, doing: fitting.doing, share: fitting.share, part: fitting.part }, bad: fitted.bad });
   handle('fits', async () => { await fits.complete(ollama); return fitted(); });
   handle('stopFit', () => fitting?.halt.abort());
+  // The user's own message goes first, and two things on the card at once would only disturb each other.
+  const first = req => { if (fitting && !/^claude/i.test(req.model || '')) { fitted.bad = { model: fitting.model, why: 'It stopped, because you wrote a message. Fit it again when you do not need the models for a few minutes.' }; fitting.halt.abort(); } return req; };
+  chats.held = () => !!fitting; chats.watched = id => { const v = store.settings().views?.[id]; return !!v?.open && v.tab === 'tokens'; };
   handle('findFit', async model => {
-    if (fitting) throw new Error(`${fitting.model} is being tried now.`); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = (t, share = 0) => { mine.doing = t; mine.share = share; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
-    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { fits.forget(model); const usual = tuning.tuning(store.settings(), model).context || ollama.context; const sizes = [...new Set([usual, 32768])]; for (const [i, context] of sizes.entries()) { mine.part = { at: i + 1, of: sizes.length, context, big: i > 0 }; await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: (t, share) => say(t, (i + share) / sizes.length) }); } } finally { end(); } })()
+    if (fitting) throw new Error(`${fitting.model} is being tried now.`); if (chats.running.size || [...advice.values()].some(a => a.state === 'working')) throw new Error('A model is answering now. Fit this one when it is done.'); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = (t, share = 0) => { mine.doing = t; mine.share = share; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
+    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { const usual = tuning.tuning(store.settings(), model).context || ollama.context; const sizes = [...new Set([usual, 32768])]; for (const [i, context] of sizes.entries()) { mine.part = { at: i + 1, of: sizes.length, context, big: i > 0 }; await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: (t, share) => say(t, (i + share) / sizes.length) }); } } finally { end(); } })()
       .catch(e => { if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message }; }).finally(() => { fitting = null; chats.emit({ type: 'fit' }); });
   });
   handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });
   handle('cancelPull', () => ollama.cancelPull());
   handle('list', () => { const seen = feed.seen(store.root), told = feed.told(store.root); return store.list(projects.list()).map(x => (x.job || !x.shared ? x : { ...x, claude: feed.standing(store.root, store.get(x.id), seen, told) })); });
   handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
-    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), hears: projects.hears(p.folder), usual: usual(p) })); });
+    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), hears: projects.hears(p.folder), usual: usual(p), talks: projects.linked(p.folder, setup) ? talks(store.root, p.folder, s => projects.threadTitle(s, p.folder), p.talk) : [] })); });
   handle('projectModel', (id, kind, name) => projects.setModel(id, kind, name));
   handle('claudeProjects', () => { const have = projects.list(); return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase())); });
   // Adding a project lets Claude and the local model read its folder.
@@ -188,11 +193,26 @@ app.whenReady().then(() => {
   const rulesOf = id => { const p = projects.list().find(p => p.id === id); if (!p) throw new Error('That project is not here any more.'); return new Rules(app.getPath('userData'), p); };
   handle('rules', id => { const r = rulesOf(id); return { items: r.items, log: r.data.log.slice(-20).reverse(), stale: r.stale() }; });
   handle('writeRules', (id, change) => { rulesOf(id).write(change, 'you'); });
+  // A model reads the documents of a project and suggests rules and settings. The user picks, see lib/advise.js.
+  const advice = new Map(), told = id => { const a = advice.get(id); return a ? { state: a.state, model: a.model, items: a.items, why: a.why, n: a.n, waiting: a.waiting } : null; };
+  handle('advice', id => told(id));
+  handle('advise', async (id, picked) => {
+    if (advice.get(id)?.state === 'working') return; if (fitting) throw new Error(`${fitting.model} is being fitted now. Try again when that is done.`); const p = projects.list().find(p => p.id === id); if (!p) return; const names = (await ollama.models()).map(m => m.name), model = names.includes(picked) ? picked : modelFor('general', p, store.settings(), names);
+    if (!names.includes(model)) throw new Error('There is no model on this PC yet. Add one under Models.');
+    const a = { state: 'working', model, items: [], n: 0, waiting: true, halt: new AbortController() }, say = () => chats.emit({ type: 'advice', id }); advice.set(id, a); say();
+    (async () => { const end = await line.together({ signal: a.halt.signal }); a.waiting = false; say(); try {
+      const likely = projects.likely(p.folder), rules = rulesOf(id), long = gather(p, rules, likely).text.length / 3.2 + 4500, r = await advise({ ollama, model, project: p, rules, likely, context: Math.max(chats.memory(model), long > 16384 ? 32768 : 0), signal: a.halt.signal, say: n => { a.n = n; say(); } });
+      Object.assign(a, { state: 'ready', items: r.items }); } finally { end(); } })().catch(e => { if (a.halt.signal.aborted) advice.delete(id); else Object.assign(a, { state: 'bad', why: e.message }); }).finally(say);
+  });
+  handle('endAdvice', id => { advice.get(id)?.halt.abort(); advice.delete(id); });
+  handle('takeAdvice', (id, picks) => { const a = advice.get(id); if (a?.state !== 'ready') return; keepAdvice(projects, rulesOf(id), id, a.items.filter((_, i) => picks.includes(i)), a.model); advice.delete(id); });
   handle('undoRule', (id, entry) => rulesOf(id).undo(entry));
   handle('lessons', id => lessons([...store.items.values()].filter(c => c.job), id, rulesOf(id).data.settled));
   handle('settleLesson', (id, ids, text) => { const r = rulesOf(id); if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back'); r.settle(ids); });
   handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
   handle('hear', (id, on) => { const p = projects.list().find(p => p.id === id); if (p) { projects.hear(p.folder, !!on); projects.save(projects.list().map(x => (x.id === id ? { ...x, deaf: !on } : x))); } });
+  handle('setTalk', (id, session) => projects.setTalk(id, session));
+  handle('openTalk', (id, session) => { const p = projects.list().find(p => p.id === id); if (p) claude.desktop(String(session), p.folder); });
   handle('claudeLook', async picked => { const r = await claude.look(); if (picked && r.state === 'ready') claude.note({ bad: null }); return r; });
   handle('claudeInstall', () => claude.install());
   handle('claudeSignIn', () => claude.signIn());
@@ -254,9 +274,9 @@ app.whenReady().then(() => {
   const theirs = id => !chats.running.has(id) && Store.working(store.get(id)); // a job Claude's connector is running
   const closed = id => theirs(id) || store.get(id)?.from === 'claude'; // work from Claude is steered from Claude
   handle('delete', id => { if (theirs(id)) store.askStop(id); chats.stop(id); return store.remove(id); });
-  handle('send', req => (closed(req.id) ? null : chats.send(req)));
-  handle('retry', req => (closed(req.id) ? null : chats.retry(req)));
-  handle('edit', req => (closed(req.id) ? null : chats.edit(req)));
+  handle('send', req => (closed(req.id) ? null : chats.send(first(req))));
+  handle('retry', req => (closed(req.id) ? null : chats.retry(first(req))));
+  handle('edit', req => (closed(req.id) ? null : chats.edit(first(req))));
   handle('back', req => (closed(req.id) ? null : chats.back(req)));
   handle('forward', req => (closed(req.id) ? null : chats.forward(req)));
   handle('version', req => (theirs(req.id) ? null : chats.version(req)));

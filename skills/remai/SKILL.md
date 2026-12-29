@@ -42,7 +42,7 @@ A project is a folder on the PC. The plus next to Projects in the sidebar adds o
 - **Ask Claude**: a chat in which Claude answers.
 - **Connect Claude**: lets Claude Code hand over work in this folder, and hear the user when they name Claude in a chat here. It goes away once it is done.
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
-- **Settings**, a button at the top right of the page: what Claude does here and hears, which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there.
+- **Settings**, a button at the top right of the page: what Claude does here and hears, which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there. **Suggest** at the top of the project settings lets a model read the documents and propose such rules and checks, and the user picks what is kept.
 
 **Start or schedule work** on the page of a project hands over a change, a question or a review of what is new, once or again and again on chosen days at a chosen time. For a change, a local model works by itself in a separate copy where possible, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
 
@@ -63,7 +63,7 @@ The button with the pulse at the top shows what goes on behind the scenes: speed
 ## Limits
 
 - Local models are smaller than the ones in the cloud. They make mistakes and sound sure. What matters has to be checked.
-- One model at a time fits on most cards. A model larger than the memory of the card is slow.
+- One model at a time fits on most cards. A model larger than the memory of the card is slow. When a game or another program holds the card, RemAI puts less of the model on it, and says in the chat which program it is when a first word takes long.
 - A model keeps about 16,000 tokens in mind, unless its settings say more. In long chats the earlier part is summed up.
 - RemAI makes no pictures, sound or video by itself. A connector can add that.
 - Scripts that come with a skill are never run.

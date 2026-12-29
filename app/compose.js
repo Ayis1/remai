@@ -89,7 +89,7 @@ const changedIn = messages => [...new Set(messages.flatMap(m => m.parts || []).f
 const stayed = list => { if (list?.length) notice(`${list.map(f => f.split(/[\\/]/).pop()).join(', ')} ${list.length > 1 ? 'were' : 'was'} changed by somebody else since, so ${list.length > 1 ? 'they stay as they are' : 'it stays as it is'}.`); };
 async function goBack(i, m, row, anchor) {
   if (S.busy.has(S.id)) return; const files = changedIn(S.chat.messages.slice(i)), id = S.id;
-  const go = async too => { $('ctx').hidden = true; const c = await remai.back({ id, index: i, files: too }); if (!c || S.id !== id) return; S.chat = c; notice(''); if (!$('input').value.trim()) $('input').value = m.content; showChat(); grow(); stayed(c.left.stay); $('input').focus(); };
+  const go = async too => { $('ctx').hidden = true; const c = await remai.back({ id, index: i, files: too }); if (!c || S.id !== id) return; S.chat = c; notice(''); if (!$('input').value.trim()) $('input').value = m.content; { const put = [...(m.files || []).filter(f => f.text).map(f => ({ name: f.label || f.path, text: f.text, path: f.path, label: f.label })), ...await Promise.all((m.pictures || []).map(async x => ({ name: x.name, data: (await remai.picture(x.file) || '').replace(/^data:[^,]*,/, '') })))].filter(x => x.text || x.data); if (put.length && !attached().length) setHeld(id, put); } showChat(); grow(); stayed(c.left.stay); $('input').focus(); };
   if (!files.length) return go(false);
   const both = menuItem(`Chat and ${plural(files.length, 'file')}`, () => go(true), { pic: 'undo' }); both.title = files.join('\n'); showMenu(row, anchor, both, menuItem('Only the chat', () => go(false), { pic: 'before' }));
 }

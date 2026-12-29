@@ -12,6 +12,7 @@ const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const b = JSON.parse(body || '{}');
   if (req.url === '/api/show') return res.end(JSON.stringify({ capabilities: b.model === 'plain' ? ['completion'] : ['completion', 'thinking', 'tools'], thinking: HOW[b.model] }));
+  if (/tags|ps$/.test(req.url)) return res.end('{"models":[]}');
   sent.push(b); let closed = false; res.on('close', () => { closed = true; if (!res.writableFinished) gone++; });
   const out = (o, t) => res.write(JSON.stringify({ message: { role: 'assistant', content: '', ...o }, logprobs: [{ token: t, logprob: 0 }], done: false }) + '\n');
   if (hang) return;
@@ -40,7 +41,7 @@ server.listen(0, '127.0.0.1', async () => {
   store.settings({ tuning: {} }); sent.length = 0; gone = 0;
   // A model can keep more in mind, jobs leave out the odds, and their model goes sooner.
   assert.throws(() => clean({ temperature: 9 })); assert.deepEqual(clean({ context: '32768' }), { context: 32768 }); assert.deepEqual(clean({ context: 5 }), {});
-  store.settings({ tuning: { bool: clean({ context: 32768 }) } }); await say({}); assert.equal(sent.at(-1).options.num_ctx, 32768); assert.ok(sent.at(-1).logprobs && !sent.at(-1).keep_alive);
+  store.settings({ tuning: { bool: clean({ context: 32768 }) } }); await say({}); assert.equal(sent.at(-1).options.num_ctx, 32768); assert.ok(sent.at(-1).logprobs && !sent.at(-1).keep_alive); assert.equal(sent.at(-1).top_logprobs, undefined, 'the odds of other tokens cost speed'); chats.watched = () => true; await say({}); assert.equal(sent.at(-1).top_logprobs, 5, 'they come while somebody looks'); chats.watched = undefined;
   Object.assign(chats, { odds: false, stays: '60s', context: 8192 }); await say({}); assert.deepEqual([sent.at(-1).options.num_ctx, sent.at(-1).logprobs, sent.at(-1).top_logprobs, sent.at(-1).keep_alive], [8192, undefined, undefined, '60s']); Object.assign(chats, { odds: true, stays: undefined, context: null });
   store.settings({ tuning: {} }); sent.length = 0; gone = 0;
   { // The card is given back when a game needs it, and only then.
@@ -62,7 +63,7 @@ server.listen(0, '127.0.0.1', async () => {
   assert.equal(sent[2].messages.filter(m => /long enough/.test(m.content)).length, 1);
   console.log('ok - it can still use tools after that');
 
-  sent.length = 0; hang = true; chats.stall = 300; r = await say({ think: false }); hang = false; assert.match(r.error, /^bool got stuck: it said nothing/);
+  sent.length = 0; hang = true; chats.stall = 300; const heard = [], tell = chats.emit; chats.emit = e => { heard.push(e); tell(e); }; ollama.fit = { crowd: async () => ({ names: ['Unreal Editor'], gb: 8.2 }), layers: async () => null, bites: async () => ({}) }; r = await say({ think: false }); hang = false; ollama.fit = undefined; chats.emit = tell; assert.deepEqual(heard.find(e => e.type === 'crowd')?.crowd, { names: ['Unreal Editor'], gb: 8.2 }, 'the user hears what holds the card'); assert.match(r.error, /^bool got stuck: it said nothing/);
   r = await say({ think: false }); assert.equal(r.content, 'the answer'); chats.stall = 0; assert.ok(sent.some(b => b.keep_alive === 0), 'it is let go');
   console.log('ok - a chat notices a model that is stuck');
 

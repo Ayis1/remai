@@ -24,7 +24,7 @@ function queuePage() {
     const up = small('up', 'Do this earlier', c, () => remai.moveJob(c.id, waiting[i - 1].id)), down = small('down', 'Do this later', c, () => remai.moveJob(c.id, waiting[i + 2]?.id)), first = small('first', 'Do this first', c, () => remai.moveJob(c.id, waiting[0].id));
     up.disabled = !i; down.disabled = i === waiting.length - 1; first.disabled = !i; return line(c, [i, waiting.length, Q.paused], first, up, down, stop(c));
   })));
-  if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude and work you start in a project stand here in line. You can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
+  if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude and work you start in a project, one after another. You can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
   if (broken.length) out.push(part('Did not work', broken.map(c => { const b = button('Try again', () => act(b, () => remai.retryJob(c.id)), { pic: 'retry' }); b.dataset.k = 'again' + c.id; b.setAttribute('aria-label', `Try again: ${c.title}`); return line(c, c.job.state, b); })));
   if (Q.times.length) out.push(timesPart(part));
   return out;

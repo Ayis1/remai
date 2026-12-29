@@ -61,7 +61,7 @@ server.listen(0, '127.0.0.1', () => {
     const until = (...a) => h.until(...a), finished = (...a) => h.finished(...a), ask = t => h.ask(t);
     const text = s => page.locator(s).last().textContent();
     await until(() => document.querySelector('#model-name').textContent === 'alpha:1b');
-    assert.match(await text('#page'), /Work from Claude.*shows up here by itself/);
+    assert.match(await text('#page'), /Work from Claude.*shows up by itself/);
     assert.ok(await page.locator('#panel').isHidden() && await page.locator('#peek').isHidden(), 'no stats without a chat'); await page.keyboard.press('Control+i'); await page.keyboard.press('Control+2'); assert.equal(await page.textContent('#model-name'), 'alpha:1b');
     await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
     const chevron = () => page.locator('#model').evaluate(b => b.querySelector('.down').getBoundingClientRect().y - b.getBoundingClientRect().y), still = await chevron();

@@ -98,6 +98,8 @@ function cameBack(text) {
 function shownPictures(list) {
   const f = el('span', 'seen'); for (const p of list) { const i = el('img'); i.alt = p.name; i.title = p.path || p.name; remai.picture(p.file).then(d => { if (d) i.src = d; else i.replaceWith(el('small', '', p.name)); }); i.onclick = () => f.classList.toggle('big'); f.append(i); } return f;
 }
+// A path in the project of the chat without the folder, which every line would begin with, so the name of the file is not cut off.
+const inProject = t => { const f = atProject()?.folder, low = s => s.replaceAll('/', '\\').toLowerCase(); return f && low(t).startsWith(low(f) + '\\') ? t.slice(f.length + 1) : t; };
 function drawStep(n, p) {
   const state = p.status + (p.ms || '') + (p.undone || '') + JSON.stringify(p.changes?.map(f => [f.kept, f.undone, ...f.blocks.map(b => [b.kept, b.undone])]));
   if (n.state === state) return;
@@ -110,7 +112,7 @@ function drawStep(n, p) {
   const label = el('summary');
   const way = own && p.type !== 'connector' && /^(web_search|open_page)$/.test(p.tool) ? through(p.result) : null;
   const end = { failed: 'did not work', refused: 'blocked', denied: 'you said no', stopped: 'stopped' }[p.status];
-  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', p.type === 'add' ? String(what).replace(/^pasted (.+)-[0-9a-f]{6}$/, '$1') : what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
+  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', p.type === 'add' ? String(what).replace(/^pasted (.+)-[0-9a-f]{6}$/, '$1') : inProject(String(what))), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
   label.title = what;
   d.className = p.status;
   d.append(label, ...askedFor(p));

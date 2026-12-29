@@ -35,8 +35,8 @@ const STORIES = {
   ],
   'What is shown': [
     ['Entry', 'entry, cut', 'A thing in a list, and what can be done with it.', () => show(entry('blender', ['http://localhost:9876', cut('A long line is cut, and stands in full in the tooltip. '.repeat(4))], removeButton('Remove', no), toggle(true, 'blender', no)))],
-    ['Settings', 'settingRow, fold', 'Rows in one card. What needs more room folds out.', () => { const s = el('div', 'settings'); s.append(settingRow('RemAI may change files here', 'You see every change and can undo it.', toggle(true, 'x', no)), settingRow('Name', 'Optional.', textField('Name', { small: true })), fold('Checks', 'npm test may run after a change', true, no, addLine('Add a command', no)), fold('Project rules', 'None yet', false, no)); return show(s); }],
-    ['It asks for something', 'askNote', '', () => show(askNote('Claude asks to run a check here', [el('code', '', 'npm test'), 'It runs after a model changed files.'], edged('No', no), primary('Allow', no)))],
+    ['Settings', 'settingRow, fold', 'Rows in one card. What needs more room folds out.', () => { const s = el('div', 'settings'); s.append(settingRow('RemAI may change files', 'You see every change and can undo it.', toggle(true, 'x', no)), settingRow('Name', 'Optional.', textField('Name', { small: true })), fold('Checks', 'npm test may run after a change', true, no, addLine('Add a command', no)), fold('Project rules', 'None yet', false, no)); return show(s); }],
+    ['It asks for something', 'askNote', '', () => show(askNote('Claude asks to run a check', [el('code', '', 'npm test'), 'It runs after a model changed files.'], edged('No', no), primary('Allow', no)))],
     ['Tags', 'tag', '', () => show(tag('Backup'), tag('Waiting', 'soon'), tag('Fitted', 'good', 'check'), tag('Customised', 'own', 'sliders'), tag('Being fitted', 'fits-now', 'cpu'))],
     ['How it went', 'mark', 'Not begun, at work, done, did not work.', () => show(mark(), mark('running'), mark('done'), mark('failed'))],
     ['How far', 'bar', '', () => show(bar('How far', 2, 5))],
@@ -44,7 +44,7 @@ const STORIES = {
     ['At work', 'alive, waitLine', '', () => show(alive(), waitLine('Reading src/cart.js'))],
     ['Code', 'codeBox', '', () => { const t = 'const total = lines.reduce((sum, l) => sum + l.price * l.count, 0); // 18'; return show(codeBox('js', t, hljs.highlight(t, { language: 'js' }).value), el('pre', '', 'ok - 28 test groups')); }],
     ['Still coming', 'loadingCards', '', () => show(loadingCards('Looking for connectors', 1))],
-    ['Nothing here', 'emptyState', 'Says why, and what one can do.', () => show(emptyState('folder', 'No work here yet', 'Start a chat, or ask Claude to hand something over.', [['New chat', 'chat', no]]))],
+    ['Nothing here', 'emptyState', 'Says why, and what one can do.', () => show(emptyState('folder', 'No work yet', 'Start a chat, or ask Claude to hand something over.', [['New chat', 'chat', no]]))],
     ['Keys', 'keys', '', () => show(keys('Ctrl K'))],
     ['Pictures', 'icon', '', () => show(...Object.keys(ICONS).map(k => { const s = el('span', 'swatch'); s.append(icon(k), k); return s; }))]
   ],

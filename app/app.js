@@ -53,6 +53,7 @@ function replyNode(m, writing) {
   return node;
 }
 
+const namesOf = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
 function updateReply(node, m, writing) {
   const [parts, wait, note, ahead, actions] = node.children;
   ahead.hidden = writing || !m.plan || !m.content || m.error || m.stopped || m !== S.chat?.messages.at(-1) || !!S.chat.left;
@@ -63,7 +64,7 @@ function updateReply(node, m, writing) {
   const last = list.at(-1);
   // Thinking and running tools show their own light, and a question waits for the reader.
   wait.hidden = !writing || /^(thinking|writing)$/.test(last?.kind) || last?.kind === 'tool' && /asking|running/.test(last.status);
-  wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : `${S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`}${!list.length && Date.now() - m.at > 40000 ? '. This takes long, so the graphics memory may be full' : ''}`;
+  wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : `${S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`}${m.crowd ? `. It is slow, because ${namesOf(m.crowd.names)} ${m.crowd.names.length > 1 ? 'hold' : 'holds'} ${m.crowd.gb} GB of the graphics card` : ''}`;
   wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
   note.textContent = writing ? '' : m.error || (m.stopped ? 'Stopped.' : m.cut ? 'The reply reached its length limit.' : m.enough && m.content ? 'It reached its limit for thinking, and answered from its thoughts so far.' : !m.content ? 'The model gave no answer.' : m.left ? `${m.left} connector tools were left out, because they do not fit in its memory. Switch off a connector you do not need.` : '');
@@ -74,13 +75,17 @@ function updateReply(node, m, writing) {
 
 // Claude can answer in a chat like a model of this PC. It is the user's own Claude Code, see lib/claude.js.
 const CLAUDE = 'Claude', asksClaude = () => S.model === CLAUDE;
+// A conversation the user has in Claude Code can take the message instead of a model: 'claude:' and its number. See lib/talks.js
+const atProject = () => W.projects.find(p => p.id === (S.chat ? S.chat.project : S.project)), talkId = () => (/^claude:/.test(S.model || '') ? S.model.slice(7) : ''), talkOf = id => W.projects.flatMap(p => p.talks || []).find(t => t.id === id);
+const modelName = () => (talkId() ? talkOf(talkId())?.title || CLAUDE : S.model);
 // The one that is picked next to the send button. How much Claude thinks is its own matter, until the user picks a level.
 const CLOUD = { name: CLAUDE, thinking: true, levels: ['low', 'medium', 'high', 'xhigh', 'max'] }, thinker = () => (asksClaude() ? CLOUD : S.models.find(m => m.name === S.model));
 // Where a chat stands with Claude Code: only what really happened, see lib/feed.js. Returns what it says, its tone and what that means.
 function standing(c) {
   if (!c?.shared || c.job) return null; const p = W.projects.find(p => p.id === c.project), s = c.claude || {}, at = s.at ? when(s.at) : '';
   if (s.state === 'answered') return ['Claude answered', 'good', `Claude answered here, ${at}.`];
-  if (p && !p.linked) return ['Claude is not connected here', 'soon', 'Claude Code does not hear of this chat. Connect it on the page of the project, or choose Claude next to the send button to ask it now.'];
+  if (p && !p.linked) return ['Claude is not connected', 'soon', 'Claude Code does not hear of this chat. Connect it on the page of the project, or choose Claude next to the send button to ask it now.'];
+  if (s.to && s.state === 'waiting') { const t = talkOf(s.to); return ['Waiting for Claude', 'soon', `“${t?.title || 'The conversation'}” gets it ${!t?.open ? 'when you open it in Claude again' : t.busy ? 'when it is done with what it does now' : 'in a moment'}.`]; }
   if (s.state === 'read') return ['Claude read it', 'own', `Claude read this chat, ${at}${s.asked ? ', and has not answered yet' : ''}.`];
   if (s.state === 'told') return [s.asked ? 'Claude got your message' : 'Claude was told', 'own', `A session of Claude Code got this, ${at}${s.asked ? ', and has not answered yet' : ''}.`];
   if (s.asked) return ['Waiting for Claude', 'soon', p?.hears ? 'No session of Claude Code took it yet. One that is open in this project wakes up by itself. Otherwise the next one you start gets it first.' : 'Claude Code hears of it when it next starts in this project.'];
@@ -89,6 +94,7 @@ function standing(c) {
 function drawStanding() {
   $('in-claude').hidden = !S.chat?.claude?.session;
   const c = S.chat, tag = $('shared'), s = c && (c.from === 'claude' ? [c.job?.mine ? 'Started by you' : 'Job from Claude', 'own', ''] : standing(S.list.find(x => x.id === c.id && x.shared === !!c.shared) || c));
+  { const n = document.querySelector('#thread .sent span'), last = c?.messages.at(-1); if (n && last?.to && s) n.textContent = s[1] === 'soon' ? s[2] : `${s[2]} The answer comes into this chat by itself.`; }
   tag.hidden = !c?.shared || !s; if (!s) return; tag.className = 'tag ' + s[1]; tag.textContent = s[0]; tag.title = s[2];
 }
 function showChat() {
@@ -125,6 +131,7 @@ function showChat() {
     }
   });
   if (c?.left) nodes.push(leftNode(c.left));
+  { const last = c?.messages.at(-1), s = last?.to && standing(S.list.find(x => x.id === c.id) || c); if (s) { const n = el('div', 'leftover sent', ''); n.append(el('span', '', s[1] === 'soon' ? s[2] : `${s[2]} The answer comes into this chat by itself.`)); nodes.push(n); } }
   $('thread').replaceChildren(...nodes); $('save').hidden = !c; drawHeld();
   toBottom();
   controls();
@@ -197,6 +204,7 @@ async function open(id, project = '') {
   const chat = id ? await remai.open(id) : null;
   if (S.id !== id) return; // another chat was picked meanwhile
   S.chat = chat; S.project = chat ? chat.project || !!chat.all : project;
+  { const to = chat?.messages.findLast(m => m.role === 'user')?.to; if (to && talkOf(to)) pickTalk(to); else if (talkId()) S.model = S.own || S.models[0]?.name || null; }
   stageFor(id); $('input').value = S.drafts.get(id) || '';
   showChat(); grow(); drawList();
   if (chat?.job?.changes) { follow = false; scroller.scrollTop = 0; } // what changed stands at the top
@@ -219,15 +227,16 @@ const MOST = { low: 1000, medium: 4000, high: 0 }, itself = m => !!m?.levels?.le
 const levelOf = m => { const picked = S.levels[m?.name]; return m === CLOUD ? picked || '' : !m?.thinking ? '' : !S.think ? (m.always ? m.levels[0] : '') : itself(m) ? nearest(m, picked || S.defaults.tuning?.[m.name]?.think) : picked in MOST ? picked : 'high'; };
 const options = () => { const m = thinker(), level = levelOf(m); return { model: S.model, think: m === CLOUD ? level : S.think && (itself(m) ? level : true), ...(level && !itself(m) && MOST[level] ? { limit: MOST[level] } : {}), web: true, project: S.project, plan: S.plan }; };
 async function send(text) {
-  const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; S.held.delete(id); notice('');
-  try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (S.id === id) begin(c); }
-  catch (e) { S.held.set(id, held); if (S.id !== id) { S.drafts.set(id, text); return; } $('input').value = text; notice(clearError(e)); drawHeld(); grow(); controls(); }
+  const id = S.id, held = attached(); if (!S.model || S.busy.has(id)) return; setHeld(id, []); notice(''); let sent;
+  try { const c = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) }); if (!c) throw new Error('This chat is still being worked on. Send your message when that is done.'); sent = c; }
+  catch (e) { S.held.set(id, held); if (S.id !== id) { S.drafts.set(id, text); return; } $('input').value = text; notice(clearError(e)); drawHeld(); grow(); controls(); return; }
+  if (S.id === id) begin(sent);
 }
 function begin(chat) {
   if (!chat) return;
   S.drafts.delete(S.id); T.chat = chat.id; // what the split screen shows stays with it
   S.id = chat.id; S.chat = chat; S.place = S.thread = null;
-  S.busy.add(chat.id);
+  if (!chat.messages.at(-1)?.to) S.busy.add(chat.id); // sent to a conversation in Claude, no model answers
   showChat(); refreshList();
 }
 
@@ -236,6 +245,7 @@ remai.onEvent(e => {
   if (e.type === 'told') return;
   if (e.type === 'heard') { refreshList(); return; }
   if (e.type === 'stage' || e.type === 'servers') return stageEvent(e);
+  if (e.type === 'advice') { if (W.settings === e.id) loadAdvice(e.id); return; }
   if (e.type === 'fit') { lookAtFits(); return; }
   if (e.type === 'probed') { lookAtProbes(); return; }
   if (e.type === 'pull') { S.pull = e; drawModels(); drawShop(); drawBegin(); return; }
@@ -249,6 +259,7 @@ remai.onEvent(e => {
   if (e.type === 'step') { S.asking[e.part.status === 'asking' ? 'add' : 'delete'](e.id); drawList(); }
   if (e.type === 'net') return netEvent(e);
   if (e.type === 'line') { if (S.id === e.id && S.chat && live) { live.message.waiting = e.waiting; if (!e.waiting) live.message.at = Date.now(); updateReply(live, live.message, true); } return; }
+  if (e.type === 'crowd') { if (S.id === e.id && live) { live.message.crowd = e.crowd; updateReply(live, live.message, true); } return; }
   if (e.type === 'search') { if (X.data) X.data.search = e.status; controls(); return; }
   if (e.type === 'outside') return outsideChange(e);
   panelEvent(e);
@@ -338,10 +349,10 @@ function listHead(name, n, ...more) {
   const h = el('h3', 'part'), b = button(name, () => { const list = $('list'), before = h.previousElementSibling; list.scrollTo({ top: before ? before.offsetTop + before.offsetHeight - list.firstElementChild.offsetHeight : 0, behavior: 'smooth' }); }, { cls: '' });
   b.append(el('span', '', fmt.n(n))); h.append(b, ...more); return h;
 }
-// Lines and a shade say that there is more above or below.
+// A shade says that there is more above, below the names that stay, or below.
 function listEdges() {
   const list = $('list'), chats = [...list.querySelectorAll('.part')][1], more = list.scrollHeight - list.scrollTop - list.clientHeight > 4;
-  list.classList.toggle('moved', list.scrollTop > 4); $('below').classList.toggle('more', more && !(chats && chats.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom - 2));
+  const top = list.getBoundingClientRect().top, parts = [...list.querySelectorAll('.part')], stuck = list.scrollTop > 4 ? parts.findLast((p, i) => p.getBoundingClientRect().top <= top + i * p.offsetHeight + 2) : null; for (const p of parts) p.classList.toggle('under', p === stuck); $('below').classList.toggle('more', more && !(chats && chats.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom - 2));
 }
 $('list').addEventListener('scroll', listEdges, { passive: true }); new ResizeObserver(listEdges).observe($('list'));
 // One chat of the user in the sidebar, by itself or under its project.
@@ -408,7 +419,7 @@ const gb = n => (n / 1e9).toFixed(1) + ' GB';
 
 async function refreshModels() {
   try { S.models = await remai.models(); } catch { S.models = []; }
-  if (!asksClaude() && !S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
+  if (!asksClaude() && !talkId() && !S.models.some(m => m.name === S.model)) S.model = S.models[0]?.name || null;
   controls(); drawModels(); drawPage(); drawHeld();
 }
 
@@ -418,6 +429,7 @@ async function pickClaude() {
   await lookForClaude(true); if (CL.state === 'ready' || !asksClaude()) return;
   S.model = was === CLAUDE ? S.models[0]?.name || null : was; controls(); drawHeld(); openShop(); shop.querySelector('.claude-card')?.scrollIntoView({ block: 'center' }); // what is missing stands there, with a button
 }
+function pickTalk(id) { if (!talkId() && !asksClaude()) S.own = S.model; S.model = 'claude:' + id; $('models').hidden = true; $('notice').hidden = true; $('input').focus(); controls(); drawHeld(); }
 function pick(name) {
   $('models').hidden = true;
   $('input').focus();
@@ -452,6 +464,9 @@ function drawModels() {
   });
   { const row = el('div', 'pickrow' + (asksClaude() ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), words = el('div', 'words'); if (asksClaude()) b.setAttribute('aria-current', 'true');
     name.append(el('b', '', CLAUDE)); label.append(name, el('small', '', CL.state && CL.state !== 'ready' ? 'Set it up first' : 'Your own Claude Code, on your Claude plan')); b.append(label); words.append(b); row.append(words); row.onclick = pickClaude; out.push(row); }
+  { const p = atProject(); for (const t of (p?.hears && p.talks || []).filter(t => t.open && t.hears || t.id === p.talk).slice(0, 4)) {
+    const on = talkId() === t.id, row = el('div', 'pickrow talkrow' + (on ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), words = el('div', 'words'); if (on) b.setAttribute('aria-current', 'true');
+    name.append(el('b', '', t.title)); label.append(name, el('small', '', `Your conversation in Claude, ${t.open ? t.busy ? 'at work now' : 'open now' : 'not open now'}`)); b.append(label); words.append(b); row.append(words); row.onclick = () => pickTalk(t.id); out.push(row); } }
   if (S.models.some(m => m.loaded)) {
     out.push(el('hr'), menuItem('Free the graphics memory', async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); }, { under: 'The next message loads the model again.' }));
   }
@@ -479,9 +494,10 @@ function controls() {
   $('send').disabled = !busy && (!$('input').value.trim() || attached().some(x => x.reading));
   $('input').placeholder = attached().length ? 'What should the model do with it?' : 'Write a message, or / for a shortcut';
   $('send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
-  $('model-name').textContent = S.model || 'Choose a model';
+  if (talkId() && W.projects.length && !atProject()?.talks?.some(t => t.id === talkId())) S.model = S.own || S.models[0]?.name || null; // that conversation belongs to another project
+  $('model-name').textContent = modelName() || 'Choose a model';
   $('ready').className = P.loading?.model === S.model ? 'loading' : S.models.find(m => m.name === S.model)?.loaded ? 'on' : '';
-  $('ready').hidden = asksClaude(); $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
+  $('ready').hidden = asksClaude() || !!talkId(); $('ready').title = { loading: 'Loading into memory', on: 'In memory, ready' }[$('ready').className] || 'Loads with your next message';
   $('model').setAttribute('aria-expanded', !$('models').hidden);
   $('think').hidden = !thinker()?.thinking;
   const level = levelOf(thinker());
@@ -492,7 +508,7 @@ function controls() {
   $('plan').setAttribute('aria-pressed', S.plan); const online = tools && !S.defaults.noWeb;
   const still = busy && live?.message.model; // a reply stays with the model it was sent to
   offerStage();
-  if (asksClaude()) $('foot').textContent = `Claude answers here, on your Claude plan. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`; else
+  if (talkId()) { const t = talkOf(talkId()); $('foot').textContent = `This goes to “${modelName()}” in Claude${t?.open ? t.busy ? ', which reads it when it is done with what it does now' : ', which reads it at once' : ', which reads it when you open it again'}. Its answer comes back here.`; } else if (asksClaude()) $('foot').textContent = `Claude answers here, on your Claude plan. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`; else
   $('foot').textContent = [still && still !== S.model ? `${still} finishes this reply. ${S.model} takes your next message.` : '', S.model && callsClaude($('input').value) ? `This goes to ${S.model}. ${heardBy(S.chat ? S.chat.project : S.project)}` : W.projects.find(p => p.id === (S.chat ? S.chat.project : S.project))?.linked ? 'Name Claude in a message, and Claude Code gets it.' : '', at && !tools ? `${S.model} cannot use tools, so it cannot look into ${at}.` : '', online ? (X.data?.search.until ? `Web search is out until ${clock(X.data.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.') : '',
     tools && S.connected ? 'Connectors can send what they need to their own service.' : ''].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
 }
@@ -537,7 +553,7 @@ function fitModels() {
   menu.classList.toggle('opens-down', under); menu.style.maxHeight = `${Math.max(120, Math.min(560, under ? below : above))}px`;
 }
 addEventListener('resize', fitModels);
-$('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) openModels(); else { $('models').hidden = true; controls(); } };
+$('model').onclick = e => { e.stopPropagation(); if ($('models').hidden) { openModels(); loadProjects().then(drawModels); } else { $('models').hidden = true; controls(); } };
 const toggleSide = () => remai.settings({ side: !document.body.classList.toggle('no-side') });
 $('toggle').onclick = toggleSide;
 const togglePanel = () => { if (!panelOf()) return; if (T.open && !P.open) showStage(false); showPanel(!P.open); };

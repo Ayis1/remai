@@ -33,7 +33,7 @@ function measure(trace, now) {
     speeds: speeds(tokens)
   };
   out.perSecond = out.writeMs ? out.tokens / (out.writeMs / 1000) : null;
-  out.peak = out.speeds.length ? Math.max(...out.speeds.map(s => s[1])) : null;
+  out.peak = out.speeds.length ? Math.max(...out.speeds.map(s => s[1]), out.perSecond || 0) : null; // a short answer has no full second of writing
   out.sure = average(tokens.filter(t => t[3] != null).map(t => t[3]));
   return out;
 }

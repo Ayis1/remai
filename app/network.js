@@ -31,7 +31,7 @@ function drawNetwork() {
   const body = $('panel-body');
   const known = NET.id === S.id ? NET.replies : [];
   const all = known.flatMap(r => r.list);
-  const out = [section('This chat', netRows(netTotals(all)), el('p', 'quiet', 'RemAI records its own requests. A connector that runs as a program on this PC makes its own, and those cannot be seen here.'))];
+  const out = [section('This chat', netRows(netTotals(all)), el('p', 'quiet', 'RemAI records its own requests. A connector that runs as a program on this PC makes its own, and those cannot be shown.'))];
   let shown = 0;
   S.chat?.messages.forEach((m, i) => {
     const r = m.id && known.find(r => r.reply === m.id);

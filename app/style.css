@@ -50,7 +50,7 @@ input, textarea, pre, .md, .user > div, .note, .flow, .ask dd, .request, p.bad, 
 #list .part ~ .part { top: var(--tap-l); bottom: calc(-1 * var(--space-7)); }
 #list .part > button:first-child { flex: 1; display: flex; align-items: center; gap: var(--space-4); height: 100%; padding: 0 var(--space-7); text-align: left; } #list .part > button:first-child:hover { color: var(--text); } #list .part span { font-variant-numeric: tabular-nums; opacity: var(--dim); }
 #list .part .icon { width: var(--tap-s); height: var(--tap-s); border-radius: var(--round); } #list .part .i { width: var(--icon-m); height: var(--icon-m); }
-#list.moved .part:first-child:not(:has(~ .part)), #list.moved .part ~ .part { box-shadow: 0 1px 0 var(--line); }
+#list .part::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--space-12); background: linear-gradient(var(--canvas), transparent); opacity: 0; pointer-events: none; transition: opacity var(--quick); } #list .part.under::after { opacity: 1; }
 #below { position: relative; } #below::before { content: ""; position: absolute; inset: auto 0 100%; height: var(--space-12); background: linear-gradient(transparent, var(--canvas)); opacity: 0; pointer-events: none; transition: opacity var(--quick); } #below.more::before { opacity: 1; }
 .item > time { flex: none; margin-right: var(--space-7); color: var(--soft); font-size: var(--size-s); font-variant-numeric: tabular-nums; }
 .item:is(:hover, :focus-within, .busy, .asks) > time { display: none; }
@@ -481,7 +481,9 @@ form.details.entry { padding: var(--space-9); }
 /* A narrow chat keeps the send button whole: the words go first, and the pictures stay. */
 #send { flex: none; } #model { min-width: 0; flex: 0 1 auto; } #model-name { overflow: hidden; text-overflow: ellipsis; } #composer { container-type: inline-size; }
 @container (max-width: 520px) { .tools { gap: var(--space-3); } #think > span, #plan > span { display: none; } #think, #plan { padding: 0 var(--space-6); } #project-name { max-width: 90px; } }
-@container (max-width: 400px) { #project-name { display: none; } #project { padding: 0 var(--space-6); } }
+@container (max-width: 440px) { #project-name, .tools .chip > .down { display: none; } #project { padding: 0 var(--space-6); } #model { flex: 1 1 84px; min-width: 84px; padding: 0 var(--space-6); } .tools .grow { display: none; } }
+@container (max-width: 320px) { .tools { gap: var(--space-2); } #think, #plan, #project { padding: 0 var(--space-4); } }
+@container (max-width: 275px) { .tools { flex-wrap: wrap; } #model { flex-basis: 120px; } }
 
 /* Chats under their project, and the picker under the message box */
 .item .fresh { display: none; width: var(--tap-s); height: var(--tap-s); border-radius: var(--round); } .item .fresh .i { width: var(--icon-m); height: var(--icon-m); } .item.project:is(:hover, :focus-within) .fresh { display: grid; } .item.project .fresh { order: 2; } .item.project:not(:has(.fold)) .fresh { margin-right: var(--space-3); }
@@ -523,7 +525,7 @@ form.details.entry { padding: var(--space-9); }
 
 /* Claude first, see claudeLine in app/work.js */
 .set-line { display: flex; align-items: center; gap: var(--space-4); } .claude-switch .bad { color: var(--bad); } .set-name { cursor: pointer; }
-.explain { flex: none; display: grid; place-items: center; width: var(--icon-l); height: var(--icon-l); border: 1px solid currentColor; border-radius: var(--round); color: var(--soft); font-size: var(--size-xs); font-weight: var(--weight-medium); line-height: 1; cursor: help; } .explain:is(:hover, :focus-visible) { color: var(--accent); }
+.explain { flex: none; display: grid; place-items: center; width: var(--icon-m); height: var(--icon-m); border: 1px solid currentColor; border-radius: var(--round); color: var(--soft); font-size: var(--size-xs); font-weight: var(--weight-medium); line-height: 1; cursor: help; } .explain:is(:hover, :focus-visible) { color: var(--accent); }
 
 .claude-line > div:first-child { flex: 1; min-width: 0; } .claude-line .picks { display: grid; flex: 0 0 158px; gap: var(--space-4); } .claude-line .picks select { width: 100%; max-width: none; white-space: nowrap; }
 .claude-use .as-of { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); } .as-of .icon { width: var(--tap-s); height: var(--tap-s); } .as-of .i { width: var(--icon-m); height: var(--icon-m); }
@@ -603,3 +605,15 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .step pre, .ask pre { max-height: 260px; overflow: auto; }
 .step .code pre { max-height: 360px; tab-size: 2; }
 .writing pre { margin-top: var(--space-4); white-space: pre; overflow-wrap: normal; tab-size: 2; user-select: text; }
+
+/* The conversations of Claude in a project, and what a model suggests for it */
+.talks .may { max-width: none; margin-bottom: var(--space-4); }
+.sent { justify-content: center; }
+.advice { padding: var(--space-7) var(--space-8); }
+.advice > small { display: block; color: var(--soft); font-size: var(--size-m); }
+.advice h4 { margin: var(--space-8) 0 0; }
+.advice .rule { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-5) 0; }
+.advice .rule > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.advice .rule small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-s); }
+.advice .rule .switch { flex: none; }
+.advice .answers { margin-top: var(--space-7); }
