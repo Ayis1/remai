@@ -219,8 +219,10 @@ main .bar { padding: 0 14px; gap: 12px; }
 .wait time, .thought time { color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Alive: what moves while the model works */
-.alive { flex: none; width: 13px; height: 13px; margin: 0 3px; background: var(--accent); animation: alive 3.6s ease-in-out infinite; }
-@keyframes alive { 0%, 100% { border-radius: 50%; rotate: 0deg; scale: .82; } 25% { border-radius: 34%; rotate: 90deg; scale: 1; } 50% { border-radius: 50% 50% 50% 18%; rotate: 180deg; scale: .9; } 75% { border-radius: 30%; rotate: 270deg; scale: 1; } }
+/* Nine small dots with a light that runs over them. */
+.alive { --light: var(--accent); position: relative; flex: none; width: 18px; height: 18px; overflow: hidden; background: color-mix(in srgb, var(--light) 26%, transparent); mask: radial-gradient(circle, #000 1.7px, transparent 2.3px) 0 0 / 6px 6px; }
+.alive::before { content: ""; position: absolute; inset: -18px; background: linear-gradient(135deg, transparent 36%, var(--light) 47%, var(--light) 53%, transparent 64%); animation: alive 1.7s ease-in-out infinite; will-change: translate; }
+@keyframes alive { from { translate: -17px -17px; } to { translate: 17px 17px; } }
 .wait span, .thought:not(.over) .line > span, .step .running b {
   background: linear-gradient(100deg, var(--soft) 35%, var(--text) 45%, var(--accent) 50%, var(--text) 55%, var(--soft) 65%) 100% 0 / 300% 100%;
   background-clip: text; color: transparent; animation: shine 2.2s linear infinite;
@@ -531,8 +533,8 @@ form.details.entry { padding: 18px; }
 .nothing > .i { width: 26px; height: 26px; margin-bottom: 8px; stroke-width: 1.8; } .nothing > b { color: var(--text); font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
 .nothing p, #list .nothing p { max-width: 46ch; margin: 0; } .nothing .answers { justify-content: center; }
 #list .nothing { padding: 24px 12px; font-size: 13.5px; }
-.working { display: inline-flex; align-items: center; gap: 8px; opacity: 1 !important; } .btn.working .alive { background: currentColor; }
-.entry small.wait { display: flex; min-height: 0; } .field > .alive { margin: 0 2.5px; }
+.working { display: inline-flex; align-items: center; gap: 8px; opacity: 1 !important; } .btn.working .alive { --light: currentColor; }
+.entry small.wait { display: flex; min-height: 0; } .field > .alive { margin: 0; }
 
 /* A new theme or accent opens in a circle from what was clicked */
 .theme-change * { transition: none !important; }
@@ -701,3 +703,6 @@ option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
 /* What a tool was asked for, see askedFor in app/steps.js */
 .asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0 0 8px; padding: 12px 16px; border-radius: 12px; background: var(--sunken); font-size: 13.5px; line-height: 1.5; user-select: text; } .asks dt { color: var(--soft); } .asks dd { margin: 0; overflow-wrap: anywhere; }
 .step .code { margin: 0 0 8px; border-radius: 14px; } .step .code pre { max-height: 360px; padding: 6px 16px 14px; border-radius: 0; background: none; white-space: pre; overflow-wrap: normal; tab-size: 2; } .step .code pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Code while it is written, see app/writing.js */
+.writing pre { margin: 8px 0 0; padding: 12px 16px; border-radius: 14px; background: var(--sunken); font: 12.5px/1.6 'Cascadia Code', Consolas, monospace; color: var(--text); white-space: pre; tab-size: 2; user-select: text; } .writing.open pre { max-height: 420px; overflow: auto; } .writing:not(.open) pre { height: 9.6em; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 55%); }

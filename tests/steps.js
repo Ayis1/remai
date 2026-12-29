@@ -7,6 +7,12 @@ const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
+{ // A request while it is written, in the three ways models write one, cut off at every place
+  const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'app', 'writing.js'), 'utf8').split('const TELL')[0] + ';this.calls = callsIn', c); const html = '<div>\n <p class="a">1, 2: {x}</p>\n</div>', q = '<|"|>';
+  for (const raw of [`\n<function=show_app>\n<parameter=name>\nCalc\n</parameter>\n<parameter=html>\n${html}\n</parameter>\n</function>\n`, `call:show_app{name:${q}Calc${q},html:${q}${html}${q}}`, JSON.stringify({ name: 'show_app', arguments: { name: 'Calc', html } })]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(c.calls(raw))), [{ tool: 'show_app', args: { name: 'Calc', html } }]); for (let i = 0; i < raw.length; i++) assert.ok(html.startsWith(c.calls(raw.slice(0, i))[0]?.args.html || ''), raw.slice(0, i));
+  }
+}
 const { spoken, meant, fit } = require('../lib/repair'), names = ['read_file', 'search_files', 'edit_file', 'run_check'];
 const one = t => { const s = spoken(t, names); return s.calls.length === 1 ? [s.calls[0].function.name, s.calls[0].function.arguments, s.rest] : s.calls.length; };
 assert.deepEqual(one('I look.\n<tool_call>\n{"name": "read_file", "arguments": {"path": "a.js"}}\n</tool_call>'), ['read_file', { path: 'a.js' }, 'I look.']);

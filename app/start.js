@@ -3,7 +3,7 @@
   const prefs = await remai.settings();
   S.think = prefs.think ?? true; S.levels = prefs.levels || {};
   T.wide = prefs.stage || 0;
-  S.openThought = !!prefs.openThought;
+  S.openThought = !!prefs.openThought; S.openCode = !!prefs.openCode;
   S.defaults = prefs; S.prompts = prefs.prompts || null;
   S.shut = new Set(prefs.shut || []);
   S.model = prefs.model || prefs.jobModel || null;

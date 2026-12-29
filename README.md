@@ -74,6 +74,7 @@ For you, as a chat app:
 - **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
 - **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
 - **Claude first, then local**: "Use Claude first" on a project's page lets your own Claude Code do the goals you start in RemAI, until a part of your limit that you choose is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
+- **Watch it write**: while a model writes code for a tool, such as an app, you see the lines as they come and can fold all of it out. Not in jobs, which leave the tokens out to be faster.
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
 - **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start work" on the project's page gives a question, a review or a goal to a local model, and so can a chat, with your yes.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.
@@ -143,7 +144,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
-- `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/begin.js`: the first steps.
+- `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/begin.js`: the first steps. `app/writing.js`: a request for a tool while the model writes it.
 - `lib/fit.js`: how much of a model goes on the card, kept in `fit.json`.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.

@@ -4,10 +4,12 @@ const partsOf = m => m.parts?.length ? m.parts : [m.thinking && { kind: 'thinkin
 function drawParts(box, list, m, writing) {
   const only = list.filter(p => p.kind === 'thinking').length === 1;
   list.forEach((p, i) => {
-    let n = box.children[i];
-    if (!n) { n = p.kind === 'thinking' ? thoughtNode() : el('div', p.kind === 'text' ? 'md text' : 'step'); box.append(n); }
+    let n = box.children[i], was = null;
+    if (n && n.kind !== p.kind) { was = n; n = null; }
+    if (!n) { n = p.kind === 'writing' ? writingNode() : p.kind === 'thinking' ? thoughtNode() : el('div', p.kind === 'text' ? 'md text' : 'step'); n.kind = p.kind; if (was) { n.opens = was.kind === 'writing' && was.classList.contains('open'); was.replaceWith(n); } else box.append(n); }
     if (p.kind === 'text') { if (n.shown !== p.text) { markdown(n, p.text); n.shown = p.text; if (writing) fadeIn(n); } }
     else if (p.kind === 'tool') drawStep(n, p);
+    else if (p.kind === 'writing') drawWriting(n, p, m);
     else {
       const now = writing && i === list.length - 1, [line, body] = n.children;
       n.classList.toggle('over', !now);
@@ -70,6 +72,7 @@ function through(result) {
 }
 const ASKED = { query: 'Search', url: 'Address', path: 'File', html: 'Code', old: 'Replaced', new: 'With', from_line: 'From line', around: 'Lines around', regex: 'Pattern search', goal: 'Goal', content: 'Text' };
 const NAMED = { cs: 'csharp', h: 'cpp', hpp: 'cpp', mjs: 'javascript', cjs: 'javascript', htm: 'html', yml: 'yaml', bat: 'dos', ps1: 'powershell', uproject: 'json' };
+const langFor = (tool, key, file) => { const end = /\.(\w+)$/.exec(file || '')?.[1]?.toLowerCase(); return /_app$/.test(tool) ? 'html' : /^(old|new|content)$/.test(key) ? NAMED[end] || end || '' : ''; };
 // Code as people read it: real lines, colours and a button to copy it.
 function codeBox(name, text, lang) {
   const box = el('div', 'code'), head = el('header'), copy = el('button', '', 'Copy'), pre = el('pre'), code = el('code', '', text); copy.dataset.act = 'copy-code';
@@ -79,11 +82,11 @@ function codeBox(name, text, lang) {
 }
 // What the model asked a tool for: short things as a list, code as code. What a change did to a file is shown below it already.
 function askedFor(p) {
-  const list = el('dl', 'asks'), blocks = [], end = /\.(\w+)$/.exec(p.args?.path || '')?.[1]?.toLowerCase(), file = NAMED[end] || end;
+  const list = el('dl', 'asks'), blocks = [];
   for (const [k, v] of Object.entries(p.args || {})) {
     if (p.changes?.length && /^(old|new)$/.test(k)) continue;
-    const name = ASKED[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), app = /_app$/.test(p.tool), solid = v && typeof v === 'object', text = solid ? JSON.stringify(v, null, 2) : String(v);
-    if (solid ? text.length > 80 : text.includes('\n') || text.length > 400 || k === 'html') blocks.push(codeBox(name, text, solid ? 'json' : app ? 'html' : /^(old|new|content)$/.test(k) ? file : ''));
+    const name = ASKED[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), solid = v && typeof v === 'object', text = solid ? JSON.stringify(v, null, 2) : String(v);
+    if (solid ? text.length > 80 : text.includes('\n') || text.length > 400 || k === 'html') blocks.push(codeBox(name, text, solid ? 'json' : langFor(p.tool, k, p.args.path)));
     else list.append(el('dt', '', name), el('dd', '', solid ? JSON.stringify(v) : v === true ? 'Yes' : v === false ? 'No' : text || 'Nothing'));
   }
   return list.children.length || blocks.length ? [el('h4', '', 'Asked for'), ...(list.children.length ? [list] : []), ...blocks] : [];
@@ -100,7 +103,7 @@ function drawStep(n, p) {
   const [pic, doing, did, wish] = own || ['plug', `Using ${p.server || 'a tool'}`, `Used ${p.server || 'a tool'}`, `Use ${p.server}`];
   const what = own ? String(p.args.query ?? p.args.url ?? p.args.path ?? p.args.command ?? p.args.text ?? p.args.pattern ?? p.app?.name ?? p.args.name ?? p.args.title ?? p.args.id ?? p.args.question ?? '') : p.tool;
   if (p.status === 'asking') { n.replaceChildren(askCard(p, own ? `${wish}?` : `${wish}: ${p.tool}?`, pic)); return; }
-  const d = el('details');
+  const d = el('details'); d.open = n.opens ?? !!n.querySelector(':scope > details')?.open; delete n.opens;
   const label = el('summary');
   const way = own && p.type !== 'connector' && /^(web_search|open_page)$/.test(p.tool) ? through(p.result) : null;
   const end = { failed: 'did not work', refused: 'blocked', denied: 'you said no', stopped: 'stopped' }[p.status];

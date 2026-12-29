@@ -62,7 +62,7 @@ const S = {
   thread: null,        // the thread of that project, when only its work is shown
   shut: new Set(),     // projects whose threads are folded away in the sidebar
   asking: new Set(),   // conversations waiting for a yes or no
-  openThought: false,
+  openThought: false, openCode: false,
   defaults: {},        // the model for each kind of work
   busy: new Set(),     // conversations that are answering
   drafts: new Map(),
@@ -123,11 +123,11 @@ function updateReply(node, m, writing) {
   ahead.hidden = writing || !m.plan || !m.content || m.error || m.stopped || m !== S.chat?.messages.at(-1) || !!S.chat.left;
   node.classList.toggle('live', !!writing);
   const st = m.stats;
-  const list = partsOf(m);
+  const list = writing ? [...partsOf(m), ...beingWritten(m)] : partsOf(m);
   drawParts(parts, list, m, writing);
   const last = list.at(-1);
   // Thinking and running tools show their own light, and a question waits for the reader.
-  wait.hidden = !writing || last?.kind === 'thinking' || last?.kind === 'tool' && /asking|running/.test(last.status);
+  wait.hidden = !writing || /^(thinking|writing)$/.test(last?.kind) || last?.kind === 'tool' && /asking|running/.test(last.status);
   wait.children[1].textContent = m.waiting ? 'Waiting for a job from Claude to finish' : last?.kind === 'text' ? '' : `${S.models.find(x => x.name === m.model)?.loaded ? 'Reading' : `Loading ${m.model}`}${!list.length && Date.now() - m.at > 40000 ? '. This takes long, so the graphics memory may be full' : ''}`;
   wait.lastChild.textContent = last?.kind === 'text' ? '' : running(m);
   note.className = 'note' + (m.error ? ' bad' : '');
@@ -303,10 +303,11 @@ remai.onEvent(e => {
     if (S.id !== e.id || !S.chat || !live) return;
     if (e.thinking) writePart(live.message, 'thinking', e.thinking, e.count, e.at);
     if (e.text) writePart(live.message, 'text', e.text, e.count, e.at);
+    if (e.call) live.message.writing = (live.message.writing || '') + e.call;
     paint();
   } else if (e.type === 'step') {
     if (S.id !== e.id || !S.chat || !live) return;
-    live.message.parts[e.index] = e.part;
+    live.message.parts[e.index] = e.part; delete live.message.writing;
     paint();
   } else if (e.type === 'done') {
     S.busy.delete(e.id); S.asking.delete(e.id);
