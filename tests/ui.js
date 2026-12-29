@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', () => {
     for (const [w, tall] of [[1100, 775], [1360, 800], [700, 440], [1360, 1000]]) {
       await h.app.evaluate(({ BrowserWindow }, [w, tall]) => BrowserWindow.getAllWindows()[0].setSize(w, tall), [w, tall]); await wait(300); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 6); await wait(250);
       const at = await page.evaluate(() => { const m = document.querySelector('#models').getBoundingClientRect(), hit = y => !!document.elementFromPoint(m.x + 40, y)?.closest('#models'); return { top: m.top, over: innerHeight - m.bottom, high: m.height, seen: hit(m.top + 12) && hit(m.bottom - 12), column: new Set([...document.querySelectorAll('#models .pickrow')].map(r => r.getBoundingClientRect().x)).size === 1 }; });
-      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen && at.column, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); assert.ok(await page.locator('#models .stay').evaluate(b => { const r = b.getBoundingClientRect(), m = b.parentNode.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + 60, r.y + r.height / 2)) && r.bottom <= m.bottom + 1; }), 'adding models is in view without scrolling'); assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('#models .tuning, #models .use-it')].map(n => n.className.replace(' now', '') + Math.round(n.getBoundingClientRect().x) + ' ' + Math.round(n.getBoundingClientRect().width))).size), 2, 'the buttons stand in line, also for the model in use'); if (tall === 775) await h.shot('46-models');
+      assert.ok(at.top >= 40 && at.over >= 0 && at.high >= 110 && at.seen && at.column, `the list of models stays in a window of ${w} x ${tall}: ${JSON.stringify(at)}`); assert.ok(await page.locator('#models .stay').evaluate(b => { const r = b.getBoundingClientRect(), m = b.parentNode.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + 60, r.y + r.height / 2)) && r.bottom <= m.bottom + 1; }), 'adding models is in view without scrolling'); assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('#models .tuning')].map(n => n.className.replace(' now', '') + Math.round(n.getBoundingClientRect().x) + ' ' + Math.round(n.getBoundingClientRect().width))).size), 1, 'the buttons stand in line, also for the model in use'); if (tall === 775) await h.shot('46-models');
       await page.locator('#models button').last().scrollIntoViewIfNeeded(); assert.ok(await page.locator('#models button').last().isVisible()); await page.keyboard.press('Escape');
     }
     models.length = 3; await h.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 800)); await wait(200); await page.click('#model'); await until(() => document.querySelectorAll('#models .pick').length === 3); await page.keyboard.press('Escape');
@@ -166,11 +166,11 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#model');
     await page.waitForSelector('#models:not([hidden])');
     assert.match(await text('#models'), /tokens\/s here/);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     assert.equal(await page.textContent('#model-name'), 'gamma:3b');
     step('picker by keyboard');
 
-    await page.click('#model'); await page.click('text=Add more models');
+    await page.click('#model'); await page.click('text=Add models');
     await until(() => /delta.*A & new one.*1,234 downloads/s.test(document.querySelector('#shop').textContent));
     assert.ok(!/vec/.test(await text('#shop .entry.model')));
     { // Which model for what: the scores of earlier jobs, and a button for what they suggest.

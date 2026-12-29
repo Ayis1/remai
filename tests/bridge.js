@@ -63,7 +63,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(r, /Kept in RemAI under game > Fix the "jump"/);
     await page.click('#home'); await until(() => /Fruit.*game › Fix the "jump" · Auditing · tool:1b · 2 files.*1,000 tokens read/.test(document.querySelector('#page').textContent));
     await page.click('#list .project'); await until(() => /Fix the "jump".*1 job · 1,000 tokens read.*Fruit/.test(document.querySelector('.workthread').textContent));
-    await page.click('#home'); await page.click('#list .project button >> nth=0'); await page.click('#home'); await page.click('#list .sub >> text=Fix the "jump"');
+    await page.click('#home'); assert.equal(await page.locator('.sub').count(), 0); await page.click('#list .project button >> nth=0'); await page.click('#list .sub >> text=Fix the "jump"');
     await until(() => document.querySelector('#page h2')?.textContent === 'Fix the "jump"' && /Work›game.*Fruit/.test(document.querySelector('#page').textContent) && document.querySelector('.sub.on') && !document.querySelector('.project.on'));
     await page.click('.fold'); assert.equal(await page.locator('.sub').count(), 0); await page.click('.fold');
     await page.click('.job'); await until(() => document.querySelector('.reply'));
@@ -89,7 +89,7 @@ server.listen(0, '127.0.0.1', () => {
     await page.click('#ctx button'); await until(() => document.querySelectorAll('#list .project').length === 1 && document.querySelector('#ctx').hidden); assert.equal(await page.textContent('#page h2'), 'game', 'the page on screen stays');
     // Its jobs stay, and it comes back with the next one
     await rows.nth(0).click({ button: 'right' }); await page.click('#ctx button'); await page.click('#ctx button'); await until(() => !document.querySelector('#list .project') && /Work from Claude.*Fruit/.test(document.querySelector('#page').textContent));
-    await use('local_job', { task: 'x', kind: 'general', title: 'Back again', thread: 'Fix the "jump"' }); await until(() => /game/.test(document.querySelector('#list .project')?.textContent || '')); await page.waitForSelector('.sub');
+    await use('local_job', { task: 'x', kind: 'general', title: 'Back again', thread: 'Fix the "jump"' }); await until(() => /game/.test(document.querySelector('#list .project')?.textContent || '')); await page.click('#list .project'); await page.waitForSelector('.sub');
     assert.equal(await page.evaluate(() => S.list.filter(c => c.job?.project).length), 2, 'with all its jobs');
     step('adds other projects from Claude, connects them, and takes them off the list by page or menu');
 
@@ -110,7 +110,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await use('follow_job', { job: id[1], show: 'changes', from: +id[2] }), /w2999/);
     step('long results stay on the PC until asked for');
 
-    const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' });
+    const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' }); await until(() => S.list.some(c => c.title === 'Slow one' && c.job?.state === 'running'));
     const queued = use('local_job', { task: 'quick', title: 'Next one', kind: 'general' });
     await page.click('#home'); await until(() => /Now.*Slow one.*Working.*Next one.*Waiting for its turn/.test(document.querySelector('.now')?.textContent || ''));
     assert.equal(await page.textContent('#count'), '2'); assert.ok(await page.locator('.project.busy').count());
@@ -140,8 +140,8 @@ server.listen(0, '127.0.0.1', () => {
     step('the local model reads the project and notes from Claude');
     await page.evaluate(() => remai.settings({ jobModel: 'tool:1b', codeModel: 'tool:1b' }));
     await page.click('#model'); assert.ok(!/Everyday|Coding|Auditing/.test(await page.textContent('#models'))); await page.keyboard.press('Escape');
-    await page.click('#list .project'); await h.shot('32-project-work'); await page.click('.segment >> text=Settings'); await h.shot('32-project-settings'); await page.click('summary >> text=Models'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.settings .picks')?.textContent || ''));
-    await page.locator('.settings .picks select').nth(1).selectOption('code:2b'); await page.locator('.settings .picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.projects())[0].models?.audit === 'code:2b');
+    await page.click('#list .project'); await h.shot('32-project-work'); await page.click('.segment >> text=Settings'); await h.shot('32-project-settings'); await page.click('summary >> text=Models'); await until(() => /Default \(tool:1b\)/.test(document.querySelector('.models .picks')?.textContent || ''));
+    await page.locator('.models .picks select').nth(1).selectOption('code:2b'); await page.locator('.models .picks select').nth(2).selectOption('code:2b'); await until(async () => (await remai.projects())[0].models?.audit === 'code:2b');
     assert.equal((await page.evaluate(() => remai.settings())).codeModel, 'tool:1b', 'the defaults stay as they were'); await h.shot('32-project');
     assert.match(await use('local_job', { task: 'x', kind: 'code', title: 'c' }), /Written by code:2b/); assert.match(await use('local_job', { kind: 'general', title: 't', task: 'x' }), /Written by tool:1b/);
     assert.match(await use('local_job', { task: 'x', kind: 'audit', title: 'a' }), /Written by code:2b/);
@@ -182,7 +182,7 @@ server.listen(0, '127.0.0.1', () => {
     await bad({ files: ['.claude/settings.json'] }, /^ERROR.*may not be changed/); await bad({ files: ['src/c.cpp'], new_files: ['../out.txt'] }, /^ERROR.*may not be changed/);
     await bad({ files: ['src/c.cpp'], new_files: ['.env.local'] }, /^ERROR.*secrets/); await bad({ files: [path.join(h.data, 'shared', 'plan.md')] }, /^ERROR.*may not be changed/);
     replies.push('NO CHANGE, it is fine.'); await bad({ files: ['src/c.cpp'] }, /No file was changed/);
-    await page.click('#list .project'); await page.click('.segment >> text=Settings'); await page.click('.may .switch'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
+    await page.click('#list .project'); await page.click('.segment >> text=Settings'); await page.click('[aria-label="RemAI may change files here"]'); await until(async () => (await remai.projects())[0].edit === false); await bad({ files: ['src/c.cpp'] }, /^ERROR The user switched off file changes/);
     step('a change that does not fit, or is out of bounds, writes nothing');
 
     // Closed halfway: the file stays as it was, and nobody says so
@@ -197,7 +197,7 @@ server.listen(0, '127.0.0.1', () => {
     // Three quiet days: shown under Earlier work, while the chat itself keeps its thread
     const old = { ...gone, id: require('crypto').randomUUID(), title: 'Long ago', beat: undefined, updatedAt: Date.now() - 4 * 864e5, job: { ...gone.job, state: 'done', thread: 'Old thing' } };
     fs.writeFileSync(path.join(dirOf, old.id + '.json'), JSON.stringify(old));
-    await page.click('#list .project'); if (!await page.locator('.sub').count()) await page.click('.fold'); await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work') && !/Old thing/.test(document.querySelector('#list').textContent) && /Earlier work.*Long agoOld thing/.test(document.querySelector('#page').textContent));
+    await page.click('#list .project'); await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work') && !/Old thing/.test(document.querySelector('#list').textContent) && /Earlier work.*Long agoOld thing/.test(document.querySelector('#page').textContent));
     assert.equal(JSON.parse(fs.readFileSync(path.join(dirOf, old.id + '.json'), 'utf8')).job.thread, 'Old thing');
     await use('local_job', { task: 'again', kind: 'general', title: 'Picked up again', thread: 'Old thing' });
     await until(() => [...document.querySelectorAll('.sub')].some(n => n.textContent === 'Old thing') && ![...document.querySelectorAll('.sub')].some(n => n.textContent === 'Earlier work'));

@@ -144,7 +144,7 @@ function drawShop() {
   head.append(el('h2', '', 'Models'), close);
   const body = el('div', 'scroll');
   if (S.models.length) {
-    const top = el('div', 'title'), more = el('button', 'chip', 'Add more models'); more.prepend(icon('plus')); more.onclick = () => { toAdding(); shop.querySelector('#find-model').focus({ preventScroll: true }); };
+    const top = el('div', 'title'), more = el('button', 'chip', 'Add models'); more.prepend(icon('plus')); more.onclick = () => { toAdding(); shop.querySelector('#find-model').focus({ preventScroll: true }); };
     top.append(el('h3', '', 'On this PC'), more); body.append(top, ...S.models.map(modelCard));
   }
   if (S.models.length && M.trial) body.append(el('h3', '', 'Which model for what'), trialPart());
@@ -162,7 +162,7 @@ function drawShop() {
   field.append(M.looking ? alive() : icon('search'), input);
   const sites = el('div', 'picks sites'); for (const [k, name] of Object.entries(SITES)) { const b = el('button', 'chip', name); b.setAttribute('aria-pressed', M.from === k); b.onclick = () => { if (M.from === k) return; Object.assign(M, { from: k, list: null, open: null }); findModels(); }; sites.append(b); }
   if (M.from === 'hugging') { const b = el('button', 'chip', 'Only uncensored'); b.setAttribute('aria-pressed', M.free); b.onclick = () => { M.free = !M.free; findModels(); }; sites.append(b); }
-  body.append(el('h3', 'to-add', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'Add more models, new on ollama.com'), sites, field);
+  body.append(el('h3', 'to-add', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'Add models, new on ollama.com'), sites, field);
   if (M.from === 'hugging') body.append(el('p', 'quiet', 'Anyone can put a model here. RemAI tests a model for chat and tools after the download, before jobs can use it.'));
   if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ${SITES[M.from]}` : 'Fetching the list'));
   else if (M.problem) body.append(emptyState('globe', 'No list to show', M.problem, [['Try again', 'retry', findModels]]));

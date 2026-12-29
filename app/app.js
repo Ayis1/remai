@@ -60,7 +60,7 @@ const S = {
   prompts: null,       // your shortcuts, null for the ones it starts with
   place: 'work',       // the page on screen when there is no chat: 'work' or a project
   thread: null,        // the thread of that project, when only its work is shown
-  shut: new Set(),     // projects whose threads are folded away in the sidebar
+  peek: new Map(),     // projects folded or unfolded by hand in the sidebar, until the next one is entered
   asking: new Set(),   // conversations waiting for a yes or no
   openThought: false, openCode: false,
   defaults: {},        // the model for each kind of work
@@ -469,7 +469,7 @@ function pick(name) {
 function openModels() {
   $('models').hidden = false;
   loadDetails(); controls(); drawModels(); refreshModels(); remai.fits().then(f => { M.fits = f; drawModels(); });
-  $('models').querySelector('button')?.focus();
+  ($('models').querySelector('[aria-current]') || $('models').querySelector('button'))?.focus();
 }
 
 function drawModels() {
@@ -477,11 +477,11 @@ function drawModels() {
   if (menu.hidden) return;
   const buttons = () => [...menu.querySelectorAll('button')], focused = buttons().indexOf(document.activeElement);
   const out = S.models.map(m => {
-    // The same card as in the window with the models: green is the one in use, and everything on the right keeps its place.
-    const on = m.name === S.model, row = el('div', 'pickrow' + (on ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), fits = fitMark(m), use = el('span', 'chip use-it' + (on ? ' now' : ''), on ? 'In use' : 'Use');
-    name.append(el('b', '', m.name), ...(fits ? [fits] : [])); if (on) { use.prepend(icon('check')); b.setAttribute('aria-current', 'true'); }
+    // A click anywhere picks it, and green is the one in use.
+    const on = m.name === S.model, row = el('div', 'pickrow' + (on ? ' used' : '')), b = el('button', 'pick'), label = el('span', 'who'), name = el('span', 'name'), fits = fitMark(m);
+    name.append(el('b', '', m.name), ...(fits ? [fits] : [])); if (on) b.setAttribute('aria-current', 'true');
     label.append(name, el('small', '', `${gb(m.size)}${m.params ? ' · ' + m.params : ''}${speedOf(m.name)}${m.loaded ? ` · loaded${m.onCard != null && m.onCard < 0.995 ? `, ${fmt.pct(m.onCard)} on the card` : ''}` : ''}`));
-    b.append(label, use);
+    b.append(label);
     b.onclick = () => pick(m.name);
     const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.onclick = e => { e.stopPropagation(); openShop(m.name); };
     row.append(b, set);
@@ -496,7 +496,7 @@ function drawModels() {
     out.push(el('hr'), free);
   }
   const more = el('button');
-  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Add more models' : 'Get your first model');
+  more.append(icon('plus'), S.pull && !S.pull.finished ? `Downloading ${S.pull.name}${S.pull.total ? `, ${Math.round(S.pull.completed / S.pull.total * 100)}%` : ''}` : S.models.length ? 'Add models' : 'Get your first model');
   more.onclick = e => { e.stopPropagation(); openShop(null, !(S.pull && !S.pull.finished)); };
   more.className = 'stay'; out.push(more); // in view, however many models there are
   const at = menu.scrollTop; menu.replaceChildren(...out); fitModels(); menu.scrollTop = at;
@@ -563,7 +563,7 @@ $('plan').onclick = () => { S.plan = !S.plan; controls(); };
 // The project a chat is about. It decides what the model sees, and where the chat is kept.
 $('project').onclick = e => {
   e.stopPropagation(); $('models').hidden = true; if (!$('ctx').hidden) { $('ctx').hidden = true; return; }
-  const set = id => { S.project = id; $('ctx').hidden = true; controls(); $('input').focus(); }, loose = X.data?.folders.some(f => !W.projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
+  const set = id => { S.project = id; $('ctx').hidden = true; controls(); drawList(); $('input').focus(); }, loose = X.data?.folders.some(f => !W.projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
   const pick = (text, id, small) => { const b = el('button'), words = el('span', 'grow', text), on = S.project === id; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on); if (small) words.append(document.createElement('br'), el('small', '', small)); b.append(words); if (on) { const t = icon('check'); t.classList.add('tick'); b.append(t); } b.onclick = () => set(id); return b; };
   const add = el('button'); add.append(icon('plus'), 'Add a project'); add.onclick = () => { $('ctx').hidden = true; addProjects(); };
   showMenu(null, $('project'), pick('No project', ''), ...W.projects.map(p => pick(p.name, p.id)), ...loose ? [pick('All shared folders', true, 'Every project and folder you shared')] : [], el('hr'), add);

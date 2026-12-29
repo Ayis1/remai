@@ -98,9 +98,9 @@ ollama.listen(0, '127.0.0.1', () => editor.listen(0, '127.0.0.1', async () => {
     await claude.close();
     step('a job builds what it made, repairs it, and can be undone as one');
 
-    assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 1); await page.click('#list .project button >> nth=0'); assert.equal(await page.textContent('#page h2'), 'My game'); await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 0);
+    assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 1); await page.click('#list .project button >> nth=0'); assert.equal(await page.textContent('#page h2'), 'My game'); await page.click('#home'); assert.equal(await page.locator('.sub').count(), 0);
     await page.click('#list .project button >> nth=0'); assert.equal(await page.locator('.sub:not(:has(.mark))', { hasNotText: /^All/ }).count(), 1);
-    step('the whole project pill folds');
+    step('a project folds when you leave it, and unfolds when you are back');
     assert.deepEqual(h.problems, []);
     await h.app.close(); fs.rmSync(dir, { recursive: true, force: true });
   });
