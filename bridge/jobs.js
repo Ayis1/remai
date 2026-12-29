@@ -382,7 +382,7 @@ class Jobs {
     const { c } = job, stopFile = this.stopFile(c.id), file = this.chatFile(c.id);
     Object.assign(job, { file, stopFile, halt: new AbortController(), stopped: false, stalled: false, since: Date.now(), count: -1 });
     let tick = 0;
-    job.beat = setInterval(() => {
+    const beat = () => {
       if (fs.existsSync(stopFile) || !fs.existsSync(file)) { job.stopped = true; job.halt.abort(); this.chats.stop(c.id); return; }
       const live = this.chats.running.get(c.id);
       if (c.job.doing) { c.beat = Date.now(); if (++tick % 5 === 0) this.store.save(c); return; } // a build has its own pace
@@ -395,7 +395,9 @@ class Jobs {
       const every = said > 12000 ? 20 : said > 4000 ? 6 : 1; // a long record takes long to write
       if (live && tick % every === 0) this.store.saveTrace(live.trace);
       if (live ? tick % every === 0 : tick % 5 === 0) this.store.save(c);
-    }, 1000);
+    };
+    // A virus scanner can hold a file for longer than a save waits. That is no reason to end the job: the next second tries again.
+    job.beat = setInterval(() => { try { beat(); } catch (e) { if (!['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; } }, 1000);
   }
 
   async work(job, wish) {

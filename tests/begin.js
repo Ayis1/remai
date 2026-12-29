@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok)); const port = server.address().port, url = `http://127.0.0.1:${port}`; await new Promise(ok => { server.close(ok); server.closeAllConnections(); });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-')), game = path.join(dir, 'game'); fs.mkdirSync(path.join(game, 'Docs'), { recursive: true });
   fs.writeFileSync(path.join(game, 'a.txt'), 'one\n'); fs.writeFileSync(path.join(game, 'package.json'), '{"scripts":{"test":"node -e 0"}}'); fs.writeFileSync(path.join(game, 'Docs', 'plan.md'), '# Plan\n\n## Damage\n\nHalf from behind.\n');
-  const h = harness({ REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_REGISTRY: url, REMAI_GITHUB: url, REMAI_CLAUDE_HOME: dir, REMAI_CLAUDE: `node "${path.join(__dirname, 'fake', 'claude.js')}"`, LOCALAPPDATA: dir });
+  const h = harness({ REMAI_VRAM: String(16 * 1024 ** 3), REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_REGISTRY: url, REMAI_GITHUB: url, REMAI_CLAUDE_HOME: dir, REMAI_CLAUDE: `node "${path.join(__dirname, 'fake', 'claude.js')}"`, LOCALAPPDATA: dir });
   fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [game] })); fs.writeFileSync(path.join(h.data, 'projects.json'), JSON.stringify([{ id: 'p1', name: 'game', folder: game, edit: true }]));
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
