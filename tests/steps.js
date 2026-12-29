@@ -13,6 +13,14 @@ const { execFileSync } = require('child_process');
     assert.deepEqual(JSON.parse(JSON.stringify(c.calls(raw))), [{ tool: 'show_app', args: { name: 'Calc', html } }]); for (let i = 0; i < raw.length; i++) assert.ok(html.startsWith(c.calls(raw.slice(0, i))[0]?.args.html || ''), raw.slice(0, i));
   }
 }
+{ // The setup of a connector in what the user wrote, in the ways makers write it down
+  const { pasted } = require('../lib/pasted'), got = (...t) => pasted(t).map(e => [e.name, e.problem || (e.setup.url || [e.setup.command, ...e.setup.args].join(' '))]), forma = ['forma', 'npx -y -p forma-3d forma-3d-mcp'], inner = '{ "command": "npx", "args": ["-y", "-p", "forma-3d", "forma-3d-mcp"] }';
+  assert.deepEqual(got(`can you add this mcp so we can use\n\n{ "mcpServers": { "forma": ${inner} } }`), [forma]); assert.deepEqual(got('```json\n{ "servers": { "forma": ' + inner + ', } }\n``` thanks'), [forma]); assert.deepEqual(got(`add "forma": ${inner}`), [forma]); assert.deepEqual(got(`{ broken { "forma": ${inner} }`), [forma]);
+  assert.deepEqual(got('add this mcp:\nclaude mcp add forma -- npx -y -p forma-3d forma-3d-mcp'), [forma]); assert.deepEqual(got('this mcp please\n`npx -y some-mcp`'), [['some-mcp', 'npx -y some-mcp']]); assert.deepEqual(got('add the connector https://mcp.linear.app/mcp.'), [['linear', 'https://mcp.linear.app/mcp']]);
+  assert.deepEqual(got('what is an mcp? see https://github.com/a/forma-mcp', 'run npx create-app', '{ "a": { "b": 1 } }', 'function () { return {}; }'), []);
+  assert.match(got('{ "mcpServers": { "x": { "command": "npx", "args": ["x"], "env": { "KEY": "<your key>" } } } }')[0][1], /KEY still has to be filled in/); assert.match(got('{ "x": { "url": "http://a.example/mcp" } }')[0][1], /https/); assert.match(got('{ "x": { "command": "npx", "args": ["a\\u202eb"] } }')[0][1], /cannot be seen/);
+  const [a] = pasted([`{ "forma": ${inner} }`]), [b] = pasted([`{ "forma": { "command": "calc" } }`]); assert.notEqual(a.id, b.id, 'another command is another id');
+}
 const { spoken, meant, fit } = require('../lib/repair'), names = ['read_file', 'search_files', 'edit_file', 'run_check'];
 const one = t => { const s = spoken(t, names); return s.calls.length === 1 ? [s.calls[0].function.name, s.calls[0].function.arguments, s.rest] : s.calls.length; };
 assert.deepEqual(one('I look.\n<tool_call>\n{"name": "read_file", "arguments": {"path": "a.js"}}\n</tool_call>'), ['read_file', { path: 'a.js' }, 'I look.']);

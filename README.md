@@ -78,7 +78,7 @@ For you, as a chat app:
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
 - **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start or schedule work" on the project's page gives a goal, a question or a review to a local model, now or again and again at set times. A chat can start a goal too, with your yes.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there. Its button is there only when there is something to show.
-- **Skills and connectors when they are needed**: the model can look for one, add it or write a skill, each only with your yes. One that needs a key or a sign-in is left to you.
+- **Skills and connectors when they are needed**: the model can look for one, add it or write a skill, each only with your yes. You can also paste the setup of any connector (MCP server) into the chat and ask for it to be added. One from the library that needs a key is left to you.
 - **The web when it is needed**: the model decides itself when to search. A switch under Connectors and skills takes the web away.
 - **A plan first**: with Plan on, also without a project, the model looks around and proposes, and has no tool that could change something until you say go ahead.
 - **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message, and is an earlier version of that message after that.
@@ -140,7 +140,7 @@ Keep both lists true: every change that adds a feature or lifts a limit updates 
 - `lib/toolbox.js`: the gatekeeper. Offers tools to the model and decides about every call: go ahead, refuse or ask. `lib/connectors.js`: MCP servers. `lib/skills.js`: skill folders, read only.
 - `lib/web.js`: RemAI's own search: pace, memory of what was found, whether it fits. `lib/browser.js`, `reader.js`: the hidden browser, a second RemAI without a window. `lib/filter.js`: the only way out for it, public addresses only. `lib/scout.js`: the tools of a job for the web.
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
-- `lib/about.js`: what every model is told about RemAI. `skills/`: the skills that come with it. `lib/extras.js`: finding and adding skills and connectors from a chat.
+- `lib/about.js`: what every model is told about RemAI. `skills/`: the skills that come with it. `lib/extras.js`: finding and adding skills and connectors from a chat, with `lib/pasted.js` for setups you paste.
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what Claude did last.
 - `lib/apps.js`, `lib/servers.js`, `app/stage.js`: small apps, the programs of projects, and the split screen. `app/tips.js`: tooltips.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
@@ -177,7 +177,7 @@ The context is 16,384 tokens (`CONTEXT` in `lib/ollama.js`) unless a model or a 
 The rules are in `lib/toolbox.js`, not in the prompt, because a web page can talk a model into things.
 
 - The web is on, for searches and pages that only read, until you switch it off under Connectors and skills. Connectors and added skills are empty until you add them or say yes to one.
-- A skill or connector that a chat wants to add always asks, says where it comes from, and is taken only from a search made just before. RemAI never takes a key in a chat.
+- A skill or connector that a chat wants to add always asks, says where it comes from, and is taken only from a search made just before, or from a setup you pasted into that chat yourself. The model picks which one, and never writes a command. RemAI never asks for a key in a chat.
 - Small apps run in a closed frame with an address of their own, without the internet and without a way to RemAI, your files or other apps. Errors they report are treated as text from outside.
 - Starting a program of a project always asks. Only addresses on this PC open in the split screen.
 - `lib/search.js`: RemAI's own search first, then Exa, then Tavily. A service that is out rests for a while (longer each time it fails again), nothing is sent to it meanwhile, and the model is told to answer from what it knows.

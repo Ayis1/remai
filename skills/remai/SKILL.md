@@ -51,7 +51,7 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 
 - **Work from Claude**: all jobs, how they went, and how many tokens they saved.
 - **Queue**: what waits, in which order, pause, and work at set times such as every night. One job runs at a time, and chats go first.
-- **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`.
+- **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`. A connector that is not in the library can be added too: the user pastes its setup (a block with `mcpServers`, a command such as `npx ...`, or an https address) into a chat, and the model adds it with `add_extra`, or into the box under Connectors and skills. The user always says yes first. A setup that needs a key is best pasted under Connectors and skills.
 
 The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and a test of which model does which work best.
 

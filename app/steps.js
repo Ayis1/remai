@@ -112,7 +112,7 @@ function drawStep(n, p) {
   const label = el('summary');
   const way = own && p.type !== 'connector' && /^(web_search|open_page)$/.test(p.tool) ? through(p.result) : null;
   const end = { failed: 'did not work', refused: 'blocked', denied: 'you said no', stopped: 'stopped' }[p.status];
-  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
+  label.append(icon(pic), el('b', '', p.status === 'done' ? did : p.status === 'running' ? doing : own ? wish : p.server ? wish : 'Unknown tool'), el('span', 'what', p.type === 'add' ? String(what).replace(/^pasted (.+)-[0-9a-f]{6}$/, '$1') : what), el('span', 'end', end || (p.ms ? fmt.s(p.ms) : '')));
   label.title = what;
   d.className = p.status;
   d.append(label, ...askedFor(p));
@@ -131,12 +131,12 @@ function askCard(p, title, pic) {
   const card = el('div', 'ask');
   const head = el('h4'); head.append(icon(pic), title);
   const list = el('dl');
-  for (const [k, v] of Object.entries(p.args)) list.append(el('dt', '', k), el('dd', '', visible(typeof v === 'string' ? v : JSON.stringify(v, null, 2))));
+  for (const [k, v] of Object.entries(p.type === 'add' ? {} : p.args)) list.append(el('dt', '', k), el('dd', '', visible(typeof v === 'string' ? v : JSON.stringify(v, null, 2))));
   const row = el('div', 'answers');
   const button = (answer, text, cls) => { const b = el('button', cls, text); b.dataset.act = 'answer'; b.dataset.answer = answer; b.dataset.step = p.id; row.append(b); };
-  button('once', 'Allow once', 'btn primary');
-  if (p.always) button('always', 'Always allow', 'chip');
-  button('no', 'Do not allow', 'chip');
-  card.append(head, el('p', '', p.why), list, row);
+  button('once', p.type === 'add' ? 'Add' : 'Allow once', 'btn primary');
+  if (p.always) button('always', 'Always allow', 'btn edged');
+  button('no', p.type === 'add' ? 'Do not add' : 'Do not allow', 'btn edged');
+  card.append(head, el('p', '', visible(p.why)), ...(list.firstChild ? [list] : []), row);
   return card;
 }
