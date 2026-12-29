@@ -113,7 +113,9 @@ server.listen(0, '127.0.0.1', () => {
     const job = use('local_job', { task: 'SLOW work', title: 'Slow one', kind: 'general' }); await until(() => S.list.some(c => c.title === 'Slow one' && c.job?.state === 'running'));
     const queued = use('local_job', { task: 'quick', title: 'Next one', kind: 'general' });
     await page.click('#home'); await until(() => /Now.*Slow one.*Working.*Next one.*Waiting for its turn/.test(document.querySelector('.now')?.textContent || ''));
-    assert.equal(await page.textContent('#count'), '2'); assert.ok(await page.locator('.project.busy').count());
+    // The job before may still be ending.
+    await until(() => document.querySelector('#count').textContent === '2');
+    assert.ok(await page.locator('.project.busy').count());
     await h.shot('16-work'); await h.shot('16-work-light', 'light');
     await page.click('.now .job >> nth=0'); await until(() => /w9 /.test(document.querySelector('.reply.live')?.textContent || ''));
     await page.keyboard.press('Escape'); await wait(1500); assert.ok(await page.locator('.reply.live').count(), 'Escape does not stop work from Claude');
