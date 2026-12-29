@@ -38,6 +38,10 @@ console.log('ok - no part of the interface is made by hand a second time');
   const stories = fs.readFileSync(path.join(__dirname, '..', 'stories', 'stories.js'), 'utf8'), told = new Set([...stories.matchAll(/^    \['[^']+', '([^']*)'/gm)].flatMap(m => m[1].split(', ')));
   const parts = [...made.matchAll(/^(?:const (\w+) = (?:\(|\w+ =>)|function (\w+)\()/gm)].map(m => m[1] || m[2]).filter(n => !['el', 'lines'].includes(n));
   assert.deepEqual(parts.filter(n => !told.has(n)), [], 'every component has a story'); assert.deepEqual([...told].filter(n => n && !parts.includes(n)), [], 'every story is about a component');
+  { // An icon that is not drawn anywhere leaves a gap in its button.
+    const dir = path.join(__dirname, '..', 'app'), all = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), there = new Set([.../const ICONS = \{([\s\S]*?)\n?\r?\n\};/.exec(all)[1].matchAll(/^\s*(\w+): '/gm)].map(m => m[1]));
+    assert.deepEqual([...new Set([...all.matchAll(/(?:\bpic: |\bicon\(|\biconButton\(|\bemptyState\()'(\w+)'/g)].map(m => m[1]))].filter(n => !there.has(n)), [], 'every icon that is used is drawn');
+  }
   const { _electron } = require('playwright-core'), it = await _electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..', 'stories', 'open.js'), '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding'], env: { ...process.env, REMAI_UNSEEN: '1' } }), wrong = [];
   const page = await it.firstWindow(); page.on('pageerror', e => wrong.push(e.message)); page.on('console', m => m.type() === 'error' && wrong.push(m.text())); await page.reload(); await page.waitForSelector('.story');
   const n = await page.locator('.story').count(); assert.ok(n > 30, `${n} stories`); fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });

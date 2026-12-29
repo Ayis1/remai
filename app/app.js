@@ -327,7 +327,14 @@ function group(time) {
   return age <= 0 ? 'Today' : age <= 1 ? 'Yesterday' : age <= 7 ? 'Last 7 days' : 'Older';
 }
 
+// A press counts only when the same button is still there at its end. So nothing is drawn again while the pointer is down.
+let pressing = false; const waits = new Set();
+const later = draw => { if (pressing) waits.add(draw); return pressing; };
+addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const what of ['pointerup', 'pointercancel', 'pointermove', 'blur']) addEventListener(what, e => { if (pressing && (what === 'blur' ? e.target === window : what !== 'pointermove' || !e.buttons)) setTimeout(() => { pressing = false; const all = [...waits]; waits.clear(); for (const draw of all) draw(); }); }, true);
+
 function drawList() {
+  if (later(drawList)) return;
   if ($('list').querySelector('.item input')) return; // a rename is being typed
   const q = $('search').value.trim().toLowerCase();
   $('home').classList.toggle('on', S.place === 'work'); $('queue').classList.toggle('on', S.place === 'queue');
@@ -487,7 +494,7 @@ async function download(name) {
 /* ---------- Composer ---------- */
 const callsClaude = text => /\bclaude\b/i.test(text);
 // Who hears a message that names Claude, said before it is sent.
-function heardBy(id) { const p = W.projects.find(p => p.id === id); return p?.linked ? `Claude Code gets it too${p.hears ? '' : ' when it next starts in this project'}. To have Claude answer here now, choose it next to the send button.` : 'To ask Claude, choose it next to the send button.'; }
+function heardBy(id) { const p = W.projects.find(p => p.id === id); return passes(p) ? `Claude gets it too, and passes it on to the main chat of ${p.leads.name}. To have Claude answer here now, choose it next to the send button.` : p?.linked ? `Claude Code gets it too${p.hears ? '' : ' when it next starts in this project'}. To have Claude answer here now, choose it next to the send button.` : 'To ask Claude, choose it next to the send button.'; }
 function controls() {
   const busy = S.busy.has(S.id);
   $('send').classList.toggle('stop', busy);

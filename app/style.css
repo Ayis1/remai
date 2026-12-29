@@ -606,9 +606,9 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .step .code pre { max-height: 360px; tab-size: 2; }
 .writing pre { margin-top: var(--space-4); white-space: pre; overflow-wrap: normal; tab-size: 2; user-select: text; }
 
-/* The conversations of Claude in a project, and what a model suggests for it */
-.talks .may { max-width: none; margin-bottom: var(--space-4); }
+/* A message on its way to Claude, and what a model suggests for a project */
 .sent { justify-content: center; }
+.leads { margin-top: var(--space-8); }
 .advice { padding: var(--space-7) var(--space-8); }
 .advice > small { display: block; color: var(--soft); font-size: var(--size-m); }
 .advice h4 { margin: var(--space-8) 0 0; }

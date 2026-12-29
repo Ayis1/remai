@@ -23,7 +23,7 @@
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser and kept in `pictures`.
 - `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `app/claude.js`: setting it up, and how much of the plan is used. `app/begin.js`: the first steps. `app/writing.js`: a request for a tool while the model writes it.
 - `lib/fit.js`: how much of a model goes on the card next to what other programs hold, kept in `fit.json`.
-- `lib/talks.js`: which conversations of Claude are open in a project. `lib/advise.js`: rules and settings that a model suggests, and what is thrown out.
+- `lib/talks.js`: which conversations of Claude are open in a project, and which project in Claude Desktop they belong to. `lib/advise.js`: rules and settings that a model suggests, and what is thrown out.
 - `lib/tuning.js`: settings per model, and the defaults for code.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything.
 - `lib/line.js`: whose turn it is on the graphics card.

@@ -7,6 +7,7 @@ const { Jobs } = require('./jobs');
 const { READY, ready } = require('../lib/ready');
 const { unread } = require('../lib/times');
 const feed = require('../lib/feed');
+const { thread } = require('../lib/talks');
 const { temporary } = require('../lib/projects');
 
 const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
@@ -28,7 +29,7 @@ const home = () => { const p = jobs.projects.at(jobs.from.folder); return p && {
 const SESSION = jobs.from.session || (NOWHERE ? 'desktop' : `connector ${process.pid}`);
 function mail(only, mark) {
   const list = feed.mail(jobs.root, feed.lately(jobs.root), NOWHERE ? null : home()?.id || 'none', SESSION, jobs.projects.chosen()).filter(c => !only || c.asked); if (mark) feed.tell(jobs.root, SESSION, list);
-  return list.length ? feed.said(list, NOWHERE ? Object.fromEntries(jobs.projects.list().map(p => [p.id, p.name])) : {}) : '';
+  return list.length ? feed.said(list, NOWHERE ? Object.fromEntries(jobs.projects.list().map(p => [p.id, p.name])) : {}, NOWHERE ? null : thread(jobs.from.folder, SESSION)) : '';
 }
 // What Claude reads at the start of a session. Claude Code cuts this off after 2,048 characters.
 function instructions() {

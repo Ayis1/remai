@@ -74,6 +74,12 @@ server.listen(0, '127.0.0.1', () => {
 
     // Tooltips
     await page.hover('#attach'); await until(() => document.querySelector('#tip').matches(':popover-open')); assert.equal(await page.textContent('#tip'), 'Add files or pictures'); assert.equal(await page.getAttribute('#attach', 'title'), null); await h.shot('92-tip'); await page.hover('#split'); await until(() => /split screen/.test(document.querySelector('#tip').textContent)); assert.equal(await page.locator('#tip kbd span').count(), 2); assert.equal(await page.getAttribute('#attach', 'title'), 'Add files or pictures'); await page.mouse.move(400, 300); await until(() => !document.querySelector('#tip').matches(':popover-open')); step('tooltips look like the rest');
+    // News from a running job draws the list again. The tooltip stays, and a press that is under way still counts.
+    { const row = page.locator('#list .project button').first(); await row.hover(); await until(() => document.querySelector('#tip').matches(':popover-open')); const said = await page.textContent('#tip');
+      await page.evaluate(() => { window.closed = 0; document.querySelector('#tip').addEventListener('toggle', e => { if (e.newState === 'closed') closed++; }); }); for (let i = 0; i < 6; i++) { await page.evaluate(() => { window.before = document.querySelector('#list .project button'); drawList(); if (before.isConnected) throw new Error('not drawn again'); }); await page.waitForTimeout(120); }
+      assert.equal(await page.evaluate(() => closed), 0); assert.equal(await page.textContent('#tip'), said); assert.ok(await page.evaluate(() => document.querySelector('#tip').matches(':popover-open')));
+      await page.mouse.down(); await page.evaluate(() => drawList()); await page.mouse.up(); await until(() => !document.querySelector('#page').hidden && S.place !== 'work'); await page.evaluate(() => drawList()); assert.ok(await page.evaluate(() => !pressing && !waits.size)); await page.mouse.move(400, 300); }
+    step('news from a running job leaves the tooltip and a press alone');
 
     // A chat about a project
     await fresh('game'); await h.shot('93-picked'); await page.fill('#input', 'hello claude'); assert.match(await page.textContent('#foot'), /This goes to tool:1b\. To ask Claude, choose it next to the send button/); await page.fill('#input', ''); await h.ask(`${call('edit_file', { path: 'a.txt', old: 'two', new: 'TWO' })}\n${call('claude_progress', {})}\n${call('edit_file', { path: 'new.txt', old: '', new: 'fresh' })}`); await h.finished();

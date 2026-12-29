@@ -39,7 +39,7 @@ You can leave this out, RemAI also works without Claude. Add the folder of a pro
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/pictures/project-light.png">
-  <img alt="The page of a project, with the conversations that are open in Claude and the jobs that local models did." src="docs/pictures/project-dark.png">
+  <img alt="The page of a project, with its project in Claude Desktop and the jobs that local models did." src="docs/pictures/project-dark.png">
 </picture>
 
 ## How it works

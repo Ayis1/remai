@@ -3,7 +3,7 @@
 // Windows does not show its own, and it is put back afterwards.
 (() => {
   const tip = document.getElementById('tip'), WAIT = 450, NEXT = 400;
-  let on = null, words = '', timer, shownAt = 0, hidAt = 0;
+  let on = null, spot = null, words = '', timer, shownAt = 0, hidAt = 0;
   // A shortcut at the end, such as (Ctrl B), is drawn as keys.
   const draw = text => {
     const m = /^([\s\S]*?)\s*\(((?:Ctrl|Shift|Alt)[^)]*)\)$/.exec(text);
@@ -24,9 +24,12 @@
     if (tip.matches(':popover-open')) { tip.hidePopover(); hidAt = Date.now(); }
     on = null; words = '';
   };
+  const take = node => { on = node; spot = node.getBoundingClientRect(); words = node.getAttribute('title') || ''; node.removeAttribute('title'); watch.observe(node, { attributeFilter: ['title'] }); };
+  // While a job runs, lists are drawn again under the pointer. The new one in the same place takes over, and the tooltip stays as it is.
+  const again = node => { if (!on || on.isConnected || !node || node.tagName !== on.tagName) return false; const r = node.getBoundingClientRect(); return Math.abs(r.left - spot.left) < 3 && Math.abs(r.top - spot.top) < 3; };
   const enter = (node, wait) => {
-    if (node === on) return; leave(); if (!node) return;
-    on = node; words = node.getAttribute('title') || ''; node.removeAttribute('title'); watch.observe(node, { attributeFilter: ['title'] });
+    if (node === on) return; if (again(node)) { watch.disconnect(); take(node); if (tip.matches(':popover-open')) show(); return; }
+    leave(); if (!node) return; take(node);
     timer = setTimeout(show, node.matches('.explain') || Date.now() - hidAt < NEXT ? 60 : wait); // from one to the next it goes quickly
   };
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') enter(e.target.closest?.('[title]') || (on?.contains(e.target) ? on : null), WAIT); });
