@@ -217,11 +217,10 @@ main .bar { padding: 0 14px; gap: 12px; }
 .wait time, .thought time { color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Alive: what moves while the model works */
-/* Three dots in a row. The first one leaps over the other two, they move up, and then it is the next one's turn. */
-.alive { --light: var(--accent); --lap: 1.8s; position: relative; flex: none; display: block; width: 18px; height: 18px; } .alive > i { position: absolute; left: 0; bottom: 5px; width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--light); opacity: .5; transform-origin: 50% 100%; animation: leap-along var(--lap) infinite, leap-up var(--lap) infinite; will-change: translate, transform; }
-.alive > :nth-child(2) { translate: 6.75px; animation-delay: calc(var(--lap) * -2 / 3); } .alive > :nth-child(3) { translate: 13.5px; animation-delay: calc(var(--lap) / -3); }
-@keyframes leap-along { 0%, 3% { translate: 0; animation-timing-function: linear; } 25%, 36% { translate: 13.5px; animation-timing-function: ease-in-out; } 56%, 69% { translate: 6.75px; animation-timing-function: ease-in-out; } 89%, 100% { translate: 0; } }
-@keyframes leap-up { 0% { transform: none; opacity: .5; } 4% { transform: scale(1.35, .65); opacity: 1; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 14% { transform: translateY(-9px) scale(.95, 1.1); opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .8, .3); } 24% { transform: scale(.9, 1.2); opacity: 1; } 27% { transform: scale(1.4, .6); opacity: 1; } 31% { transform: translateY(-1.5px); } 35%, 100% { transform: none; opacity: .5; } }
+/* Three dots in a row with a wave that passes through them, like somebody who is typing */
+.alive { --light: var(--accent); display: flex; flex: none; align-items: center; justify-content: space-between; width: 20px; height: 18px; } .alive > i { width: 5px; height: 5px; border-radius: 50%; background: var(--light); opacity: .45; animation: wave 1.2s ease-in-out infinite; }
+.alive > :nth-child(2) { animation-delay: .15s; } .alive > :nth-child(3) { animation-delay: .3s; }
+@keyframes wave { 0%, 55%, 100% { transform: none; opacity: .45; } 25% { transform: translateY(-5px); opacity: 1; } }
 .wait span, .thought:not(.over) .line > span, .step .running b {
   background: linear-gradient(100deg, var(--soft) 35%, var(--text) 45%, var(--accent) 50%, var(--text) 55%, var(--soft) 65%) 100% 0 / 300% 100%;
   background-clip: text; color: transparent; animation: shine 2.2s linear infinite;
@@ -451,6 +450,8 @@ dialog .bad { color: var(--bad); }
 .entry small.two { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 dialog .field { margin-bottom: 12px; background: var(--surface); }
 dialog .entry { flex-wrap: wrap; }
+/* The list of models to download shows about five, and scrolls by itself */
+.found { max-height: min(520px, 62vh); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); } .found .entry { margin: 0; border: 0; border-radius: 0; background: none; } .found .entry + .entry { border-top: 1px solid var(--line); } .title.to-add small { color: var(--soft); font-size: 13.5px; }
 .entry.model > button { flex: 1; min-width: 0; padding: 0; text-align: left; line-height: 1.45; }
 .entry.model > .i { color: var(--soft); transition: rotate .2s; }
 .entry.model:has([aria-expanded=true]) > .i { rotate: 180deg; }
@@ -479,6 +480,7 @@ dialog .entry { flex-wrap: wrap; }
 [data-state=ready] .light { background: light-dark(#1f7a4d, #5fd39b); }
 [data-state=rest] .light { background: light-dark(#c98400, #f0b23e); }
 .btn.plain { color: var(--soft); }
+.btn.edged { border: 1px solid var(--line); } .btn.edged:hover { border-color: var(--soft); }
 .btn.plain:hover { background: var(--sunken); color: var(--text); }
 .keyform { flex: 1 0 100%; margin-top: 6px; animation: rise .2s ease-out; }
 .keyline { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s; }
@@ -715,18 +717,19 @@ dialog footer { flex: none; display: flex; align-items: center; gap: 10px; paddi
 
 /* The models on this PC */
 :root { --good: light-dark(#0f7350, #5fcf9f); }
-#shop .title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; } #shop .title h3 { margin: 0; } #shop .to-add { scroll-margin-top: 4px; }
-#shop .card { display: block; margin-bottom: 10px; padding: 0; transition: border-color .15s, background .15s; } .card.used { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
-.card .top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 18px; border-radius: 17px; cursor: pointer; transition: background .15s; } .card .top:hover { background: var(--see); } .card .top > .i { flex: none; width: 18px; color: var(--soft); transition: rotate .2s; } .card.open .top > .i { rotate: 180deg; }
+#shop .title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; } #shop .title h3 { margin: 0; } #shop .title.to-add { margin: 44px 0 12px; scroll-margin-top: 4px; } #shop .title.to-add:first-child { margin-top: 4px; }
+/* A model on this PC looks like a row in the menu of models, and gets a border when its settings are open */
+#shop .card { display: block; margin-bottom: 2px; padding: 0; border-color: transparent; border-radius: 14px; background: none; transition: border-color .15s, background .15s; } #shop .card.used { background: color-mix(in srgb, var(--good) 13%, var(--surface)); }
+.card .top { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 14px; border-radius: 13px; cursor: pointer; transition: background .15s; } .card:not(.open) .top:is(:hover, :focus-within) { background: var(--sunken); } .card.used:not(.open) .top:hover { background: color-mix(in srgb, var(--good) 8%, transparent); } .card.used:not(.open) .top:not(:hover) { background: none; } .card .top :is(.icon, .in-use) { flex: none; width: 36px; height: 36px; color: var(--soft); } .card .top .icon:hover, .card .tuning[aria-expanded=true] { color: var(--text); } .in-use { display: grid; place-items: center; } .card .top .in-use { color: var(--good); } .in-use .i { width: 18px; height: 18px; stroke-width: 2.6; } .card .top .chip { flex: none; margin: 0 4px; }
 .who:is(.card *, .pickrow *) { flex: 1; min-width: 0; padding: 0; line-height: 1.45; text-align: left; } .card .who:focus-visible { outline-offset: 6px; border-radius: 6px; } .name:is(.card *, .pickrow *) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .name:is(.card *, .pickrow *) b { overflow-wrap: anywhere; } .who:is(.card *, .pickrow *) small { margin-top: 2px; }
-.use-it { flex: none; justify-content: center; min-width: 98px; } #shop .card .use-it:disabled, .use-it.now { opacity: 1; border-color: transparent; background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); cursor: default; } .use-it .i { width: 14px; height: 14px; stroke-width: 2.6; }
+.use-it { flex: none; justify-content: center; min-width: 98px; } .use-it.now { opacity: 1; border-color: transparent; background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); cursor: default; } .use-it .i { width: 14px; height: 14px; stroke-width: 2.6; }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 99px; background: var(--sunken); color: var(--soft); font-size: 12px; line-height: 1.6; white-space: nowrap; } .tag .i { width: 13px; height: 13px; } .tag.good { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); } .tag.own { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 /* Where fitting could help, below the numbers */
 .words:is(.card *, .pickrow *) { flex: 1; min-width: 0; } .words > :is(.who, .pick) { width: 100%; } .to-fit { display: block; width: fit-content; padding: 1px 0; color: var(--accent); font-size: 13px; line-height: 1.45; } .to-fit:hover { text-decoration: underline; text-underline-offset: 3px; } .pickrow { cursor: pointer; } .pickrow .to-fit { margin: -6px 0 8px 12px; }
 /* Being fitted: yellow, with a light that runs over it and a chip that beats */
 :root { --warm: light-dark(#7a5200, #f5c451); --glow: light-dark(#f5b400, #f5c451); } .tag.fits-now { background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--glow) 45%, transparent) 50%, transparent 65%) 100% 0 / 300% 100%, color-mix(in srgb, var(--glow) 26%, transparent); color: var(--warm); animation: shine 2.2s linear infinite; } .tag.fits-now .i { animation: beat 1.1s ease-in-out infinite; } @keyframes beat { 50% { scale: 1.22; } }
 /* The one that is open stands apart from the others, and its name stays in view */
-#shop .card.open { margin: 20px 0 24px; border-color: var(--soft); box-shadow: var(--pop); } #shop .card.open.used { border-color: var(--good); } #shop .title + .card.open { margin-top: 0; } .card.open .top { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; background: var(--sunken); } .card.open.used .top { background: color-mix(in srgb, var(--good) 16%, var(--surface)); } .card.open .tag:not(.good, .own, .fits-now) { background: var(--line); }
+#shop .card.open { margin: 10px 0 14px; border-radius: 18px; background: var(--surface); border-color: var(--soft); box-shadow: var(--pop); } #shop .card.open.used { border-color: var(--good); } #shop .title + .card.open { margin-top: 0; } .card.open .top { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; background: var(--sunken); } .card.open.used .top { background: color-mix(in srgb, var(--good) 16%, var(--surface)); } .card.open .tag:not(.good, .own, .fits-now) { background: var(--line); }
 #shop .card > .details.tune { margin: 0; padding: 6px 18px 20px; border: 0; }
 .layers { display: flex; gap: 2px; height: 10px; margin: 10px 0 2px; overflow: hidden; border-radius: 99px; } .layers i, .layer-key i { background: var(--line); } .layers i { flex: 1 1 0; } :is(.layers, .layer-key) .was { background: var(--soft); } :is(.layers, .layer-key) .more { background: var(--good); }
 /* While it is fitted: how far it is, above what it does now */
@@ -734,17 +737,16 @@ dialog footer { flex: none; display: flex; align-items: center; gap: 10px; paddi
 .layer-key { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; color: var(--soft); font-size: 13px; } .layer-key span { display: flex; align-items: center; gap: 7px; } .layer-key i { width: 8px; height: 8px; border-radius: 50%; }
 /* Room around the test */
 #shop h3 { margin: 44px 0 14px; } #shop .trial .test { gap: 16px 20px; margin: 0; padding: 20px; } #shop .trial .test small { margin-top: 4px; line-height: 1.55; } #shop .trial .test .picks { flex: 1 0 100%; gap: 10px; margin: 0; padding-top: 18px; border-top: 1px solid var(--line); } #shop .trial .test .picks small { flex: 1 0 100%; margin: 0; } #shop .trial .entry + .entry { margin-top: 14px; }
-#shop .card .use-it:disabled:hover { translate: none; box-shadow: none; }
 /* What is below your chats is something else, so it has an edge of its own */
 #below { flex: none; margin: 0 -12px; padding: 10px 12px 0; border-top: 1px solid var(--line); } #below .row { width: 100%; } #list { padding-bottom: 14px; }
 /* Pages of older work */
 .pager { display: grid; justify-items: center; gap: 8px; margin: 30px 0 8px; } .pager > div { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); } .pager small { color: var(--soft); font-size: 13px; } .pager i { width: 22px; color: var(--soft); font-style: normal; text-align: center; }
 .pager .num { min-width: 34px; height: 34px; padding: 0 10px; border-radius: 99px; font-size: 14px; transition: background .15s; } .pager .num:hover { background: var(--sunken); } .pager .num[aria-current] { background: var(--text); color: var(--canvas); } .pager .icon { width: 34px; height: 34px; border-radius: 50%; } .pager .icon:disabled { opacity: .3; pointer-events: none; } .pager .before .i { rotate: 90deg; } .pager .after .i { rotate: -90deg; } .pager .icon:hover > .i { translate: 0; }
 #stage .from { display: flex; align-items: center; gap: 8px; color: var(--soft); user-select: text; } #stage .from .i { width: 15px; height: 15px; } #stage .from span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A small light goes around the message box, brighter while you write. The project of the chat has it too when it is connected to Claude. */
+/* A small light goes around the message box, brighter while you write */
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-#project { position: relative; } :is(#composer, #project.linked)::before { content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--turn), transparent 0 62%, color-mix(in srgb, var(--accent) 35%, transparent) 78%, var(--accent) 88%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; opacity: .6; transition: opacity .5s; animation: around 7s linear infinite; } #project.linked::before { inset: -4px; padding: 2px; opacity: 1; animation-duration: 4.5s; }
-#composer:focus-within::before { opacity: 1; } .away :is(#composer, #project)::before { animation-play-state: paused; } @keyframes around { to { --turn: 360deg; } } @media (prefers-reduced-motion: reduce) { :is(#composer, #project.linked)::before { animation: none; background: var(--accent); opacity: .35; } }
+#composer::before { content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--turn), transparent 0 62%, color-mix(in srgb, var(--accent) 35%, transparent) 78%, var(--accent) 88%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; opacity: .6; transition: opacity .5s; animation: around 7s linear infinite; }
+#composer:focus-within::before { opacity: 1; } .away #composer::before { animation-play-state: paused; } @keyframes around { to { --turn: 360deg; } } @media (prefers-reduced-motion: reduce) { #composer::before { animation: none; background: var(--accent); opacity: .35; } }
 #models .stay { position: sticky; bottom: -6px; z-index: 1; width: calc(100% + 12px); min-height: 50px; margin: 6px -6px -6px; padding: 6px 18px; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); font-weight: 500; } #models .stay:is(:hover, :focus-visible) { background: var(--sunken); } #models .stay:focus-visible { outline-offset: -4px; }
 #shop .trial + .entry { margin-top: 14px; }
 /* The menu with the models */

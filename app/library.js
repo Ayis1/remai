@@ -151,7 +151,7 @@ function makePart() {
   if (K.kind === 'connector') { const url = keep(el('input'), 'docs', () => K.url, v => { K.url = v; }); url.placeholder = 'Address of the documentation, for a much better draft'; url.setAttribute('aria-label', 'Address of the documentation'); url.spellcheck = false; form.append(url); }
   const line = el('div'), model = S.defaults.codeModel && S.models.some(m => m.name === S.defaults.codeModel) ? S.defaults.codeModel : S.model;
   const go = el('button', 'btn primary', 'Write a draft'); go.disabled = K.busy || !model; if (K.busy) working(go, 'Writing');
-  const own = el('button', 'chip', K.busy ? 'Stop' : 'Start empty'); own.type = 'button';
+  const own = el('button', 'btn edged', K.busy ? 'Stop' : 'Start empty'); own.type = 'button';
   own.onclick = () => { if (K.busy) return remai.stopDraft(); K.draft = K.kind === 'skill' ? { name: '', description: '', instructions: '' } : { name: '', about: '', base: 'https://', keyIn: 'none', keyName: '', keyStart: '', tools: [{ name: '', about: '', method: 'GET', path: '/', inputs: [] }] }; K.problem = ''; drawExtras(); };
   line.append(go, own);
   if (K.busy) { const w = el('span', 'wait'); w.append(el('span', '', `${model} is working on it`)); line.append(w); }
@@ -170,7 +170,7 @@ const field = (label, input) => { const l = el('label'); l.append(el('b', '', la
 const bind = (o, key, name, tag = 'input') => { const i = keep(el(tag), name, () => o[key] ?? '', v => { o[key] = v; }); i.spellcheck = tag === 'textarea'; return i; };
 const choice = (o, key, options) => { const s = el('select'); s.append(...options.map(([v, t]) => new Option(t, v))); s.value = o[key]; s.onchange = () => { o[key] = s.value; drawExtras(); }; return s; };
 function finish(form, word, save) {
-  const line = el('div', 'answers'), back = el('button', 'chip', 'Back'); back.type = 'button'; back.onclick = () => { K.draft = null; K.problem = ''; drawExtras(); };
+  const line = el('div', 'answers'), back = el('button', 'btn edged', 'Back'); back.type = 'button'; back.onclick = () => { K.draft = null; K.problem = ''; drawExtras(); };
   const b = el('button', 'btn primary', word); line.append(b, back); form.append(line);
   if (K.problem) form.append(el('p', 'bad', K.problem));
   form.onsubmit = async e => { e.preventDefault(); working(b, 'Saving'); K.problem = ''; try { K.done = await save(); Object.assign(K, { draft: null, wish: '', url: '', key: '' }); } catch (err) { K.problem = said(err); } drawExtras(); };

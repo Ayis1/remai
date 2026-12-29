@@ -230,10 +230,10 @@ const GIVE = {
   ask: { pic: 'search', name: 'Answer a question', about: 'Looks through the project and explains', ask: 'What do you want to know?', place: 'For example: Where is decided how much damage a hit from behind does?', then: 'It only reads. The answer names files and lines.' },
   review: { pic: 'list', name: 'Review what is new', about: 'Looks for mistakes in the latest changes', ask: 'Anything to look at closely? (optional)', place: 'For example: Saving and loading, and what happens when a file is missing.', then: 'It only reads. Every mistake it reports is checked a second time.' }
 };
-// p: the project whose page it is. t: work at a set time that is changed. Neither: something new from the queue.
+// p: the project whose page it is. t: work at a set time that is changed.
 function openGive(p, t) {
-  const o = t ? { ...t, timed: true } : p ? ((W.gave ||= {})[p.id] ||= { what: 'goal', project: p.id }) : { what: 'review', timed: true, project: W.projects[0]?.id };
-  const name = t ? 'Change work at set times' : p ? 'Start work' : 'Work at set times', f = giveForm(o, !p, !t && !!p); openWindow('giving', name, p ? `in ${p.name}` : projectName(o.project) && t ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
+  const o = t ? { ...t, timed: true } : ((W.gave ||= {})[p.id] ||= { what: 'goal', project: p.id });
+  const name = t ? 'Change work at set times' : 'Start work', f = giveForm(o, !p, !t && !!p); openWindow('giving', name, p ? `in ${p.name}` : projectName(o.project) ? `in ${projectName(o.project)}` : '', f); f.querySelector('textarea').focus();
 }
 // o: what was filled in so far, kept until the work is given. choose: the project can be picked. both: it can also start now.
 function giveForm(o, choose, both) {
@@ -262,7 +262,7 @@ function giveForm(o, choose, both) {
   const rows = el('div', 'settings');
   if (choose) { const s = el('select'); s.append(...W.projects.map(p => new Option(p.name, p.id))); if (!project()) o.project = W.projects[0]?.id; s.value = o.project; s.setAttribute('aria-label', 'Project'); s.onchange = () => { o.project = s.value; o.check = null; own.hidden = true; loadChecks(); fit(); }; rows.append(row('Project', '', s)); }
   rows.append(checks, own, start, plan, wakes, named);
-  const foot = el('footer'), then = el('p', 'quiet'), no = el('button', 'chip', 'Cancel'), go = el('button', 'btn primary'); no.type = 'button'; no.onclick = () => { if (both) delete W.gave[o.project]; $('giving').close(); }; foot.append(then, no, go);
+  const foot = el('footer'), then = el('p', 'quiet'), no = el('button', 'btn edged', 'Cancel'), go = el('button', 'btn primary'); no.type = 'button'; no.onclick = () => { if (both) delete W.gave[o.project]; $('giving').close(); }; foot.append(then, no, go);
   const ready = () => { go.disabled = o.what !== 'review' && !o.task.trim() || o.timed && (!o.days.length || !o.at); };
   const fit = () => {
     const k = GIVE[o.what], goal = o.what === 'goal'; for (const b of kinds.children) b.setAttribute('aria-checked', b.dataset.what === o.what); for (const b of pick.children) b.setAttribute('aria-selected', b.timed === !!o.timed);
@@ -308,12 +308,12 @@ function askedChecks(p) {
   return (p.checks || []).filter(c => c.state === 'asked').map(c => {
     const box = el('div', 'may asked'), words = el('div'), set = state => async () => { await remai.setCheck(p.id, c.command, state); loadProjects(); };
     words.append(el('b', '', 'Claude asks to run a check here'), el('code', '', c.command), el('small', '', 'It runs after a model changed files, with your rights in this folder.'));
-    const yes = el('button', 'btn primary', 'Allow'), no = el('button', 'chip', 'No'); yes.onclick = set('yes'); no.onclick = set('no');
+    const yes = el('button', 'btn primary', 'Allow'), no = el('button', 'btn edged', 'No'); yes.onclick = set('yes'); no.onclick = set('no');
     box.append(words, no, yes); box.keep = JSON.stringify(['asked', p.id, c]);
     return box;
   });
 }
-const RUNS = { listed: ['Only the ones I allowed', 'A model runs only what is allowed under Checks. An entry can end in * for anything that begins like it, such as npm run *.'], ask: ['Ask me first', 'A model may ask to run any command, and waits for your yes. Those you always allow stand under Checks.'], wide: ['Nearly everything', 'Commands run without asking, with your rights. RemAI still asks before one that reaches out of the project, goes to the internet, deletes files or changes git or Windows. It judges by the text of the command, so this is no wall.'] };
+const RUNS = { listed: ['Only the ones I allowed', 'Allow them under Checks. npm run * allows all that begin like that.'], ask: ['Ask me first', 'It waits for your yes, except for those you always allow.'], wide: ['Nearly everything', 'It still asks before risky ones, such as deleting files or going online.'] };
 function commandsRow(p, row) {
   const now = RUNS[p.commands] ? p.commands : 'listed', pick = el('select'); pick.setAttribute('aria-label', 'Commands a model may run by itself');
   for (const [k, [name]] of Object.entries(RUNS)) { const o = el('option', '', name); o.value = k; pick.append(o); } pick.value = now;
@@ -362,7 +362,7 @@ function checksPart(p) {
     const row = el('div', 'rule'), text = el('code', '', c.command), press = (words, state, cls) => { const b = el('button', cls, words); b.onclick = () => set(c.command, state); return b; };
     row.append(text);
     if (c.state === 'yes') { const off = iconButton('close', `Remove ${c.command}`); off.onclick = () => set(c.command, ''); row.append(off); }
-    else if (c.state === 'asked') row.append(press('Allow', 'yes', 'btn primary'), press('No', 'no', 'chip'));
+    else if (c.state === 'asked') row.append(press('Allow', 'yes', 'btn primary'), press('No', 'no', 'btn edged'));
     else row.append(el('small', '', 'You said no'), press('Allow after all', 'yes', 'chip'));
     inner.append(row);
   }
@@ -390,7 +390,7 @@ function formatPart(p) {
 function repeats(p) {
   remai.lessons(p.id).then(l => { const now = JSON.stringify(l); const had = (W.lessons ||= {})[p.id]; if (had?.now !== now) { W.lessons[p.id] = { now, l }; if (l.length || had?.l.length) { W.drawn = null; drawPage(); } } }).catch(e => console.error(e));
   return (W.lessons?.[p.id]?.l || []).map(g => {
-    const card = el('div', 'may asked lesson'), key = g.ids[0], text = el('textarea'), row = el('div', 'answers'), yes = el('button', 'btn primary', 'Make it a rule'), no = el('button', 'chip', 'No rule');
+    const card = el('div', 'may asked lesson'), key = g.ids[0], text = el('textarea'), row = el('div', 'answers'), yes = el('button', 'btn primary', 'Make it a rule'), no = el('button', 'btn edged', 'No rule');
     text.value = W.drafts?.[key] ?? g.whys[0]; text.rows = 2; text.setAttribute('aria-label', 'The rule'); text.oninput = () => { W.drafts = { ...W.drafts, [key]: text.value }; };
     const end = async (b, rule) => { working(b, 'Saving'); try { await remai.settleLesson(p.id, g.ids, rule); W.lessons[p.id] = null; W.drawn = null; drawPage(); } catch (e) { card.append(el('p', 'bad', clearError(e))); b.replaceWith(el('span')); } };
     yes.onclick = () => text.value.trim() && end(yes, text.value.trim()); no.onclick = () => end(no, '');
@@ -411,7 +411,7 @@ const topicText = t => `${t.name}: “${t.heading}” in ${t.file}${t.when.lengt
 function topicForm(change) {
   const box = el('div'), open = pageButton('Add a topic', 'plus', () => { open.hidden = true; form.hidden = false; form.querySelector('input').focus(); }), form = el('form', 'details topic'), field = (name, place, small) => { const l = el('label'), i = el('input'); i.placeholder = place; i.spellcheck = false; l.append(el('span', '', name), ...(small ? [el('small', '', small)] : []), i); form.append(l); return i; };
   const name = field('Name', 'Damage'), file = field('Document', 'Docs/MASTER.md', 'A text file in this project'), heading = field('Heading', 'How damage works', 'The part under this heading is given to the model'), when = field('For work on (optional)', 'Source/Combat/, *.json', 'Files or folders, with commas between them. Without any, a model reads it when it sees fit.');
-  const row = el('div', 'answers'), yes = el('button', 'btn primary', 'Add topic'), no = el('button', 'chip', 'Cancel'); no.type = 'button'; no.onclick = () => { form.hidden = true; form.reset(); open.hidden = false; }; row.append(yes, no); form.append(row); form.hidden = true;
+  const row = el('div', 'answers'), yes = el('button', 'btn primary', 'Add topic'), no = el('button', 'btn edged', 'Cancel'); no.type = 'button'; no.onclick = () => { form.hidden = true; form.reset(); open.hidden = false; }; row.append(yes, no); form.append(row); form.hidden = true;
   form.onsubmit = e => { e.preventDefault(); const empty = [name, file, heading].find(i => !i.value.trim()); if (empty) return empty.focus(); change({ add: [{ kind: 'topic', name: name.value, file: file.value, heading: heading.value, when: when.value.split(',').map(w => w.trim()).filter(Boolean) }] }); };
   box.append(open, form); return box;
 }

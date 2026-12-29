@@ -137,19 +137,20 @@ function trialPart() {
   return box;
 }
 const nameOf = m => { const n = el('span', 'name'); n.append(el('b', '', m.name), ...[fitMark(m), ownMark(m.name)].filter(Boolean)); return n; };
-// One model on this PC. The whole top of the card opens its settings.
+// One model on this PC, like a row in the menu of models: a click picks it, and the sliders open its settings.
 function modelCard(m) {
   const on = m.name === S.model, open = M.tuning === m.name, row = el('div', 'entry card' + (on ? ' used' : '') + (open ? ' open' : '')), top = el('div', 'top'), info = el('button', 'who'), t = P.totals[m.name];
   const flip = split => { M.tuning = open && !split ? null : m.name; drawShop(); if (split) toSplit(); };
   info.append(nameOf(m), el('small', '', `${gb(m.size)}${speedOf(m.name)}${t ? ` · ${plural(t.replies, 'reply', 'replies')}, ${fmt.n(t.tokens)} tokens written` : ''}`));
-  info.setAttribute('aria-expanded', open); info.setAttribute('aria-label', `${m.name}, settings`); const words = el('div', 'words'), link = fitLink(m, () => flip(true)); words.append(info, ...(link ? [link] : [])); top.append(words);
-  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (!b || b === info) flip(); };
+  if (on) info.setAttribute('aria-current', 'true'); const words = el('div', 'words'), link = fitLink(m, () => flip(true)); words.append(info, ...(link ? [link] : [])); top.append(words);
+  top.onclick = e => { const b = e.composedPath().find(n => n.tagName === 'BUTTON'); if (b && b !== info || on) return; pick(m.name); drawShop(); shop.querySelector('.card.used .who')?.focus({ preventScroll: true }); };
   if (fromHugging(m.name)) { // whether it passed the test that jobs ask for
     const p = M.probes.done[m.name], now = M.probes.now.includes(m.name); info.append(el('small', !now && p && !p.tools ? 'bad' : '', now ? 'Being tested for chat and tools' : !p ? 'Not tested, so jobs cannot use it' : p.tools ? 'Passed the test for chat and tools' : `${p.chat ? 'Fine for chats and jobs without tools' : 'Did not pass the test, so jobs cannot use it'}. ${p.why}`));
     if (!now && !p?.tools) { const b = el('button', 'chip', p ? 'Test again' : 'Test'); b.onclick = async () => { await remai.testModel(m.name); lookAtProbes(); }; top.append(b); }
   }
-  const use = el('button', 'chip use-it', on ? 'In use' : 'Use'); if (on) { use.prepend(icon('check')); use.disabled = true; } else use.onclick = () => { shop.close(); pick(m.name); };
-  top.append(use, removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }), icon('down')); row.append(top);
+  if (on) { const yes = el('span', 'in-use'); yes.append(icon('check')); yes.title = 'In use'; yes.setAttribute('role', 'img'); yes.setAttribute('aria-label', 'In use'); top.append(yes); }
+  const set = iconButton('sliders', `Settings of ${m.name}`); set.classList.add('tuning'); set.setAttribute('aria-expanded', open); set.onclick = () => flip();
+  top.append(removeButton(`Delete ${m.name}`, async () => { await remai.removeModel(m.name); if (S.pull?.finished) S.pull = null; await refreshModels(); drawShop(); }), set); row.append(top);
   if (open) row.append(tunePart(m)); return row;
 }
 let typingWait;
@@ -179,11 +180,13 @@ function drawShop() {
   field.append(M.looking ? alive() : icon('search'), input);
   const sites = el('div', 'picks sites'); for (const [k, name] of Object.entries(SITES)) { const b = el('button', 'chip', name); b.setAttribute('aria-pressed', M.from === k); b.onclick = () => { if (M.from === k) return; Object.assign(M, { from: k, list: null, open: null }); findModels(); }; sites.append(b); }
   if (M.from === 'hugging') { const b = el('button', 'chip', 'Only uncensored'); b.setAttribute('aria-pressed', M.free); b.onclick = () => { M.free = !M.free; findModels(); }; sites.append(b); }
-  body.append(el('h3', 'to-add', M.q || M.free ? `Found on ${SITES[M.from]}` : M.from === 'hugging' ? 'Popular on Hugging Face now' : 'Add models, new on ollama.com'), sites, field);
+  const adding = el('div', 'title to-add'); adding.append(el('h3', '', 'Add models'), el('small', '', M.q || M.free ? 'Search results' : M.from === 'hugging' ? 'Popular now' : 'Newest first')); body.append(adding, sites, field);
   if (M.from === 'hugging') body.append(el('p', 'quiet', 'Anyone can put a model here. RemAI tests a model for chat and tools after the download, before jobs can use it.'));
   if (M.looking) body.append(loadingCards(M.q ? `Looking for ${M.q} on ${SITES[M.from]}` : 'Fetching the list'));
   else if (M.problem) body.append(emptyState('globe', 'No list to show', M.problem, [['Try again', 'retry', findModels]]));
   else if (M.list && !M.list.length) body.append(emptyState('search', `No model found for “${M.q}”`, 'Try a shorter name, or a word such as coder, vision or small.'));
+  // About five at a time, and the rest by scrolling inside the list.
+  const found = el('div', 'found'), was = shop.querySelector('.found'); found.of = M.list;
   for (const m of M.looking ? [] : M.list || []) {
     const box = el('div', 'entry model'), b = el('button');
     b.setAttribute('aria-expanded', M.open === m.name);
@@ -204,9 +207,10 @@ function drawShop() {
       }
       box.append(list);
     }
-    body.append(box);
+    found.append(box);
   }
-  shop.replaceChildren(head, body);
+  if (found.firstChild) body.append(found); const far = was?.of === M.list ? was.scrollTop : 0;
+  shop.replaceChildren(head, body); found.scrollTop = far;
   body.scrollTop = y; if (M.adding) toAdding();
   if (focus) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }

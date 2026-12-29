@@ -72,7 +72,7 @@ function drawPrompts(at) {
   const form = (p, i) => {
     const f = el('form', 'details entry'), name = el('input'), text = el('textarea'), row = el('div', 'answers'), wrong = el('p', 'bad'), label = (t, small, n) => { const l = el('label'); l.append(el('span', '', t), ...(small ? [el('small', '', small)] : []), n); return l; };
     name.value = p.name; name.placeholder = 'explain'; name.spellcheck = false; text.value = p.text; text.rows = 6; text.placeholder = 'Explain this in plain words:\n\n{details}';
-    const save = el('button', 'btn primary', 'Save'), no = el('button', 'chip', 'Cancel'); no.type = 'button'; no.onclick = () => drawPrompts(null); row.append(save, no);
+    const save = el('button', 'btn primary', 'Save'), no = el('button', 'btn edged', 'Cancel'); no.type = 'button'; no.onclick = () => drawPrompts(null); row.append(save, no);
     f.append(label('Name', '', name), label('What it says', '{details} is where the rest of your message goes. Without it, that comes last.', text), wrong, row);
     f.onsubmit = e => { e.preventDefault(); const n = name.value.trim().replace(/^\//, '').toLowerCase().replace(/\s+/g, '-'); wrong.textContent = !n ? 'Give it a name.' : !text.value.trim() ? 'Write what it says.' : list.some((x, k) => x.name === n && k !== i) ? `There is already one called /${n}.` : ''; if (!wrong.textContent) store(i < 0 ? [...list, { name: n, text: text.value.trim() }] : list.map((x, k) => (k === i ? { name: n, text: text.value.trim() } : x))); };
     setTimeout(() => name.focus()); return f;

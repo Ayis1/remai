@@ -1,5 +1,5 @@
-// Movement while the model works: three dots that leap over each other in turn,
-// a light that runs over the words, and new text that fades in.
+// Movement while the model works: three dots with a wave through them, as if
+// somebody is typing, a light that runs over the words, and new text that fades in.
 const alive = () => { const i = el('i', 'alive'); i.append(el('i'), el('i'), el('i')); i.setAttribute('aria-hidden', 'true'); return i; };
 const FADE = 450;
 // Rows are drawn again while work goes on. This keeps their glow where it was, and all of them together.

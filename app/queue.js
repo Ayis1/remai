@@ -24,9 +24,9 @@ function queuePage() {
     const up = small('up', 'Do this earlier', c, () => remai.moveJob(c.id, waiting[i - 1].id)), down = small('down', 'Do this later', c, () => remai.moveJob(c.id, waiting[i + 2]?.id)), first = small('first', 'Do this first', c, () => remai.moveJob(c.id, waiting[0].id));
     up.disabled = !i; down.disabled = i === waiting.length - 1; first.disabled = !i; return line(c, [i, waiting.length, Q.paused], first, up, down, stop(c));
   })));
-  if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude stand here in line, and you can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
+  if (!running.length && !waiting.length) out.push(Object.assign(emptyState('tray', 'Nothing is waiting', S.loaded ? 'Jobs from Claude and work you start in a project stand here in line. You can change their order.' : 'Reading your work'), { keep: 'none' + S.loaded }));
   if (broken.length) out.push(part('Did not work', broken.map(c => { const b = pageButton('Try again', 'retry', () => act(b, () => remai.retryJob(c.id))); b.dataset.k = 'again' + c.id; b.setAttribute('aria-label', `Try again: ${c.title}`); return line(c, c.job.state, b); })));
-  out.push(timesPart(part), tellPart());
+  if (Q.times.length) out.push(timesPart(part)); out.push(tellPart());
   return out;
 }
 
@@ -44,9 +44,9 @@ function timeRow(t, own) {
   edit.onclick = () => openGive(null, t); off.onclick = async () => { if (!off.dataset.sure) { off.dataset.sure = 1; off.className = 'chip bad'; off.replaceChildren('Remove?'); return; } try { await remai.removeTime(t.id); } catch (e) { info.append(el('small', 'bad', clearError(e))); return; } await refreshList(); };
   buttons.append(now, edit, off); row.append(info, buttons); row.keep = JSON.stringify([t, project?.name, job?.job.state, l && when(l.at)]); return row;
 }
+// Set up with Start work in a project. Here is what every project has, once there is any.
 function timesPart(part) {
-  const rows = Q.times.map(t => timeRow(t)), add = pageButton('Add', 'plus', () => openGive()); add.keep = 'add'; if (W.projects.length) rows.push(add);
-  const s = part('At set times', rows); s.classList.add('times'); s.firstChild.after(el('p', 'quiet', Q.times.length ? 'It runs without the app open, as long as you are signed in to Windows. Claude hears about it the next time it works in that project.' : 'Work for the night, such as a review of the day. It is ready for you and Claude in the morning.')); return s;
+  const s = part('At set times', Q.times.map(t => timeRow(t))); s.classList.add('times'); s.firstChild.after(el('p', 'quiet', 'It runs without the app open, as long as you are signed in to Windows. Claude hears about it the next time it works in that project.')); return s;
 }
 /* ---------- Windows messages ---------- */
 function tellPart() {
