@@ -19,10 +19,11 @@ function Head({ name, about, onClose }: Pick<Props, 'name' | 'about' | 'onClose'
  *  In it, a part with the class scroll is the part that scrolls, and a footer stays in sight. */
 export function Window({ id, label, name, about, open, onClose, children }: Props) {
   const box = useRef<HTMLDialogElement>(null);
+  // The browser tells of closing a little later. By then the window can be open again, and stays so.
   const outside = useRef(false); // a press that began on text and ended outside is no press outside
   useLayoutEffect(() => { if (!open && box.current!.open) box.current!.close(); }, [open]);
   return (
-    <dialog ref={box} id={id} aria-label={label} onClose={e => { if (e.target === box.current && open) onClose(); }}
+    <dialog ref={box} id={id} aria-label={label} onClose={e => { if (e.target === box.current && open && !box.current.open) onClose(); }}
       onPointerDown={e => { outside.current = e.target === box.current; }}
       onClick={e => { if (outside.current && e.target === box.current) onClose(); }}>
       {open && <>
