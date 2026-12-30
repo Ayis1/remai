@@ -23,7 +23,7 @@ What the tests cover, where the name does not say it:
 
 **The interface**, in `app/`, is React and TypeScript. Vite builds it into `out/`, which the window opens. The rest of RemAI is plain JavaScript that runs as it is.
 
-- `app/Safe.tsx`: what cannot be drawn is left out, one reply or the whole window, and written to `errors.txt` in the data folder.
+- `app/Safe.tsx`: what cannot be drawn is left out, one reply or the whole window, and written to `log.txt` in the data folder.
 - `app/tokens.css`: every colour, letter size, gap, corner and speed, each a plain value with a name. A token never uses another token.
 - `app/components/`, `app/components.css`: every part that is used more than once, such as buttons, fields, switches, cards and windows, put together from the tokens. `npm run storybook` shows all of them in every state, light and dark. The stories are in `stories/`. Look there before you make something new.
 - `app/state/`: what the interface knows, in one store (`store.ts`), and what can be done with it. A screen takes what it shows from the store, and never talks to another screen.

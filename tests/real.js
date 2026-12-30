@@ -12,7 +12,9 @@ h.run(async () => {
   const page = await h.start();
   const { until, ask, finished, shot, step } = h;
   await until(() => document.querySelector('#model-name').textContent !== 'Choose a model');
-  await page.click('#new'); await shot('1-empty-dark'); await shot('1-empty-light', 'light');
+  await page.click('#new');
+  await shot('1-empty-dark');
+  await shot('1-empty-light', 'light');
   await page.click('#model');
   await page.locator('#models .pick', { hasText: MODEL }).click();
   await ask('Print hello in Python. Only a code block.');
@@ -20,24 +22,36 @@ h.run(async () => {
   await shot('3-streaming');
   await finished(LONG);
   assert.ok(await page.locator('.code').count(), 'code block');
-  assert.ok(await page.evaluate(() => { const t = app.get().trace; return t.final && t.tokens.length >= t.final.eval_count - 2; }), 'every token recorded');
-  await h.stats(); await page.waitForTimeout(1500);
-  await shot('4-stats-dark'); await shot('4-stats-light', 'light');
+  assert.ok(
+    await page.evaluate(() => {
+      const t = app.get().trace;
+      return t.final && t.tokens.length >= t.final.eval_count - 2;
+    }),
+    'every token recorded'
+  );
+  await h.stats();
+  await page.waitForTimeout(1500);
+  await shot('4-stats-dark');
+  await shot('4-stats-light', 'light');
   step('real reply, thinking and stats');
   await page.click('[data-tab=tokens]');
   await page.locator('.tok.t').nth(4).hover();
   await shot('5-tokens');
-  await page.click('[data-tab=raw]'); await shot('6-raw');
+  await page.click('[data-tab=raw]');
+  await shot('6-raw');
   await page.click('[data-tab=stats]');
   step('real token odds');
 
-  await page.click('#model'); await page.locator('#think .button-group button', { hasText: 'Off' }).click(); await page.keyboard.press('Escape');
+  await page.click('#model');
+  await page.locator('#think .button-group button', { hasText: 'Off' }).click();
+  await page.keyboard.press('Escape');
   await page.click('#model');
   await page.locator('#models .pick', { hasText: OTHER }).click();
   await ask('Which word did I ask you to print? Only the word.');
   await finished(LONG);
   assert.match(await page.locator('.reply .md.text').last().textContent(), /hello/i);
-  await page.click('#model'); await page.waitForTimeout(600);
+  await page.click('#model');
+  await page.waitForTimeout(600);
   await shot('7-switched');
   step('switched model remembers the chat');
 
@@ -48,7 +62,10 @@ h.run(async () => {
   });
   assert.ok(!danger.bad && !/<img src="?x|javascript:/.test(danger.html), danger.html);
   await page.waitForTimeout(200);
-  assert.deepEqual(h.problems.filter(p => !/example\.com/.test(p)), []);
+  assert.deepEqual(
+    h.problems.filter(p => !/example\.com/.test(p)),
+    []
+  );
   await h.app.close();
   const ps = await (await fetch('http://127.0.0.1:11434/api/ps')).json();
   assert.ok(!(ps.models || []).some(m => m.name === MODEL || m.name === OTHER), 'models unloaded on close');

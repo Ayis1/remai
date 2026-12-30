@@ -13,7 +13,13 @@ h.run(async () => {
     await h.ask('What is the newest stable Unreal Engine version and when did it come out? Look it up, answer in one sentence.');
     await h.finished(LONG);
     await page.waitForTimeout(500);
-    console.log(model, '|', (await page.locator('.step summary').allTextContents()).join(' | '), '|', await page.locator('.md.text').last().textContent());
+    console.log(
+      model,
+      '|',
+      (await page.locator('.step summary').allTextContents()).join(' | '),
+      '|',
+      await page.locator('.md.text').last().textContent()
+    );
     assert.ok(await page.locator('.step details.done').count(), 'it searched');
     await h.shot('11-web-' + model.split(':')[0]);
     h.step(model + ' answers from the web');

@@ -6,11 +6,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.join(import.meta.dirname, '..');
-execFileSync(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' }); // app/ into out/
+execFileSync(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn'], {
+  cwd: root,
+  stdio: 'inherit'
+}); // app/ into out/
 const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 fs.writeFileSync(path.join(root, 'version.json'), JSON.stringify({ commit, at: Date.now() })); // which commit the app is, see lib/version.js
 await packager({
-  dir: root, name: 'RemAI', platform: 'win32', arch: 'x64', out: path.join(root, process.argv[2] || 'dist'),
-  overwrite: true, icon: path.join(root, 'app', 'icon.ico'),
-  ignore: [/^\/dist(-test)?($|\/)/, /^\/tests($|\/)/, /^\/tools($|\/)/, /^\/stories($|\/)/, /^\/storybook-static($|\/)/, /^\/app\/(?!icon\.)/, /^\/out\/(assets\/)?stories/, /^\/\.(git|storybook)/]
+  dir: root,
+  name: 'RemAI',
+  platform: 'win32',
+  arch: 'x64',
+  out: path.join(root, process.argv[2] || 'dist'),
+  overwrite: true,
+  icon: path.join(root, 'app', 'icon.ico'),
+  ignore: [
+    /^\/dist(-test)?($|\/)/,
+    /^\/tests($|\/)/,
+    /^\/tools($|\/)/,
+    /^\/stories($|\/)/,
+    /^\/storybook-static($|\/)/,
+    /^\/app\/(?!icon\.)/,
+    /^\/out\/(assets\/)?stories/,
+    /^\/\.(git|storybook)/
+  ]
 });
