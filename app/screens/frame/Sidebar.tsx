@@ -10,7 +10,7 @@ import { get, set, useApp, usePick, withItem } from '../../state/store';
 import type { Project, Row } from '../../state/types';
 import { active, chatsOf, go, projectName, removeProject, threadsOf } from '../../state/work';
 import { closeMenu, openMenu } from './Menu';
-import { Speed } from './Speed';
+import { SpeedRow } from './Speed';
 
 const THREADS = 6, CHATS = 4; // shown under a project before "All"
 
@@ -154,7 +154,7 @@ export function Sidebar() {
         {q && !items.length && <EmptyState pic="search" name="Nothing found">No work or chat has “{search.trim()}” in its name.</EmptyState>}
       </nav>
       <div id="below" role="group" aria-label="Models and connectors" className={more ? 'more' : undefined}>
-        <Speed />
+        <SpeedRow />
         <button id="open-models" className="row" onClick={() => openShop()}><Icon name="cpu" />Models</button>
         <button id="open-extras" className="row" onClick={() => { set({ extrasOpen: true }); loadExtras(); }}><Icon name="plug" />Connectors and skills</button>
       </div>

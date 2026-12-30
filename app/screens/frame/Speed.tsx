@@ -1,51 +1,48 @@
-// The pill at the bottom of the list. The switch is for Full speed only. A press on the words opens the modes,
-// one of which holds whenever Full speed is off. What each mode does is in lib/room.js.
+// How fast models may be, for the whole app: chats, jobs from Claude and work at set times. More speed for them
+// leaves less of the PC for everything else. What each step does is in lib/room.js.
 import { useEffect, useState } from 'react';
-import { Icon, MenuItem, Shares, Toggle, type IconName } from '../../components';
+import { Gauge, Icon, Shares, Steps } from '../../components';
 import { remai } from '../../state/api';
 import { gb } from '../../state/format';
-import { get, set, useApp } from '../../state/store';
-import { closeMenu, openMenu } from './Menu';
+import { set, useApp } from '../../state/store';
+import { openMenu } from './Menu';
 
-type Mode = 'shared' | 'quiet' | 'whisper';
-type Places = Record<Mode, { card: number; memory: number; disk: number }>;
-const MODES: [Mode, string, IconName, string][] = [
-  ['shared', 'Shared', 'half', 'Up to half of your graphics card. For small games and work beside it.'],
-  ['quiet', 'Quiet', 'moon', 'Keeps off your graphics card, and uses the memory that is free. Slow.'],
-  ['whisper', 'Whisper', 'feather', 'Hardly any memory either, for the biggest games. Very slow.']
+type Speed = 'whisper' | 'quiet' | 'shared' | 'full';
+interface Spread { places: Record<Speed, { card: number; memory: number; disk: number }>; pace: Partial<Record<Speed, number>> }
+// From the slowest to the fastest.
+const SPEEDS: { id: Speed; name: string; pace: string; models: string; pc: string }[] = [
+  { id: 'whisper', name: 'Minimal', pace: 'Slowest', models: 'Very slow. They are read from your SSD while they work.', pc: 'All yours. The graphics card and nearly all memory stay free.' },
+  { id: 'quiet', name: 'Low', pace: 'Slow', models: 'Slow. They run on the processor instead of the graphics card.', pc: 'Runs as usual. The graphics card stays free, but free memory is used.' },
+  { id: 'shared', name: 'Balanced', pace: 'Medium', models: 'Quick when they are small, slower when they are big.', pc: 'A little slower. About half of the graphics card stays free.' },
+  { id: 'full', name: 'Full', pace: 'Fastest', models: 'As fast as this PC can. Best when you are away.', pc: 'Noticeably slower. The graphics card is taken.' }
 ];
-const modeOf = (d: Record<string, any>) => MODES.find(([id]) => id === d.mode) || MODES[1];
-const keep = async (patch: { fullSpeed?: boolean; mode?: Mode }) => { set(s => ({ defaults: { ...s.defaults, ...patch } })); await remai.settings(patch); };
+/** Which step holds now. */
+export const speedOf = (d: Record<string, any>) => SPEEDS.find(s => s.id === (d.fullSpeed !== false ? 'full' : d.mode)) || SPEEDS[1];
+const keep = async (id: Speed) => { const patch = id === 'full' ? { fullSpeed: true } : { fullSpeed: false, mode: id }; set(s => ({ defaults: { ...s.defaults, ...patch } })); await remai.settings(patch); };
+const perSecond = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} /s`;
 
-/** Where the model of the message box would sit in each mode, as the PC is right now. */
-function Modes() {
-  const { mode, fullSpeed } = useApp(s => s.defaults), model = useApp(s => s.model), [places, setPlaces] = useState<Places | null>(null), now = modeOf({ mode })[0];
-  useEffect(() => { let here = true; if (model) remai.spread(model).then((p: Places | null) => { if (here) setPlaces(p); }); return () => { here = false; }; }, [model]);
-  const pick = (mode: Mode) => { keep({ mode, fullSpeed: false }); closeMenu(); };
-  return <>
-    <p>{fullSpeed !== false ? 'Full speed is on. Pick a mode to leave it.' : 'How far models step back'}</p>
-    {MODES.map(([id, name, pic, about]) => {
-      const p = places?.[id];
-      return (
-        <MenuItem key={id} pic={pic} on={fullSpeed === false && now === id} onClick={() => pick(id)}>
-          {name}<small>{about}</small>
-          <Shares label={`${model || 'A model'} in ${name}`} parts={[['Graphics card', p?.card || 0], ['Memory', p?.memory || 0], ['SSD', p?.disk || 0]]} say={gb} />
-        </MenuItem>
-      );
-    })}
-    <p className="under">{model ? `Where ${model} would sit right now` : 'Choose a model to see where it would sit'}</p>
-  </>;
-}
-/** For the whole app: chats, jobs from Claude and work at set times. */
-export function Speed() {
-  const d = useApp(s => s.defaults), on = d.fullSpeed !== false, [, name, pic, about] = modeOf(d), open = useApp(s => s.menu?.owner === 'modes');
+function Speeds() {
+  const now = useApp(s => speedOf(s.defaults)), model = useApp(s => s.model), [known, setKnown] = useState<Spread | null>(null), p = known?.places[now.id], pace = known?.pace || {};
+  useEffect(() => { let here = true; if (model) remai.spread(model).then((k: Spread | null) => { if (here) setKnown(k); }); return () => { here = false; }; }, [model]);
   return (
-    <div id="full-speed" className="row">
-      <button type="button" className="grow" aria-haspopup="menu" aria-expanded={open} title={on ? 'Models use your graphics card, so games run badly. Best overnight. Click to pick another mode.' : `${about} Click to pick another mode.`}
-        onClick={e => { e.stopPropagation(); openMenu(e.currentTarget.parentElement!, 'modes', <Modes />); }}>
-        <Icon name={on ? 'bolt' : pic} /><span>Full speed<small>{on ? `Then back to ${name}` : `${name} mode`}</small></span>
-      </button>
-      <Toggle on={on} label="Full speed" onChange={fullSpeed => { if (get().menu) closeMenu(); return keep({ fullSpeed }); }} />
+    <div className="speeds" onClick={e => e.stopPropagation()}>
+      <header><b>{now.name}</b><span>{now.pace}</span></header>
+      <Steps label="Speed of the models" now={now.id} onPick={keep} ends={['Slower', 'Faster']} options={SPEEDS.map(s => [s.id, s.name, pace[s.id] ? perSecond(pace[s.id]!) : ''])} />
+      <dl><dt><Icon name="bolt" />Models</dt><dd>{now.models}</dd><dt><Icon name="cpu" />Your PC</dt><dd>{now.pc}</dd></dl>
+      <footer>
+        <small>{model ? `Where ${model} sits` : 'Choose a model to see where it sits'}</small>
+        <Shares label={`${model || 'A model'} at ${now.name}`} parts={[['Graphics card', p?.card || 0], ['Memory', p?.memory || 0], ['SSD', p?.disk || 0]]} say={gb} />
+        <small>{Object.keys(pace).length ? '/s: tokens a second in its last answer at that speed' : 'After an answer you see its tokens a second here'}</small>
+      </footer>
     </div>
+  );
+}
+export function SpeedRow() {
+  const now = useApp(s => speedOf(s.defaults)), open = useApp(s => s.menu?.owner === 'speed');
+  return (
+    <button type="button" id="speed" className="row" aria-haspopup="dialog" aria-expanded={open} title={`Models: ${now.models} Your PC: ${now.pc}`}
+      onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'speed', <Speeds />); }}>
+      <Gauge at={SPEEDS.indexOf(now) + 1} of={SPEEDS.length} /><span className="grow">Speed</span><span className="now">{now.name}</span>
+    </button>
   );
 }

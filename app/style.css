@@ -621,11 +621,10 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .advice .rule small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-s); }
 .advice .rule .switch { flex: none; }
 .advice .answers { margin-top: var(--space-7); }
-#full-speed { height: auto; padding: 0 var(--space-7) 0 0; }
-#full-speed > button { display: flex; align-items: center; gap: var(--space-5); min-width: 0; padding: var(--space-3) 0 var(--space-3) var(--space-7); border-radius: var(--round); text-align: left; line-height: var(--lead-tight); }
-#full-speed small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-xs); }
-#ctx:has(.shares) { width: 372px; }
-#ctx > p { margin: 0; padding: var(--space-4) var(--space-6); color: var(--soft); font-size: var(--size-s); }
-#ctx > button:has(.shares) { align-items: flex-start; padding: var(--space-5) var(--space-6); }
-#ctx > button:has(.shares) .grow { min-width: 0; white-space: normal; } #ctx > button:has(.shares) small { display: block; }
-#ctx > button:has(.shares) { position: relative; } #ctx > button:has(.shares) .tick { position: absolute; top: var(--space-5); right: var(--space-6); }
+#speed .now { color: var(--soft); font-size: var(--size-s); }
+#ctx:has(.speeds) { width: 372px; padding: var(--space-7); }
+.speeds { white-space: normal; line-height: var(--lead); }
+.speeds header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-5); } .speeds header b { font-size: var(--size-2xl); font-weight: var(--weight-medium); letter-spacing: var(--close); } .speeds header span { color: var(--soft); }
+.speeds dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-6); min-height: 100px; align-content: start; margin: var(--space-7) 0; font-size: var(--size-m); }
+.speeds dt { display: flex; align-items: center; gap: var(--space-3); height: 1.5em; font-weight: var(--weight-medium); } .speeds dd { margin: 0; color: var(--soft); }
+.speeds footer { padding-top: var(--space-6); border-top: 1px solid var(--line); }

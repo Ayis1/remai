@@ -10,15 +10,15 @@ const { Room } = require('../lib/room');
 
 (async () => {
   { // Half of the card at the most, less when others hold more of it, and none when it is full. A change of the share is noticed.
-    const f = new Fit(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-')), { read: async () => ({ used: 500, all: 16376 }) }), big = { bytes: 17.7e9, blocks: 65 }, takes = others => f.takes('big', 16384, others, { all: 16376 }, big);
-    assert.ok(takes(500) > 4000 && takes(500) < 8188, `${takes(500)}`); assert.ok(takes(9000) < takes(500) && takes(9000) > 0); assert.equal(takes(15000), 0); assert.equal(f.takes('small', 16384, 500, { all: 16376 }, { bytes: 3e9, blocks: 30 }), 3e9 / 1048576);
-    const half = await f.layers('big', 16384, [], big, true); assert.ok(half > 0 && half < 40, `${half}`); assert.ok(f.changed('big', false) && !f.changed('big', true));
+    const f = new Fit(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-')), { read: async () => ({ used: 500, all: 16376 }) }), big = { bytes: 17.7e9, blocks: 65 }, takes = others => f.takes('big', 16384, others, { all: 16376 }, big, true);
+    assert.ok(takes(500) > 4000 && takes(500) < 8188, `${takes(500)}`); assert.ok(takes(9000) < takes(500) && takes(9000) > 0); assert.equal(takes(15000), 0); assert.equal(f.takes('small', 16384, 500, { all: 16376 }, { bytes: 3e9, blocks: 30 }, true), 3e9 / 1048576);
+    const half = await f.layers('big', 16384, [], big, true); assert.ok(half > 0 && half < 40, `${half}`); f.pace('big', 'full', 31.26); f.pace('big', 'quiet', 4); assert.deepEqual(f.pace('big'), { full: 31.3, quiet: 4 }); assert.ok(f.changed('big', false) && !f.changed('big', true));
   }
   { // A big model that finds no memory beside the card is read from its file instead, once, and from then on.
     const { Ollama } = require('../lib/ollama'), o = new Ollama(), tried = []; let why = 'ggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer'; o.answer = async function* (b) { tried.push(!!b.options.use_mmap); if (!b.options.use_mmap) throw new Error(why); yield 'word'; };
     const go = async () => { const l = []; for await (const x of o.chat({ model: 'big', options: {} })) l.push(x); return l; }; assert.deepEqual(await go(), ['word']); assert.deepEqual(tried, [false, true]); assert.ok(o.mapped.has('big')); why = 'something else'; await assert.rejects(go(), /something else/); assert.equal(tried.length, 3);
   }
-  { // Off the card with Full speed off, always and at once, with patience for a slow disk; on it again when it is on.
+  { // Off the card at the slow speeds, always and at once, with patience for a slow disk; on it again at Full.
     let full = false, mode; const room = new Room({ settings: () => ({ fullSpeed: full, mode }), still: true }); assert.equal(room.low, true); assert.deepEqual([room.options().num_gpu, room.options().use_mmap], [0, true]); assert.equal(room.patience(90000), 3600000); assert.equal(room.patience(0), 0);
     mode = 'whisper'; const { num_thread } = room.options(); mode = 'quiet'; assert.ok(num_thread < room.options().num_thread); mode = 'nonsense'; assert.equal(room.now, 'quiet'); mode = 'shared'; assert.deepEqual([room.low, room.half], [false, true]);
     full = true; assert.deepEqual([room.low, room.half], [false, false]); assert.equal(room.patience(90000), 90000); assert.equal(await room.up('nothing.exe', 'x'), null);

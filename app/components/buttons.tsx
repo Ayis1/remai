@@ -96,6 +96,32 @@ export function ButtonGroup<T extends string | boolean>({ label, options, now, o
   );
 }
 
+/** One of a few steps, from little to much, as bars that rise. The arrow keys go from one to the next. small: a line below its name. */
+export function Steps<T extends string>({ label, options, now, onPick, ends }: { label: string; options: [id: T, name: string, small?: string][]; now: T; onPick: (id: T) => void; ends: [string, string] }) {
+  const at = options.findIndex(([id]) => id === now);
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = /^Arrow(Right|Up)$/.test(e.key) ? 1 : /^Arrow(Left|Down)$/.test(e.key) ? -1 : 0; if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const to = Math.max(0, Math.min(options.length - 1, at + step)); onPick(options[to][0]); (e.currentTarget.children[to] as HTMLElement).focus();
+  };
+  return (
+    <div className="steps">
+      <div role="radiogroup" aria-label={label} onKeyDown={key}>
+        {options.map(([id, name, small], i) => (
+          <button key={id} type="button" role="radio" aria-checked={i === at} tabIndex={i === at ? 0 : -1} className={i <= at ? 'filled' : undefined} onClick={() => onPick(id)}>
+            <span className="well"><i style={{ height: `${(i + 1) / options.length * 100}%` }} /></span><b>{name}</b><small>{small}</small>
+          </button>
+        ))}
+      </div>
+      <p aria-hidden="true"><span>{ends[0]}</span><i /><span>{ends[1]}</span></p>
+    </div>
+  );
+}
+/** The same as a small sign: how many of the bars are filled. */
+export function Gauge({ at, of }: { at: number; of: number }) {
+  return <span className="gauge" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} className={i < at ? 'filled' : undefined} style={{ height: `${(i + 1) / of * 100}%` }} />)}</span>;
+}
+
 interface MenuItemProps { children: ReactNode; pic?: IconName; small?: string; under?: string; on?: boolean; className?: string; title?: string; onClick: (e: MouseEvent) => unknown }
 
 /** One line in a menu. With on it is a choice, with a tick on the one that holds. */

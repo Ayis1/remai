@@ -103,6 +103,16 @@ button:not(.chip):hover > .down { translate: 0 2px; } /* a chip rises itself, an
 .menu > button > span { white-space: nowrap; } .menu > button > .grow { flex: 1; }
 .menu .bad, .menu .bad > .i:first-child { color: var(--bad); }
 .menu small { color: var(--soft); font-size: var(--size-s); }
+.steps > div { display: flex; gap: var(--space-3); }
+.steps button { flex: 1; min-width: 0; display: grid; justify-items: center; padding: var(--space-4) var(--space-2); border-radius: var(--corner-m); text-align: center; transition: background var(--quick); }
+.steps button:hover { background: var(--veil); } .steps button[aria-checked=true] { background: var(--veil-strong); }
+.steps .well { display: flex; align-items: flex-end; width: 100%; height: 72px; padding: 0 var(--space-4); margin-bottom: var(--space-4); }
+.steps .well i { flex: 1; border-radius: var(--corner-s); background: var(--line); transition: background var(--smooth); }
+.steps .filled .well i { background: var(--accent-line); } .steps [aria-checked=true] .well i { background: var(--accent); }
+.steps b { font-size: var(--size-m); font-weight: var(--weight-medium); } .steps small { min-height: 1.5em; color: var(--soft); font-size: var(--size-xs); font-variant-numeric: tabular-nums; }
+.steps p { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-2) var(--space-4) 0; color: var(--soft); font-size: var(--size-xs); } .steps p i { flex: 1; border-top: 1px solid var(--line); }
+.gauge { display: inline-flex; align-items: flex-end; gap: var(--space-1); width: var(--icon-l); height: var(--icon-s); flex: none; }
+.gauge i { flex: 1; border-radius: var(--space-1); background: var(--edge-strong); transition: background var(--smooth); } .gauge .filled { background: var(--accent); }
 .shares { display: block; margin-top: var(--space-3); font-size: var(--size-xs); color: var(--soft); }
 .shares .parts { display: flex; height: var(--track); border-radius: var(--round); overflow: hidden; background: var(--line); }
 .shares .parts i { flex: 0 1 0; transition: flex-grow var(--smooth); }

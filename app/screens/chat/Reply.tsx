@@ -1,3 +1,4 @@
+import { speedOf } from '../frame/Speed';
 import { memo } from 'react';
 import { Button, CopyButton, IconButton, WaitLine } from '../../components';
 import { remai } from '../../state/api';
@@ -21,10 +22,10 @@ function noteOf(m: Message) {
 }
 /** What it is doing while no words come. */
 function Waiting({ m, kind, status }: { m: Message; kind?: string; status?: string }) {
-  const ready = useApp(s => s.models.find(x => x.name === m.model)?.loaded);
+  const ready = useApp(s => s.models.find(x => x.name === m.model)?.loaded), speed = useApp(s => speedOf(s.defaults).name);
   // Thinking and running tools show their own light, and a question waits for the reader.
   const hidden = /^(thinking|writing)$/.test(kind || '') || (kind === 'tool' && /asking|running/.test(status || ''));
-  const slow = m.crowd?.easy ? '. It goes slowly, because Full speed is off' : m.crowd ? `. It is slow, because ${namesOf(m.crowd.names)} ${m.crowd.names.length > 1 ? 'hold' : 'holds'} ${m.crowd.gb} GB of the graphics card` : '';
+  const slow = m.crowd?.easy ? `. It goes slowly, because Speed is set to ${speed}` : m.crowd ? `. It is slow, because ${namesOf(m.crowd.names)} ${m.crowd.names.length > 1 ? 'hold' : 'holds'} ${m.crowd.gb} GB of the graphics card` : '';
   return (
     <WaitLine as="div" hidden={hidden} time={kind === 'text' ? '' : running(m)}>
       {m.waiting ? 'Waiting for a job from Claude to finish' : kind === 'text' ? '' : `${ready ? 'Reading' : `Loading ${m.model}`}${slow}`}
