@@ -81,6 +81,8 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 - **Claude first, then local**: "Prioritise Claude limit" lets your own Claude Code do the goals you start, until a part of your limit is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
 - **Without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC, and go on from there.
 - **Setting up Claude**: the window with models installs Claude Code and signs you in with a press. RemAI never sees the sign-in. The same place shows how much of your plan is used. Numbers older than ten minutes are asked for again when you look, which costs one very small question to Haiku.
+- **Test the link**: a button in the settings of a project looks whether Claude can start RemAI in that folder, whether it hears you, whether RemAI can still read what Claude Code keeps, and whether the app and the connector are the same version. It asks Claude nothing, so it costs no tokens.
+- **Claude says how it went**: with its next job Claude passes what it did with the last result: used, corrected or thrown away. That counts what was really saved, and corrections that keep coming back become a rule you can accept.
 - **The Chat tab of Claude Desktop**: "Connect" under Connectors and skills adds RemAI there. Its chats have no folder, so they name the project they are about.
 
 ## Chats
@@ -176,7 +178,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 - What you write in Claude Desktop after "Open in Claude" is not shown in RemAI. It needs Claude Code 2.1.285 or newer.
 - "Prioritise Claude limit" is only for goals started in RemAI. How much of the limit is used comes from a line of Claude Code that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
 - Getting work from Claude uses your plan each time, also when there is nothing to do. When Claude cannot look at finished work, or sent it back too often, the work waits until you put it in. Nothing is committed.
-- What Claude did is read from its saved conversations on this PC. If Claude Code changes how it saves them, that stops working.
+- What Claude did is read from its saved conversations on this PC. If Claude Code changes how it saves them, that stops working. "Test the link" in the settings of a project says so.
 - The main chat of a project in Claude Desktop is reached only through one of its threads that is open on this PC. A project whose threads all work in the cloud is not found.
 
 **The web and small apps**

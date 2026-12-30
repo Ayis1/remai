@@ -23,7 +23,8 @@ await packager({
   ignore: [
     /^\/dist(-test)?($|\/)/,
     /^\/tests($|\/)/,
-    /^\/tools($|\/)/, /^\/work-copy($|\/)/,
+    /^\/tools($|\/)/,
+    /^\/work-copy($|\/)/,
     /^\/stories($|\/)/,
     /^\/storybook-static($|\/)/,
     /^\/app\/(?!icon\.)/,

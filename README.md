@@ -63,5 +63,6 @@ Claude and RemAI talk through a small connector on your PC, without an open port
 ## Read more
 
 - [What RemAI can and cannot do](docs/FEATURES.md)
+- [What was tried for real](docs/PROVEN.md), and what was not
 - [How it is built](docs/INSIDE.md): running the tests, the layout of the code, what keeps tools safe, and every tool Claude gets
 - `npm run storybook` shows every part of the interface, which is made with React and TypeScript

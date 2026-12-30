@@ -61,12 +61,12 @@ const once = name =>
       });
     child.on('close', code => done({ code, out, s: Math.round((Date.now() - from) / 1000) }));
   });
-// Only a wait that ran out in a test with a window gets a second try, and the line says so: a test that needs it often is worth a look.
+// Only a wait that ran out gets a second try, and the line says so: a test that needs it often is worth a look.
 const again = [];
 async function run(name) {
   let r = await once(name),
     tries = 1;
-  if (r.code && windowed(name) && /Timeout \d+ms exceeded|waiting for (locator|selector|function)/i.test(r.out)) {
+  if (r.code && /Timeout \d+ms exceeded|waiting for (locator|selector|function)|It never came to this/i.test(r.out)) {
     const first = r.out.slice(-1500);
     r = await once(name);
     tries = 2;

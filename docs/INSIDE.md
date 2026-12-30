@@ -4,14 +4,19 @@
 
 - `npm start` builds the interface and runs it from source. `npm run build` makes `dist/RemAI-win32-x64/RemAI.exe`, which the shortcuts open. Close RemAI before building.
 - `npm run update` does all of it in one step: it waits until no job or chat uses the model, fetches the newest version, builds it, closes RemAI, swaps the two and opens it again. The version before stays in `dist/old`. Add `-- --here` to build what is in this folder. A Claude session that is already open keeps the old connector until it is restarted.
-- `npm test` runs all tests, eight at a time, in two to three minutes, and `npm test ui bridge` only those. GitHub runs them too after every push (`.github/workflows/test.yml`). They check the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models, and `node tests/real-jobs.js` gives them jobs the way Claude does and writes down every answer. Run those only while nothing else uses Ollama. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
-- Data is in `%APPDATA%\RemAI`: `conversations`, `traces` (one recording per reply), `totals.json`.
+- `npm run update` installs only a version whose tests passed on GitHub. `-- --untested` installs it anyway.
+- The folder of the code is live: Claude's connector, the workers of its jobs and the hook run straight from it. So changes are made in `work-copy/`, a second checkout inside it, and reach the folder only through `npm run update`. `CLAUDE.md` has the rules.
+- `npm run check` runs the linter, the types and the tests that open no window, in about three minutes. `npm run format` formats the plain JavaScript.
+- `npm test` runs all tests, eight at a time, in two to three minutes, and `npm test ui bridge` only those. GitHub runs the check and then all of them after every push (`.github/workflows/test.yml`). A test whose wait ran out gets one more try, and the line says so. They check the whole interface against a stand-in for Ollama. `npm run test:real` is a short run with real models, and `node tests/real-jobs.js` gives them jobs the way Claude does and writes down every answer. Run those only while nothing else uses Ollama. Both use a throwaway data folder and accept the path of a built `RemAI.exe`.
+- Data is in `%APPDATA%\RemAI`: `conversations`, `traces` (one recording per reply, removed after 14 days for a job and 60 for a chat), `totals.json`, and `log.txt`, where the app, the connector, the workers and the hook write what went wrong, each line with its program and commit.
+- The name RemAI at the top left shows on hover which commit the app is. A connector that is older than the folder tells Claude once.
 - Keys: Enter sends, Shift+Enter adds a line, Esc stops, Ctrl+N new chat, Ctrl+K search, Ctrl+B sidebar, Ctrl+I panel, Ctrl+J split screen.
 
 What the tests cover, where the name does not say it:
 
 - `look.js`: the rules of the look: no token in a token, no value written outside of the tokens, no part made by hand that is a component, and a story for each.
 - `jobs.js`: jobs without the app, `bridge.js` with it open. `work.js`: searches, goals and plans, and `plan.js` how they look in the app. `handover.js`: everything that makes handing over cheap.
+- `link.js`: "Test the link", the check of Claude Code's files and the version.
 - `both.js`: both ways between RemAI and Claude. `claude.js`: Claude first. `aware.js`: what a model knows, chats about a project, the split screen and the way to Claude and back.
 - `begin.js`: the first steps. `advise.js`: the suggested rules. `web.js`: the hidden browser and the search.
 - `tools.js` plays a model that obeys every attack. `judge.js`: what may happen without a question.
@@ -19,7 +24,9 @@ What the tests cover, where the name does not say it:
 
 ## Layout
 
-`main.js` is the window, the calls between it and the interface, and the life of the app.
+`main.js` is the window, the calls between it and the interface, and the life of the app. The calls about models, projects and connectors are in `ipc/`.
+
+`lib/types.d.ts` has the shapes that the programs share or keep on disk, once, for the interface and for the plain JavaScript. `lib/files.js` has `change()`, which reads, changes and writes a shared file under a lock. `lib/log.js` is the one log, `lib/version.js` the commit.
 
 **The interface**, in `app/`, is React and TypeScript. Vite builds it into `out/`, which the window opens. The rest of RemAI is plain JavaScript that runs as it is.
 
@@ -69,6 +76,7 @@ What the tests cover, where the name does not say it:
 
 - `lib/feed.js`: the way between Claude and RemAI: handovers, what Claude has not seen yet, and what it did last. Its answers are left in `answers` in the data folder, and the app puts them into the chat.
 - `bridge/hear.js`: what Claude Code runs by itself to hear the user, set up in `.claude/settings.local.json` of the project by `lib/projects.js`.
+- `lib/claudefiles.js`: where Claude Code keeps its own files, and a check whether they still look the way RemAI reads them. Nothing else knows those places. `lib/linktest.js`: "Test the link", which also starts the connector the way Claude does.
 - `lib/talks.js`: which conversations of Claude are open in a project, and which project in Claude Desktop they belong to. `lib/desktop.js`: the connection in the settings of Claude Desktop.
 - `lib/claude.js`: a round of work done by the user's own Claude Code, and how much of their limit is used, kept in `claude.json`. `bridge/boss.js`: Claude hands out work and judges it.
 
@@ -123,6 +131,7 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
 - `local_work`: a goal or a plan. What it did so far, and which lines it read, is kept in `work`, so it goes on after a cut-off, and separate copies are in `copies` until the job ends. Files named in `may_change` are the only ones it can touch. Tests and build settings are protected when there is a check. A plan commits its own files only, never what else is unsaved, and never pushes.
 - `local_jobs`: several of these in one call. `ready_job`: one with instructions that are written already, in `lib/ready.js`.
 - `project_rules`: reads and writes the rules of the project Claude works in. The project's own documents stay in charge: a topic links to a heading there, and Claude is told when the heading is gone or `CLAUDE.md` changed. Local models have no way to write rules.
+- Each of the six tools above takes `before` and `before_why`: what Claude did with the result it read last. It is noted before the new job starts, so saying it costs no call.
 - `follow_job`: looks at a job, waits for it, stops it, answers or corrects it (`say`), or puts work that waits into the project (`apply`), by its number. Without a number it lists the latest, and `wait` takes the job of the project that is next to finish. Nothing Claude writes counts as the yes to a command: anything else it writes makes the job go on without it.
 - `shared_chats`: chats about this project, others you chose to share, and earlier jobs. What Claude reads here leaves this PC.
 - `link_project`: links the project Claude works in with RemAI, and with `here` makes this conversation the one that gets the messages.
