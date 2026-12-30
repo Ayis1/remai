@@ -12,7 +12,7 @@ import { active, asksUser, plusMinus, projectName, standing, STATEWORD, workOf }
 function aboutJob(j: Job, withProject?: boolean) {
   const files = j.changes?.length ? `Changed ${plural(j.changes.length, 'file')} ${plusMinus(j.changes).join(' ')}` : active(j) ? 'Changes files' : 'Changed no files';
   const verdict: Record<string, string> = { corrected: 'Corrected by Claude', thrown_away: 'Thrown away by Claude' };
-  return listed(withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, verdict[j.verdict?.how], j.change ? (j.undone ? 'Undone' : files) : workOf(j), j.model, !j.changes?.length && j.files && plural(j.files, 'file'));
+  return listed(withProject && [projectName(j.project), j.thread].filter(Boolean).join(' › '), j.was, verdict[j.verdict?.how ?? ''], j.change ? (j.undone ? 'Undone' : files) : workOf(j), j.model, !j.changes?.length && j.files && plural(j.files, 'file'));
 }
 function Running({ since }: { since: number }) {
   const [, tick] = useState(0);

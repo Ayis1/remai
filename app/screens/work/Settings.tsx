@@ -42,7 +42,7 @@ const RUNS: Record<string, [name: string, about: string]> = {
   wide: ['Nearly everything', 'It still asks before risky ones, such as deleting files or going online.']
 };
 function Commands({ p }: { p: Project }) {
-  const now = RUNS[p.commands] ? p.commands : 'listed', name = 'Commands a model may run by itself';
+  const now = p.commands && RUNS[p.commands] ? p.commands : 'listed', name = 'Commands a model may run by itself';
   return <SettingRow name={name} about={RUNS[now][1]}><Dropdown label={name} options={Object.entries(RUNS).map(([k, [words]]) => [k, words])} value={now} onPick={async v => { await remai.setCommands(p.id, v); loadProjects(); }} /></SettingRow>;
 }
 

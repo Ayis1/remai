@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "strictNullChecks": false,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["lib/types.d.ts", "lib/files.js", "lib/version.js", "lib/log.js", "lib/claudefiles.js", "lib/linktest.js", "lib/line.js", "lib/feed.js", "lib/store.js", "lib/projects.js", "lib/talks.js", "lib/times.js"]
+}

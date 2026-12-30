@@ -12,7 +12,7 @@ export const projectName = (id: unknown) => get().projects.find(p => p.id === id
 export const active = (j: Job) => j.state === 'running' || j.state === 'waiting';
 export const KIND: Record<string, string> = { general: 'Everyday', code: 'Coding', audit: 'Auditing' };
 export const STATEWORD: Record<string, string> = { waiting: 'Waiting for its turn', running: 'Working', done: 'Done', failed: 'Did not work', stopped: 'Stopped by you', lost: 'Broke off' };
-export const workOf = (j: Job) => (j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind]);
+export const workOf = (j: Job) => (j.tools === 'search' ? 'Searching' : j.tools === 'web' ? 'Web research' : KIND[j.kind ?? '']);
 export const asksUser = (j: Job) => !!j.doing && !!j.question && !j.question.answer;
 export const chatsOf = (list: Row[], project: string) => list.filter(c => !c.job && c.project === project);
 export function threadsOf(jobs: Row[]) {

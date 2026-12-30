@@ -146,7 +146,7 @@ function WorkThread({ p, name, jobs }: { p: Project; name: string; jobs: Row[] }
     <details className="workthread" data-name={name} open={open}>
       <summary onClick={e => { e.preventDefault(); flip(); }}>
         <Icon name="down" /><b title="Open this thread" onClick={e => { e.preventDefault(); e.stopPropagation(); go(p.id, name); }}>{name}</b>
-        <small>{`${plural(jobs.length, 'job')} · ${fmt.n(jobs.reduce((n, c) => n + c.job!.read, 0))} tokens read · ${when(jobs[0].updatedAt)}`}</small>
+        <small>{`${plural(jobs.length, 'job')} · ${fmt.n(jobs.reduce((n, c) => n + (c.job!.read || 0), 0))} tokens read · ${when(jobs[0].updatedAt)}`}</small>
       </summary>
       {past(jobs).map(c => <JobRow key={c.id} c={c} />)}
     </details>

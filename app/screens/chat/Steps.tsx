@@ -12,7 +12,7 @@ import { ChangesPart } from '../work/Changes';
 import { Coloured, Highlighted, Markdown } from './Markdown';
 import { ASKED, langFor, STEP, through } from './tools';
 
-export const running = (m: Message) => { const s = Math.floor((Date.now() - m.at) / 1000); return s > 0 ? `${s} s` : ''; };
+export const running = (m: Message) => { const s = Math.floor((Date.now() - (m.at ?? Date.now())) / 1000); return s > 0 ? `${s} s` : ''; };
 
 export function Parts({ list, message, writing }: { list: Part[]; message: Message; writing?: boolean }) {
   const once = list.filter(p => p.kind === 'thinking').length === 1;

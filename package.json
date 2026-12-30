@@ -9,14 +9,14 @@
     "interface": "vite build",
     "start": "npm run interface && electron .",
     "storybook": "storybook dev -p 6006",
-    "types": "tsc --noEmit",
+    "types": "tsc --noEmit && tsc --noEmit -p tsconfig.lib.json",
     "icon": "electron tools/make-icon.js",
     "build": "node tools/build.mjs",
     "update": "node tools/update.mjs",
     "test": "node tests/all.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "check": "eslint . && tsc --noEmit && node tests/all.js --quick",
+    "check": "eslint . && npm run types && node tests/all.js --quick",
     "test:real": "node tests/real.js"
   },
   "dependencies": {
