@@ -1,9 +1,9 @@
 // The menu of models next to the send button, and what is said about how a model sits on the graphics card.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Button, IconButton, MenuItem, Tag } from '../../components';
+import { Button, IconButton, MenuItem, Segment, Tag } from '../../components';
 import { remai } from '../../state/api';
 import { fmt, gb } from '../../state/format';
-import { asksClaude, atProject, CLAUDE, focusInput, memoryOf, openShop, pick, pickClaude, pickTalk, refreshModels, roomFor, speedOf, talkId } from '../../state/models';
+import { asksClaude, atProject, CLAUDE, CLOUD, focusInput, itself, levelName, levelOf, memoryOf, MOST, openShop, pick, pickClaude, pickTalk, refreshModels, roomFor, setLevel, speedOf, talkId, thinker } from '../../state/models';
 import { usePick } from '../../state/store';
 import type { Model } from '../../state/types';
 
@@ -36,6 +36,20 @@ function Pick({ name, about, on, mark, link, end, talk, onPick }: { name: string
     </div>
   );
 }
+/** How much the chosen model thinks before it answers. It stands above the models, because it belongs to the one that is picked. */
+function Think() {
+  usePick('model', 'models', 'think', 'levels', 'defaults');
+  const m = thinker(), now = levelOf(m), cloud = m === CLOUD;
+  if (!m?.thinking) return null;
+  const list = [...(cloud ? [''] : m.always ? [] : ['off']), ...(itself(m) ? m.levels! : Object.keys(MOST))];
+  const about = cloud && !now ? 'As much as Claude decides.' : !now ? 'It answers at once.' : itself(m) ? 'More is slower, and better on hard questions.' : MOST[now] ? `Up to ${fmt.n(MOST[now])} tokens, then it answers.` : 'As long as it needs.';
+  return (
+    <div id="think">
+      <div><b>Thinking</b><small>{about}</small></div>
+      <Segment label="How much it thinks" options={list.map(l => [l, l === 'off' ? 'Off' : l ? levelName(l) : 'Usual'])} now={now || (cloud ? '' : 'off')} onPick={l => setLevel(cloud || l !== 'off', l === 'off' ? undefined : l)} />
+    </div>
+  );
+}
 export function ModelsMenu() {
   const { models, model, pace, claude, pull } = usePick('models', 'model', 'pace', 'claude', 'pull', 'projects', 'chat', 'project');
   const menu = useRef<HTMLDivElement>(null), pulling = pull && !pull.finished, project = atProject();
@@ -58,6 +72,7 @@ export function ModelsMenu() {
       const all = [...menu.current!.querySelectorAll<HTMLElement>('.pick, .menu > button')];
       all.at((all.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)) % all.length)!.focus();
     }}>
+      <Think />
       {models.map(m => (
         <Pick key={m.name} name={m.name} about={sizes(m)} on={m.name === model} mark={<FitMark m={m} />} onPick={choose(() => pick(m.name))}
           link={<FitLink m={m} go={() => openShop({ tuning: m.name, split: true })} />}

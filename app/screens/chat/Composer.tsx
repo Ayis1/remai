@@ -1,11 +1,11 @@
 // The message box with everything around it.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Alive, Button, Icon, IconButton, MenuItem } from '../../components';
 import { remai } from '../../state/api';
 import { fromClaude, send } from '../../state/chats';
 import { attach, heldOf, promptsOf, setHeld } from '../../state/compose';
 import { clock, fmt } from '../../state/format';
-import { asksClaude, atProject, beginning, CLOUD, focusInput, itself, levelName, levelOf, modelName, MOST, openModels, setLevel, settleChoice, talkId, talkOf, thinker } from '../../state/models';
+import { asksClaude, atProject, beginning, focusInput, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
 import { get, liveMessage, set, useApp, usePick, type State } from '../../state/store';
 import type { About } from '../../state/types';
 import { heardBy, loadProjects, projectName } from '../../state/work';
@@ -94,44 +94,45 @@ function Slash({ open, rows, at }: { open: boolean; rows: Suggestion[]; at: numb
 }
 
 /* ---------- The buttons below it ---------- */
-function ProjectButton() {
-  const { project, menu, projects } = usePick('project', 'menu', 'projects'), at = projects.find(p => p.id === project)?.name;
-  const choose = (id: About) => { set({ project: id, menu: null }); settleChoice(); focusInput(); };
-  const items = () => {
-    const loose = get().extras?.folders.some((f: string) => !projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
-    const one = (words: string, id: About, under?: string): ReactNode => <MenuItem key={String(id)} under={under} on={project === id} onClick={() => choose(id)}>{words}</MenuItem>;
-    return <>{one('No project', '')}{projects.map(p => one(p.name, p.id))}{loose && one('All shared folders', true, 'Every project and folder you shared')}<hr /><MenuItem pic="plus" onClick={() => set({ menu: null, adding: true })}>Add a project</MenuItem></>;
-  };
-  return (
-    <button id="project" className="chip" aria-pressed={!!project} aria-haspopup="true" aria-expanded={menu?.owner === 'project'} title="The project this chat is about. The model can then work in its folder, and the chat is kept under it."
-      onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'project', items()); }}>
-      <Icon name="folder" /><span id="project-name">{at || (project ? 'All shared folders' : 'Project')}</span><Icon name="down" />
-    </button>
-  );
+// At rest there is a plus, the model and the way to send. What was chosen stands next to the plus, and only then.
+const choose = (id: About) => { set({ project: id, menu: null }); settleChoice(); focusInput(); };
+function projectItems() {
+  const { project, projects, extras } = get(), loose = extras?.folders.some((f: string) => !projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
+  const one = (words: string, id: About, under?: string): ReactNode => <MenuItem key={String(id)} under={under} on={project === id} onClick={() => choose(id)}>{words}</MenuItem>;
+  return <>{one('No project', '')}{projects.map(p => one(p.name, p.id))}{loose && one('All shared folders', true, 'Every project and folder you shared')}<hr /><MenuItem pic="plus" onClick={() => set({ menu: null, adding: true })}>Add a project</MenuItem></>;
 }
-function ThinkButton() {
-  const s = usePick('model', 'models', 'think', 'levels', 'defaults', 'menu'), m = thinker(), now = levelOf(m);
-  if (!m?.thinking) return null;
-  const cloud = m === CLOUD, one = (words: string, on: boolean, small: string, fn: () => void) => <MenuItem key={words} small={small} on={on} onClick={fn}>{words}</MenuItem>;
-  const small = (l: string) => (itself(m) ? (l === m.usual ? 'usual' : '') : MOST[l] ? `up to ${fmt.n(MOST[l])} tokens` : 'as long as it needs');
-  const items = <>
-    {cloud ? one('Usual', !now, 'as Claude decides', () => setLevel(true, '')) : !m.always && one('Off', !now, '', () => setLevel(false))}
-    {(itself(m) ? m.levels! : Object.keys(MOST)).map(l => one(levelName(l), l === now, small(l), () => setLevel(true, l)))}
+function AddButton({ onFiles }: { onFiles: () => void }) {
+  const { menu } = usePick('menu');
+  const open = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const { plan, project } = get(), at = e.currentTarget;
+    openMenu(at, 'add', <>
+      <MenuItem pic="folder" under={project ? 'Another one, or none' : 'The model works in its folder'} onClick={e => { e.stopPropagation(); openMenu(at, 'project', projectItems()); }}>Choose a project</MenuItem>
+      <MenuItem pic="save" under="Or drop or paste them here" onClick={() => { set({ menu: null }); onFiles(); }}>Add files or pictures</MenuItem>
+      <MenuItem pic="list" on={plan} under="It changes nothing until you say so" onClick={() => { set({ plan: !plan, menu: null }); focusInput(); }}>Make a plan first</MenuItem>
+    </>);
+  };
+  return <button id="add" className="icon" title="Project, files, plan" aria-label="Project, files, plan" aria-haspopup="true" aria-expanded={menu?.owner === 'add'} onClick={open}><Icon name="plus" /></button>;
+}
+function Chosen() {
+  const { project, menu, projects, plan } = usePick('project', 'menu', 'projects', 'plan'), at = projects.find(p => p.id === project)?.name;
+  return <>
+    {project && (
+      <button id="project" className="chosen" aria-haspopup="true" aria-expanded={menu?.owner === 'project'} title="The project this chat is about. The model can work in its folder, and the chat is kept under it."
+        onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'project', projectItems()); }}>
+        <Icon name="folder" /><span id="project-name">{at || 'All shared folders'}</span>
+      </button>
+    )}
+    {plan && <button id="plan" className="chosen" title="It makes a plan first, and changes nothing until you say so. Press to switch it off." onClick={() => { set({ plan: false }); focusInput(); }}><Icon name="list" /><span>Plan</span><Icon name="close" /></button>}
   </>;
-  return (
-    <button id="think" className="chip" aria-pressed={!!now} aria-haspopup="true" aria-expanded={s.menu?.owner === 'think'} title="How much the model thinks before it answers. More is slower, and better on hard questions."
-      onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'think', items); }}>
-      <Icon name="bulb" /><span>Think <span id="think-level">{now ? levelName(now) : cloud ? 'Usual' : 'Off'}</span></span><Icon name="down" />
-    </button>
-  );
 }
 function ModelButton() {
-  const s = usePick('model', 'models', 'loading', 'modelsOpen', 'projects'), state = s.loading?.model === s.model ? 'loading' : s.models.find(m => m.name === s.model)?.loaded ? 'on' : '';
+  const s = usePick('model', 'models', 'loading', 'modelsOpen', 'projects', 'think', 'levels', 'defaults'), m = thinker(), level = m?.thinking ? levelOf(m) : '', state = s.loading?.model === s.model ? 'loading' : s.models.find(m => m.name === s.model)?.loaded ? 'on' : '';
   const words = { loading: 'Loading into memory', on: 'In memory, ready', '': 'Loads with your next message' }[state];
   return (
-    <button id="model" className="chip" aria-haspopup="true" aria-expanded={s.modelsOpen} title="Switch model"
+    <button id="model" className="chip" aria-haspopup="true" aria-expanded={s.modelsOpen} title="The model, and how much it thinks"
       onClick={e => { e.stopPropagation(); if (s.modelsOpen) set({ modelsOpen: false }); else { openModels(); loadProjects(); } }}>
-      <i id="ready" className={state} hidden={asksClaude() || !!talkId()} title={words} /><span id="model-name">{modelName() || 'Choose a model'}</span><Icon name="down" />
+      <i id="ready" className={state} hidden={asksClaude() || !!talkId()} title={words} /><span id="model-name">{modelName() || 'Choose a model'}</span>{level && <span id="think-level">{levelName(level)}</span>}<Icon name="down" />
     </button>
   );
 }
@@ -145,13 +146,14 @@ function footOf(s: State) {
   }
   if (asksClaude(s)) return `Claude answers here, on your Claude plan. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`;
   const tools = s.models.find(m => m.name === s.model)?.tools, online = tools && !s.defaults.noWeb, still = liveMessage()?.model; // a reply stays with the model it was sent to
+  // One thing at a time: what matters most now.
   return [
     still && still !== s.model && `${still} finishes this reply. ${s.model} takes your next message.`,
     s.model && /\bclaude\b/i.test(s.text) ? `This goes to ${s.model}. ${heardBy(p)}` : p?.linked && 'Name Claude in a message, and Claude Code gets it.',
     at && !tools && `${s.model} cannot use tools, so it cannot look into ${at}.`,
-    online && (s.extras?.search.until ? `Web search is out until ${clock(s.extras.search.until)}. The model answers from what it knows.` : 'The model runs on this PC, and searches the web when a question needs it.'),
+    online && (s.extras?.search.until ? `Web search is out until ${clock(s.extras.search.until)}. The model answers from what it knows.` : 'Runs on this PC, and searches the web when a question needs it.'),
     tools && s.extras?.connectors.some((c: any) => c.on) && 'Connectors can send what they need to their own service.'
-  ].filter(Boolean).join(' ') || 'Runs on this PC. Nothing you type leaves it.';
+  ].find(Boolean) || 'Runs on this PC. Nothing you type leaves it.';
 }
 function Notice() {
   const n = useApp(s => s.notice);
@@ -159,7 +161,7 @@ function Notice() {
 }
 
 export function Composer() {
-  const { id, chat, place, text, busy, plan, modelsOpen } = usePick('id', 'chat', 'place', 'text', 'busy', 'plan', 'modelsOpen');
+  const { id, chat, place, text, busy, modelsOpen } = usePick('id', 'chat', 'place', 'text', 'busy', 'modelsOpen');
   const first = useApp(s => beginning(s) && !s.id), foot = useApp(footOf), reading = useApp(s => heldOf(s.id, s.held).some(x => x.reading)), some = useApp(s => heldOf(s.id, s.held).length > 0);
   const input = useRef<HTMLTextAreaElement>(null), files = useRef<HTMLInputElement>(null), slash = useShortcuts(), over = useDrop();
   const hidden = chat ? fromClaude() : !!place, works = !!id && busy.has(id);
@@ -185,12 +187,10 @@ export function Composer() {
             attach(list.map(f => (/^image\.png$/.test(f.name) ? new File([f], `Pasted ${clock(Date.now()).replace(/:/g, '.')}.png`, { type: f.type }) : f)));
           }} />
         <div className="tools">
-          <button id="attach" className="icon" title="Add files or pictures" aria-label="Add files or pictures" onClick={() => files.current!.click()}><Icon name="plus" /></button>
+          <AddButton onFiles={() => files.current!.click()} />
           <input id="files" ref={files} type="file" multiple hidden onChange={async e => { const box = e.currentTarget; await attach([...box.files!]); box.value = ''; focusInput(); }} />
-          <ProjectButton />
-          <button id="plan" className="chip" aria-pressed={plan} title="Let the model make a plan first. It changes nothing until you say so." onClick={() => set({ plan: !plan })}><Icon name="list" /><span>Plan</span></button>
+          <Chosen />
           <span className="grow" />
-          <ThinkButton />
           <ModelButton />
           <button id="send" className={`btn primary${works ? ' stop' : ''}`} aria-label={works ? 'Stop' : 'Send'} disabled={!works && (!text.trim() || reading)} onClick={submit}>
             <Icon name="send" /><svg className="i halt" viewBox="0 0 24 24"><rect className="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500" /></svg>

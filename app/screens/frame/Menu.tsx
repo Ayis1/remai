@@ -16,7 +16,7 @@ export function Menu() {
     const b = box.current!, { at } = menu, high = b.offsetHeight, wide = Math.max(b.offsetWidth, 240); // a question may be longer than the button it replaces
     b.style.left = `${Math.max(8, Math.min(at.left, innerWidth - wide - 10))}px`;
     b.style.top = `${at.bottom + 4 + high > innerHeight - 8 ? Math.max(8, at.top - high - 8) : at.bottom + 4}px`;
-    if (/^(think|project)$/.test(menu.owner)) (b.querySelector<HTMLElement>('[aria-checked=true]') || (b.firstElementChild as HTMLElement))?.focus();
+    if (/^(add|project)$/.test(menu.owner)) (b.querySelector<HTMLElement>('[aria-checked=true]') || (b.firstElementChild as HTMLElement))?.focus();
   }, [menu]);
   return (
     <div id="ctx" className="menu" hidden={!menu} ref={box} onKeyDown={e => {
