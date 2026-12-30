@@ -1,7 +1,7 @@
 // The library: connectors from the MCP registry, and skills from GitHub.
 import { create } from 'zustand';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Answers, Button, Cut, EmptyState, Entry, Labelled, LoadingCards, Pressed, SearchField, Segment, Tag, TextField } from '../../components';
+import { Answers, Button, Cut, EmptyState, Entry, Labelled, LoadingCards, Pressed, SearchField, ButtonGroup, Tag, TextField } from '../../components';
 import { remai } from '../../state/api';
 import { loadExtras } from '../../state/extras';
 import { clearError, fmt, listed, plural } from '../../state/format';
@@ -28,7 +28,7 @@ export function Browse({ d }: { d: any }) {
   const { browse } = useWhere(), { done, problem } = useLibrary(), [open, setOpen] = useState<string | null>(null);
   useEffect(() => { put({ done: '', problem: '' }); }, []);
   return <>
-    <Segment label="What to browse" options={[['connectors', 'Connectors'], ['skills', 'Skills']]} now={browse} onPick={browse => { goTo({ browse, wish: '' }); setOpen(null); put({ done: '', problem: '' }); }} />
+    <ButtonGroup label="What to browse" options={[['connectors', 'Connectors'], ['skills', 'Skills']]} now={browse} onPick={browse => { goTo({ browse, wish: '' }); setOpen(null); put({ done: '', problem: '' }); }} />
     {done && <p className="quiet good">{done}</p>}
     {browse === 'connectors' ? <FindConnectors d={d} open={open} setOpen={id => { setOpen(id); put({ done: '', problem: '' }); }} /> : <FindSkills d={d} />}
     {problem && !open && <p className="bad">{problem}</p>}

@@ -222,7 +222,7 @@ main { isolation: isolate; }
 #input { display: block; width: 100%; max-height: 40vh; padding: 0; resize: none; outline: 0; font-size: var(--size-xl); line-height: var(--lead); }
 .tools { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-6) 0 0 calc(-1 * var(--space-4)); }
 .chosen { display: flex; align-items: center; gap: var(--space-3); min-width: 0; height: var(--tap); padding: 0 var(--space-6); border-radius: var(--round); background: var(--veil); font-size: var(--size-m); white-space: nowrap; transition: background var(--quick); } .chosen:hover { background: var(--raised); } .chosen .i { width: var(--icon-m); height: var(--icon-m); color: var(--soft); } #project-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-#model { border-color: transparent; } #think-level { color: var(--soft); } #think { display: grid; gap: var(--space-5); padding: var(--space-5) var(--space-6) var(--space-6); border-bottom: 1px solid var(--line); margin-bottom: var(--space-3); } #think > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); } #think small { color: var(--soft); } #think .segment { width: 100%; margin: 0; } #think .segment button { flex: 1; padding: 0 var(--space-3); white-space: nowrap; }
+#model { border-color: transparent; } #think-level { color: var(--soft); } #think { display: grid; gap: var(--space-5); padding: var(--space-5) var(--space-6) var(--space-6); border-bottom: 1px solid var(--line); margin-bottom: var(--space-3); } #think > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); } #think small { color: var(--soft); }
 #send { width: 44px; height: var(--tap-l); padding: 0; }
 #send .i { width: var(--icon-xl); height: var(--icon-xl); }
 #send .halt, #send.stop .go { display: none; } #send.stop .halt { display: block; }
@@ -363,7 +363,7 @@ dialog .entry { flex-wrap: wrap; }
 
 .add p { margin: var(--space-5) var(--space-2) 0; font-size: var(--size-m); }
 
-.segment.pages { margin: 0 var(--space-10) var(--space-7); }
+.button-group.pages { margin: 0 var(--space-10) var(--space-7); } .scroll > .button-group { margin: var(--space-1) 0 var(--space-7); }
 
 .details { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-6); font-size: var(--size-m); } .entry > .details { padding-top: var(--space-6); border-top: 1px solid var(--line); }
 .details p { margin: 0; }
@@ -445,7 +445,7 @@ form.details.entry { padding: var(--space-9); }
 .changes .answers > b { flex: 1; }
 
 /* Files and pictures for the next message, shortcuts, a plan, and going back */
-#more-of { width: var(--tap); height: var(--tap); color: var(--soft); } #more-of:hover { color: var(--text); }
+#project.picked { background: var(--veil); } #more-of { width: var(--tap); height: var(--tap); color: var(--soft); } #more-of:hover { color: var(--text); }
 #held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: calc(-1 * var(--space-2)) 0 var(--space-6) calc(-1 * var(--space-4)); } #held .one { display: flex; align-items: center; gap: var(--space-4); max-width: 260px; height: var(--tap); padding: 0 var(--space-2) 0 var(--space-6); border-radius: var(--corner-m); background: var(--sunken); font-size: var(--size-m); } #held .picture { height: 52px; padding-left: var(--space-3); } #held img { width: var(--tap-l); height: var(--tap-l); border-radius: var(--corner-s); object-fit: cover; }
 #held b { overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; } #held small { flex: none; color: var(--soft); font-size: var(--size-s); } #held .bad { color: var(--bad); font-size: var(--size-m); } #held .icon { flex: none; width: var(--tap-s); height: var(--tap-s); } #held .icon .i { width: var(--icon-s); height: var(--icon-s); }
 #composer.drop { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--pop); } #composer.drop > * { pointer-events: none; }
@@ -604,7 +604,7 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .lesson .input { margin-top: var(--space-5); }
 .picks .input { max-width: 60%; }
 .what-to-do { margin-top: var(--space-9); gap: var(--space-4); font-size: var(--size-l); } .what-to-do textarea { min-height: 84px; }
-.give .segment { margin: 0; }
+
 .begin-steps .link { margin-top: var(--space-6); } .begin-steps li > div > b > .tag { margin-left: var(--space-4); }
 .step pre, .ask pre { max-height: 260px; overflow: auto; }
 .step .code pre { max-height: 360px; tab-size: 2; }

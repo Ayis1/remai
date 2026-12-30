@@ -31,7 +31,7 @@ h.run(async () => {
   await page.click('[data-tab=stats]');
   step('real token odds');
 
-  await page.click('#model'); await page.locator('#think .segment button', { hasText: 'Off' }).click(); await page.keyboard.press('Escape');
+  await page.click('#model'); await page.locator('#think .button-group button', { hasText: 'Off' }).click(); await page.keyboard.press('Escape');
   await page.click('#model');
   await page.locator('#models .pick', { hasText: OTHER }).click();
   await ask('Which word did I ask you to print? Only the word.');

@@ -1,6 +1,6 @@
 // The window for connectors with what they may do, and skills.
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Answers, Button, Cut, Dropdown, EmptyState, Entry, LoadingCards, RemoveButton, Segment, SettingRow, Tag, TextField, Toggle, WaitLine, Window, type ButtonProps } from '../../components';
+import { Answers, Button, Cut, Dropdown, EmptyState, Entry, LoadingCards, RemoveButton, ButtonGroup, SettingRow, Tag, TextField, Toggle, WaitLine, Window, type ButtonProps } from '../../components';
 import { remai } from '../../state/api';
 import { loadExtras } from '../../state/extras';
 import { clearError, clock, fmt, plural } from '../../state/format';
@@ -17,7 +17,7 @@ function Body() {
   const d = usePick('extras').extras, { tab } = useWhere(), body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { body.current!.scrollTop = 0; }, [tab]);
   return <>
-    <Segment label="Pages" className="pages" options={[['yours', 'Yours'], ['browse', 'Browse'], ['make', 'Make your own']] as [Tab, string][]} now={tab} onPick={tab => goTo({ tab })} />
+    <ButtonGroup label="Pages" className="pages" options={[['yours', 'Yours'], ['browse', 'Browse'], ['make', 'Make your own']] as [Tab, string][]} now={tab} onPick={tab => goTo({ tab })} />
     <div className="scroll" ref={body}>
       {!d ? <LoadingCards>Reading your connectors</LoadingCards> : tab === 'browse' ? <Browse d={d} /> : tab === 'make' ? <Make /> : <><Connectors d={d} /><Skills d={d} /><Folders d={d} /><Search d={d} /></>}
     </div>

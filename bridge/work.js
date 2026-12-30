@@ -85,7 +85,7 @@ class Work {
   async room() {
     const { jobs, job, state } = this, w = this.w, c = job.c, doing = c.job.doing; await jobs.ollama.unload([state.model]).catch(() => {});
     let calm = 0; const from = Date.now(), before = w.waited || 0, spent = () => before + Date.now() - from, easy = await jobs.ollama.room.look();
-    const taken = async () => (await jobs.ollama.room.look() ? jobs.ollama.spare(state.model, jobs.chats.context).then(() => false, () => true) : busy(await card())); if (!await taken()) return easy; // it was something else
+    const taken = async () => (await jobs.ollama.room.look() ? jobs.ollama.spare(state.model, jobs.chats.context, true).then(() => false, () => true) : busy(await card())); if (!await taken()) return easy; // it was something else
     c.job.doing = easy ? 'Waiting until there is enough memory free next to your game' : 'Waiting for the graphics card, which another program uses'; jobs.store.save(c);
     while (calm < 2 && spent() < HOUR && !job.halt.signal.aborted) { await new Promise(ok => { const t = setTimeout(ok, LOOK); job.halt.signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); }); calm = await taken() ? 0 : calm + 1; }
     w.waited = spent(); w.slept = (w.slept || 0) + Date.now() - from; c.job.doing = doing; jobs.store.save(c); if (job.halt.signal.aborted) job.stopped = true;

@@ -39,7 +39,7 @@ Claude and the user have the last word on what goes into git. Local models chang
 
 ## When the user is out of Claude tokens
 
-1. Pick the project with the plus in the message box and start a chat, or press "Start or schedule work" on the page of the project.
+1. Pick the project in the message box and start a chat, or press "Start or schedule work" on the page of the project.
 2. Read the handover, if there is one, and `claude_progress`, to see where Claude stopped.
 3. Do the parts a small model can do well: routine edits, tests, documentation, finding things, a first version. Name design decisions and unclear problems, and leave those for Claude or the user.
 4. End with what was done and what is still open.

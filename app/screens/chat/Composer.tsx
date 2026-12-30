@@ -94,7 +94,7 @@ function Slash({ open, rows, at }: { open: boolean; rows: Suggestion[]; at: numb
 }
 
 /* ---------- The buttons below it ---------- */
-// At rest there is a plus, the model and the way to send. What was chosen stands next to the plus, and only then.
+// The project is always in sight. A plan stands next to it only when one was asked for.
 const choose = (id: About) => { set({ project: id, menu: null }); settleChoice(); focusInput(); };
 function projectItems() {
   const { project, projects, extras } = get(), loose = extras?.folders.some((f: string) => !projects.some(p => p.folder.toLowerCase() === f.toLowerCase()));
@@ -105,24 +105,23 @@ function AddButton({ onFiles }: { onFiles: () => void }) {
   const { menu } = usePick('menu');
   const open = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    const { plan, project } = get(), at = e.currentTarget;
-    openMenu(at, 'add', <>
-      <MenuItem pic="folder" under={project ? 'Another one, or none' : 'The model works in its folder'} onClick={e => { e.stopPropagation(); openMenu(at, 'project', projectItems()); }}>Choose a project</MenuItem>
+    const { plan } = get();
+    openMenu(e.currentTarget, 'add', <>
       <MenuItem pic="save" under="Or drop or paste them here" onClick={() => { set({ menu: null }); onFiles(); }}>Add files or pictures</MenuItem>
       <MenuItem pic="list" on={plan} under="It changes nothing until you say so" onClick={() => { set({ plan: !plan, menu: null }); focusInput(); }}>Make a plan first</MenuItem>
     </>);
   };
-  return <button id="more-of" className="icon" title="Project, files, plan" aria-label="Project, files, plan" aria-haspopup="true" aria-expanded={menu?.owner === 'add'} onClick={open}><Icon name="plus" /></button>;
+  return <button id="more-of" className="icon" title="Files, plan" aria-label="Files, plan" aria-haspopup="true" aria-expanded={menu?.owner === 'add'} onClick={open}><Icon name="plus" /></button>;
 }
 function Chosen() {
   const { project, menu, projects, plan } = usePick('project', 'menu', 'projects', 'plan'), at = projects.find(p => p.id === project)?.name;
   return <>
-    {project && (
-      <button id="project" className="chosen" aria-haspopup="true" aria-expanded={menu?.owner === 'project'} title="The project this chat is about. The model can work in its folder, and the chat is kept under it."
+    {
+      <button id="project" className={project ? 'chip picked' : 'chip'} aria-haspopup="true" aria-expanded={menu?.owner === 'project'} title="The project this chat is about. The model can work in its folder, and the chat is kept under it."
         onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'project', projectItems()); }}>
-        <Icon name="folder" /><span id="project-name">{at || 'All shared folders'}</span>
+        <Icon name="folder" /><span id="project-name">{at || (project ? 'All shared folders' : 'Choose a project')}</span><Icon name="down" />
       </button>
-    )}
+    }
     {plan && <button id="plan" className="chosen" title="It makes a plan first, and changes nothing until you say so. Press to switch it off." onClick={() => { set({ plan: false }); focusInput(); }}><Icon name="list" /><span>Plan</span><Icon name="close" /></button>}
   </>;
 }

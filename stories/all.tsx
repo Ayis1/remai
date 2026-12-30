@@ -5,7 +5,7 @@ import './stories.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { StoryObj } from '@storybook/react-vite';
-import { Segment } from '../app/components';
+import { ButtonGroup } from '../app/components';
 import * as filled from './filled.stories';
 import * as pressed from './pressed.stories';
 import * as shown from './shown.stories';
@@ -21,7 +21,7 @@ function All() {
   document.documentElement.dataset.theme = theme;
   return <>
     <nav id="index" aria-label="Components">
-      <h1>RemAI</h1><Segment label="Theme" options={[['light', 'Light'], ['dark', 'Dark']]} now={theme} onPick={setTheme} />
+      <h1>RemAI</h1><ButtonGroup label="Theme" options={[['light', 'Light'], ['dark', 'Dark']]} now={theme} onPick={setTheme} />
       {PARTS.map(p => [<h2 key={p.title}>{p.title}</h2>, ...p.stories.map(s => <a key={s.id} href={`#${s.id}`}>{s.name}</a>)])}
     </nav>
     <main id="stories">{PARTS.flatMap(p => p.stories).map(({ id, name, of, about, Draw }) => (

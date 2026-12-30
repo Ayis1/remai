@@ -1,6 +1,6 @@
 // The menu of models next to the send button, and what is said about how a model sits on the graphics card.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Button, IconButton, MenuItem, Segment, Tag } from '../../components';
+import { Button, IconButton, MenuItem, ButtonGroup, Tag } from '../../components';
 import { remai } from '../../state/api';
 import { fmt, gb } from '../../state/format';
 import { asksClaude, atProject, CLAUDE, CLOUD, focusInput, itself, levelName, levelOf, memoryOf, MOST, openShop, pick, pickClaude, pickTalk, refreshModels, roomFor, setLevel, speedOf, talkId, thinker } from '../../state/models';
@@ -46,7 +46,7 @@ function Think() {
   return (
     <div id="think">
       <div><b>Thinking</b><small>{about}</small></div>
-      <Segment label="How much it thinks" options={list.map(l => [l, l === 'off' ? 'Off' : l ? levelName(l) : 'Usual'])} now={now || (cloud ? '' : 'off')} onPick={l => setLevel(cloud || l !== 'off', l === 'off' ? undefined : l)} />
+      <ButtonGroup wide label="How much it thinks" options={list.map(l => [l, l === 'off' ? 'Off' : l ? levelName(l) : 'Usual'])} now={now || (cloud ? '' : 'off')} onPick={l => setLevel(cloud || l !== 'off', l === 'off' ? undefined : l)} />
     </div>
   );
 }

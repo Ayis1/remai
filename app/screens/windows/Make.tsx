@@ -1,7 +1,7 @@
 // A skill or a connector of one's own, written by hand or drafted by a model on this PC.
 import { create } from 'zustand';
 import { useEffect, type FormEvent, type ReactNode } from 'react';
-import { Answers, Button, Dropdown, IconButton, Labelled, LoadingCards, Segment, TextField, WaitLine, type Option, type TextFieldProps } from '../../components';
+import { Answers, Button, Dropdown, IconButton, Labelled, LoadingCards, ButtonGroup, TextField, WaitLine, type Option, type TextFieldProps } from '../../components';
 import { remai } from '../../state/api';
 import { loadExtras } from '../../state/extras';
 import { clearError } from '../../state/format';
@@ -23,7 +23,7 @@ export function Make() {
   const { make: kind, wish } = useWhere(), m = useMaking();
   useEffect(() => { if (wish) { put({ wish, ...(kind === 'skill' ? { draft: null } : {}) }); goTo({ wish: '' }); } return () => put({ done: '' }); }, []);
   return <>
-    <Segment label="What to make" options={[['connector', 'Connector'], ['skill', 'Skill']]} now={kind} onPick={make => { goTo({ make }); put({ draft: null, problem: '', done: '' }); }} />
+    <ButtonGroup label="What to make" options={[['connector', 'Connector'], ['skill', 'Skill']]} now={kind} onPick={make => { goTo({ make }); put({ draft: null, problem: '', done: '' }); }} />
     {m.done && <p className="quiet good">{m.done}</p>}
     <p className="quiet">{kind === 'skill' ? 'A skill is a set of instructions the model reads when a task calls for them. Say what it should be good at and a model on this PC writes a first version, or write it yourself.'
       : 'A connector lets the model use a service on the web. Say what you want to do with it and a model on this PC drafts the requests. You check them before anything is saved. It is a list of requests, never a program.'}</p>

@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useState, type ButtonHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Icon, type IconName } from './Icon';
 import { Alive } from './waiting';
 
@@ -78,13 +78,19 @@ export function Pressed({ on, ...rest }: ButtonProps & { on: boolean }) {
   return <Button {...rest} aria-pressed={on} />;
 }
 
-/** One of two or three, side by side. */
-export function Segment<T extends string | boolean>({ label, options, now, onPick, className = '', ...rest }:
-  { label: string; options: [T, string][]; now: T; onPick: (id: T) => void; className?: string; id?: string; hidden?: boolean }) {
+/** One of a few, side by side in one frame. The arrow keys go from one to the next. wide: it fills its place, in equal parts. */
+export function ButtonGroup<T extends string | boolean>({ label, options, now, onPick, wide, className = '', ...rest }:
+  { label: string; options: [T, string][]; now: T; onPick: (id: T) => void; wide?: boolean; className?: string; id?: string; hidden?: boolean }) {
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const to = (options.findIndex(([id]) => id === now) + step + options.length) % options.length;
+    onPick(options[to][0]); (e.currentTarget.children[to] as HTMLElement).focus();
+  };
   return (
-    <div {...rest} className={`segment ${className}`.trim()} role="tablist" aria-label={label}>
+    <div {...rest} className={`button-group${wide ? ' wide' : ''} ${className}`.trim()} role="tablist" aria-label={label} onKeyDown={key}>
       {options.map(([id, words]) => (
-        <button key={String(id)} type="button" role="tab" data-tab={String(id)} aria-selected={now === id} onClick={() => onPick(id)}>{words}</button>
+        <button key={String(id)} type="button" role="tab" data-tab={String(id)} aria-selected={now === id} tabIndex={now === id ? 0 : -1} onClick={() => onPick(id)}>{words}</button>
       ))}
     </div>
   );

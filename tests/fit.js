@@ -12,7 +12,8 @@ const { Room } = require('../lib/room');
   { // Room for a game: a loaded model of RemAI is no game, one busy moment is none either, and a model needs memory that is free.
     let c = { load: 90, used: 12000, all: 16376 }, ours = 11000, full = false, reads = []; const room = new Room({ full: () => full, others: async c => c.used - ours, read: async () => reads.shift() || c, free: () => 14000, still: true });
     assert.equal(await room.look(), false); ours = 0; assert.equal(await room.look(), true); assert.equal(room.patience(90000), 1800000); assert.equal(room.patience(0), 0);
-    room.check('small', 8e9, 16384); assert.throws(() => room.check('big', 17e9, 16384), /not enough memory free for big next to your game: it needs about 21 GB, and 14 GB are free/);
+    room.check('small', 8e9, 16384); assert.throws(() => room.check('big', 17e9, 16384), /not enough memory free for big next to your game: it needs about 21 GB, and 14 GB are free\.$/);
+    room.who = async () => [['AION2', 25], ['blender', 4]]; assert.equal(await room.why([{ name: 'small', size: 8e9 }, { name: 'big', size: 17e9 }], 16384), ' AION2 uses 25 GB and blender uses 4 GB. small fits now.'); room.who = async () => { throw new Error('no'); }; assert.equal(await room.why([{ name: 'big', size: 17e9 }], 16384), ' None of your models fits now, so close a program first.');
     c = { ...c, load: 3 }; assert.deepEqual([await room.look(), await room.look(), await room.look()], [true, true, false]); reads = [{ ...c, load: 95 }]; assert.equal(await room.look(), false, 'one moment');
     c = { ...c, load: 95 }; full = true; assert.equal(await room.look(), false); assert.equal(room.patience(90000), 90000);
   }

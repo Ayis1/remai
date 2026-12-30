@@ -85,7 +85,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 ## Chats
 
 - **Everything visible**: the thinking, the odds of every token, the speed and the exact request. While a model writes code for a tool, you see the lines as they come.
-- **About a project**: pick one with the plus in the message box, or press + next to its name. The model reads and changes that project only. It can start a goal too, with your yes.
+- **About a project**: pick one in the message box, or press + next to its name. The model reads and changes that project only. It can start a goal too, with your yes.
 - **Files and pictures**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
 - **How much it thinks**: in the menu of the model, with the levels it has, remembered for each.
 - **A plan first**, from the plus in the message box: the model looks around and proposes, and has no tool that could change something until you say go ahead.

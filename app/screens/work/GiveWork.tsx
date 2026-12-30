@@ -1,6 +1,6 @@
 // Work the user hands over: a change, a question or a review, now or again and again at set times. lib/times.js does the latter.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Dropdown, Icon, Labelled, Pressed, Segment, SettingRow, TextField, Toggle, Window, type IconName } from '../../components';
+import { Button, Dropdown, Icon, Labelled, Pressed, ButtonGroup, SettingRow, TextField, Toggle, Window, type IconName } from '../../components';
 import { remai } from '../../state/api';
 import { open as openChat, refreshList } from '../../state/chats';
 import { clearError } from '../../state/format';
@@ -90,7 +90,7 @@ function Form({ start, change }: { start: Wish; change: boolean }) {
         <div className="settings">
           {change && <SettingRow name="Project"><Dropdown label="Project" options={projects.map(p => [p.id, p.name])} value={o.project} onPick={project => { setOwn(false); put({ project, check: null }); }} /></SettingRow>}
           <SettingRow name="When" about={<small>{!o.timed ? 'It waits its turn in the queue. You can close RemAI.' : o.days.length ? `${timesOf(o)}, also while RemAI is closed.` : 'Pick at least one day.'}</small>}>
-            <Segment label="When" hidden={change} options={[[false, 'Once, now'], [true, 'Repeat']]} now={o.timed} onPick={timed => put({ timed, chose: true })} />
+            <ButtonGroup label="When" hidden={change} options={[[false, 'Once, now'], [true, 'Repeat']]} now={o.timed} onPick={timed => put({ timed, chose: true })} />
           </SettingRow>
           <div className="may plan" hidden={!o.timed}>
             <div className="places">{WEEK.map(d => <Pressed key={d} on={o.days.includes(d)} onClick={() => put({ days: o.days.includes(d) ? o.days.filter(x => x !== d) : [...o.days, d] })}>{DAYNAMES[d]}</Pressed>)}</div>

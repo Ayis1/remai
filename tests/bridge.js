@@ -49,7 +49,7 @@ server.listen(0, '127.0.0.1', () => {
   const h = harness(env);
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
-    await page.click('#new'); await page.click('#more-of'); await page.click('#ctx >> text=Choose a project'); assert.ok(!/All shared folders/.test(await page.textContent('#ctx'))); await page.keyboard.press('Escape');
+    await page.click('#new'); await page.click('#project'); assert.ok(!/All shared folders/.test(await page.textContent('#ctx'))); await page.keyboard.press('Escape');
     await page.click('#open-extras'); await page.click('#extras >> text=Add a folder'); await until(() => /game/.test(document.querySelector('#extras').textContent)); await page.keyboard.press('Escape');
 
     const claude = new Client({ name: 'claude', version: '1' });

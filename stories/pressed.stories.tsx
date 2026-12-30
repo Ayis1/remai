@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
-import { Answers, Button, ConfirmButton, CopyButton, Crumbs, IconButton, MenuItem, Pressed, RemoveButton, Segment, Toggle } from '../app/components';
+import { Answers, Button, ConfirmButton, CopyButton, Crumbs, IconButton, MenuItem, Pressed, RemoveButton, Toggle } from '../app/components';
 
 export default { title: 'What can be pressed' };
 const no = () => {};
@@ -32,8 +32,6 @@ export const OnOrOff: StoryObj = {
 };
 function Days() { const [on, setOn] = useState(['Monday']); return <>{['Monday', 'Tuesday'].map(d => <Pressed key={d} on={on.includes(d)} onClick={() => setOn(on.includes(d) ? on.filter(x => x !== d) : [...on, d])}>{d}</Pressed>)}</>; }
 export const PickSeveral: StoryObj = { name: 'Pick several', parameters: { of: ['Pressed'], about: '' }, render: () => <Days /> };
-function When() { const [now, setNow] = useState('now'); return <Segment label="When" options={[['now', 'Once, now'], ['often', 'Repeat']]} now={now} onPick={setNow} />; }
-export const OneOfAFew: StoryObj = { name: 'One of a few', parameters: { of: ['Segment'], about: '' }, render: () => <When /> };
 export const WhereOneIs: StoryObj = { name: 'Where one is', parameters: { of: ['Crumbs'], about: '' }, render: () => <Crumbs steps={[['Work', no], ['MMO', no]]} last="Combat" /> };
 export const Menu: StoryObj = {
   parameters: { of: ['MenuItem'], about: 'With a picture, with a line below, or as a choice with a tick.' },

@@ -50,7 +50,7 @@ server.listen(0, '127.0.0.1', () => {
   h.run(async () => {
     const page = await h.start(), { until, step } = h;
     const text = () => page.textContent('#extras'), has = re => until(s => new RegExp(s, 's').test(document.querySelector('#extras').textContent), re.source);
-    await page.click('#open-extras'); await page.waitForSelector('#extras .segment'); assert.ok(await page.locator('#extras .segment').first().evaluate(n => n.offsetHeight >= 40 && n.scrollHeight <= n.clientHeight), 'the tabs are not squashed'); await h.shot('20-tabs'); await page.click('#extras >> text=Browse'); await has(/Context7Official.*Notion.*you sign in/);
+    await page.click('#open-extras'); await page.waitForSelector('#extras .button-group'); assert.ok(await page.locator('#extras .button-group').first().evaluate(n => n.offsetHeight >= 40 && n.scrollHeight <= n.clientHeight), 'the tabs are not squashed'); await h.shot('20-tabs'); await page.click('#extras >> text=Browse'); await has(/Context7Official.*Notion.*you sign in/);
     await h.shot('21-library');
     await page.fill('[data-keep=find]', 'nope'); assert.ok(await page.locator('.field .alive').isVisible(), 'shows at once that it is looking');
     await page.waitForSelector('.ghost'); await has(/Looking for nope in the MCP registry/); assert.ok(!/Context7/.test(await text()), 'old results do not pass for new ones'); await h.shot('27-loading');
@@ -64,7 +64,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.equal(heads[0], 'sesame'); assert.ok(!fs.readFileSync(path.join(h.data, 'connectors.dat'), 'utf8').includes('sesame'));
     step('finds a connector in the library and adds it');
 
-    await page.locator('#extras .segment button', { hasText: /^Skills$/ }).click(); await has(/tea-making.*Leans on scripts/); await h.shot('23-skills');
+    await page.locator('#extras .button-group button', { hasText: /^Skills$/ }).click(); await has(/tea-making.*Leans on scripts/); await h.shot('23-skills');
     await page.locator('.entry', { hasText: 'tea-making' }).locator('.btn').first().click(); await has(/tea-making is ready/);
     assert.deepEqual(fs.readdirSync(path.join(h.data, 'skills', 'tea-making'), { recursive: true }).sort(), ['SKILL.md', 'more', path.join('more', 'kinds.md'), 'run.py']);
     await page.fill('[data-keep=skill]', 'tea'); await has(/tea-making.*Looking for tea on GitHub/); await has(/On GitHub.*who\/tea-skills.*1,234 stars/); await page.click('text=Look inside'); await until(() => /tea-skills/.test(document.querySelector('.places [aria-pressed=true]').textContent) && document.querySelector('.entry'));
@@ -87,7 +87,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(await run('weather-now__bounce {}'), /points to another address/);
     step('makes a connector from a draft, and the key stays with its service');
 
-    await page.click('#open-extras'); await page.click('#extras >> text=Make your own'); await page.locator('#extras .segment button', { hasText: /^Skill$/ }).click();
+    await page.click('#open-extras'); await page.click('#extras >> text=Make your own'); await page.locator('#extras .button-group button', { hasText: /^Skill$/ }).click();
     await page.fill('[data-keep=wish]', 'review pointers'); await page.click('text=Write a draft'); await page.waitForSelector('[data-keep=instructions]'); await page.click('text=Save skill'); await has(/pointer-review is saved/);
     await page.click('#extras >> text=Yours'); await has(/pointer-reviewUse this when "C\+\+" is reviewed/);
     step('makes a skill from a draft');

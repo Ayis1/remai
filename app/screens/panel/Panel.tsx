@@ -1,6 +1,6 @@
 // The panel on the right: what the model and the PC are doing.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Segment } from '../../components';
+import { Button, ButtonGroup } from '../../components';
 import { remai } from '../../state/api';
 import { keepView, panelOf, panelOpen, panelTab } from '../../state/panel';
 import { useApp, usePick } from '../../state/store';
@@ -34,7 +34,7 @@ export function Panel() {
   return (
     <aside id="panel" aria-label="Behind the curtains" data-tab={tab}>
       <div className="bar drag"><span className="name">Behind the scenes</span></div>
-      <Segment id="tabs" label="What to look at" hidden={of === 'thread'} options={TABS} now={tab} onPick={tab => keepView({ tab })} />
+      <ButtonGroup id="tabs" label="What to look at" hidden={of === 'thread'} options={TABS} now={tab} onPick={tab => keepView({ tab })} />
       <div id="panel-body" ref={body}>
         {open && (of === 'thread' ? <ThreadStats /> : tab === 'stats' ? <Stats live={live} /> : tab === 'tokens' ? <Tokens key={id} live={live} /> : tab === 'network' ? <Network /> : <Raw live={live} />)}
       </div>

@@ -17,8 +17,8 @@ Nothing is sent anywhere, except what a web search, a connector, a download or a
 
 In the message box:
 
-- **Plus**, on the left, opens three things. What was chosen then stands next to it, and a press there changes it or takes it away.
-  - **Choose a project**: what the chat is about. The chat is then kept under that project in the sidebar, the model can read and change its files, and Claude can read the chat when the project is connected to Claude.
+- **Choose a project**: what the chat is about. The button then shows its name, and a press there changes it. The chat is kept under that project in the sidebar, the model can read and change its files, and Claude can read the chat when the project is connected to Claude.
+- **Plus**, on the left, opens two things.
   - **Add files or pictures**. Only some models can see pictures.
   - **Make a plan first**: the model looks and writes a plan, and changes nothing until the user presses Go ahead. It works with and without a project.
 - **The name of the model**, on the right, switches the model. At the top of its menu stands how much the model thinks before it answers, for those that can. The menu also leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
