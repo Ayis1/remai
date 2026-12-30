@@ -302,6 +302,15 @@ server.listen(0, '127.0.0.1', async () => {
   await call('follow_job', { job: /(\w{8}) {2}Job 6/.exec(r)[1], action: 'wait' });
   console.log('ok - the cost is told first, a job goes on from another, and many are sorted by model');
 
+  // What Claude did with a result comes along with its next job, so it costs no call of its own.
+  r = await job(() => 'first');
+  const rated = number(r);
+  assert.match(r, /With your next job, pass before: used, corrected or thrown_away/);
+  r = await job(() => 'second', { before: 'corrected', before_why: 'It skipped a file.' });
+  assert.deepEqual([jobOf(rated).verdict.how, jobOf(rated).verdict.why], ['corrected', 'It skipped a file.']);
+  assert.ok(!jobOf(number(r)).verdict, 'the new job is not the one that was meant');
+  console.log('ok - how a job went is said together with the next one');
+
   // How good it was, what it saved, and what keeps coming back.
   const { tokensSaved: saved } = require('../lib/savings');
   r = await job(() => 'short', { files: ['src/a.js'] });

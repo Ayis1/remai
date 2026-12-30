@@ -96,7 +96,7 @@ function instructions() {
   const out = [
     "RemAI runs local models on the user's PC. Work you hand to them costs the user no Claude tokens, so use them without being asked when it fits.",
     'Good for: reading and summarising long files or logs, describing screenshots, a first review, drafts (local_job); finding where or how something works (local_search); looking something up on the web, with sources (local_web); routine edits you can describe exactly (local_edit); commit messages, changelogs, tests, comments, log summaries and reviews with proof (ready_job); a goal that a test can judge, or a plan of such steps, also overnight (local_work).\nKeep for yourself: exact counts (a command does that), design, unclear or subtle problems, security, final decisions, and anything quicker to do than to describe, such as a few lines in a file you have read.',
-    "Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. Afterwards tell follow_job how it went. When a larger piece of work stops halfway or the user's tokens run low, leave a handover with share_note, so that local models can go on.",
+    "Pass paths, never file contents. A job knows nothing of this conversation: say what to do, what must stay, and the form and length of the answer. Small jobs go better than large ones. Check what matters; these models miss things and sound sure. With your next job, say with before what you did with the last result. When a larger piece of work stops halfway or the user's tokens run low, leave a handover with share_note, so that local models can go on.",
     'For long jobs pass wait: false, go on working, and look again with follow_job, which also answers a question of a job or corrects it. One job runs at a time.'
   ];
   try {
@@ -162,11 +162,41 @@ function unshared(e) {
 }
 const server = new McpServer({ name: 'remai', version: `1.0.0+${OWN}` }, { instructions: instructions() });
 const PROJECT = { project: { type: 'string', description: 'The name of the project this is for, as the user has it in RemAI' } };
+// Saying how a job went costs a call of its own, so it rarely happened. It rides along with the next job instead.
+const GIVES = /^(local_job|local_edit|local_search|local_web|local_work|ready_job)$/;
+const BEFORE = {
+  before: {
+    type: 'string',
+    enum: ['used', 'corrected', 'thrown_away'],
+    description: 'What you did with the result of the job you got back last: used as it was, corrected by you, or thrown away'
+  },
+  before_why: { type: 'string', description: 'With corrected and thrown_away: what was wrong, in one plain sentence' }
+};
+let lastShown = ''; // the job whose result this session read last
 const object = (properties, required = []) =>
-  fromJsonSchema({ type: 'object', properties: { ...properties, ...(NOWHERE ? PROJECT : {}) }, required, additionalProperties: false });
+  fromJsonSchema({
+    type: 'object',
+    properties: { ...properties, ...(NOWHERE ? PROJECT : {}) },
+    required,
+    additionalProperties: false
+  });
+const give = (properties, required) => object({ ...properties, ...BEFORE }, required);
+// Notes the verdict that came along. A fault in it never keeps the new job from starting.
+function rateBefore(how, why) {
+  if (!how) return '';
+  if (!lastShown)
+    return '\n\nbefore was not noted: this session has read no result yet. Use follow_job with went and the number of the job.';
+  try {
+    const again = jobs.rate(lastShown, how, why);
+    return again ? `\n\n${repeated([again])}` : '';
+  } catch (e) {
+    return `\n\nbefore was not noted for job ${short(lastShown)}: ${e.message}`;
+  }
+}
 const object2 = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const tool = (name, config, fn) =>
-  server.registerTool(name, config, async ({ project, ...args }, ctx) => {
+  server.registerTool(name, config, async ({ project, before, before_why, ...args }, ctx) => {
+    const noted = GIVES.test(name) ? rateBefore(before, before_why) : '';
     const work = async () => {
       try {
         return { text: await fn(args, ctx) };
@@ -195,7 +225,7 @@ const tool = (name, config, fn) =>
     } catch {
       /* the result is what counts */
     }
-    r.text += outdated();
+    r.text += noted + outdated();
     return { content: [{ type: 'text', text: r.text }], ...(r.isError ? { isError: true } : {}) };
   });
 
@@ -211,7 +241,7 @@ tool(
     title: 'Give a job to the local model',
     description:
       "Hand grunt work to a small model on the user's PC, to save tokens: summarising or searching long files, extracting lists, drafting docs or test data. Pass file paths, not file contents: the PC reads them, so they cost you nothing. The model has no tools and no memory of this conversation, so say exactly what you want and how long the answer may be. It makes mistakes: check anything that matters, and do not use it for final decisions.",
-    inputSchema: object(
+    inputSchema: give(
       {
         task: { type: 'string', description: 'Complete instructions, including the wanted format and length' },
         files: {
@@ -289,7 +319,7 @@ tool(
     title: 'Let the local model change files',
     description:
       "Like local_job, but the model on the user's PC changes the files itself, to save tokens on routine edits: renames, comments, boilerplate, simple repeated changes, small well-described functions, tests. Works only on files you name inside the current project. You get the exact changes back: read them, build or test as usual, and correct what is wrong. A file whose changes do not fit is left as it was, and you are told which. The user sees every change in RemAI and can undo it. Do not edit the same files while it runs.",
-    inputSchema: object(
+    inputSchema: give(
       {
         task: { type: 'string', description: 'Exactly what to change, and what must stay as it is' },
         files: {
@@ -366,7 +396,7 @@ tool(
     title: 'Let the local model find something',
     description:
       "Ask where something is or how it works in the current project. The model on the user's PC searches and reads by itself, changes nothing, and answers briefly with files and lines. Use it instead of reading many files yourself. RemAI checks that the places it names exist, not that they are right.",
-    inputSchema: object(
+    inputSchema: give(
       {
         task: { type: 'string', description: 'The question, with what you know already and the form of the answer you want' },
         files: STARTS,
@@ -386,7 +416,7 @@ tool(
     title: 'Let the local model look something up on the web',
     description:
       "A question for the web. The model on the user's PC searches, reads the pages and gives short notes with the address of each source, so whole pages cost you nothing. RemAI checks that it opened the pages it names, not that it understood them: open the source yourself for anything that matters. It knows nothing of the project, and what you write in the question can end up in a search, so leave out private details.",
-    inputSchema: object(
+    inputSchema: give(
       {
         task: {
           type: 'string',
@@ -409,7 +439,7 @@ tool(
     title: 'Hand over a goal or a plan',
     description:
       "The model on the user's PC works by itself: it searches, reads, changes files, runs the check, and goes on in fresh rounds until the check passes or nothing gets better. Give a goal that a test or build can judge, or a plan of such steps, which can run overnight. It works in a separate copy of the repository, and the result goes into the project, on the same branch, when it is finished and fits. Otherwise nothing is written there and you are told where to look. A plan stops at the first step that does not work. Best use: write the test yourself, then pass it as the check with fails_first. Without a check it stops when it believes it is done. For one edit you can describe exactly, local_edit is quicker.",
-    inputSchema: object(
+    inputSchema: give(
       {
         task: {
           type: 'string',
@@ -482,7 +512,7 @@ tool(
     description: `Work that comes back often, with instructions that are already written. ${Object.entries(READY)
       .map(([k, r]) => `${k}: ${r.about}`)
       .join('. ')}. Pass a note only for what is special this time.`,
-    inputSchema: object(
+    inputSchema: give(
       {
         what: { type: 'string', enum: Object.keys(READY) },
         note: { type: 'string', description: 'Anything special, in a sentence or two' },
@@ -889,7 +919,10 @@ function part(r, { show, from = 0, room = SHOW } = {}) {
     rest: r.text.length > from + most && !r.saved ? more('The rest', from + most) : ''
   };
 }
+// One line, because it comes with every result.
+const HOW = 'With your next job, pass before: used, corrected or thrown_away, to say what you did with this one.';
 function told(r, how = {}) {
+  if (r.id) lastShown = r.id;
   if (r.goal) return toldWork(r, how);
   const { text, rest } = part(r, how),
     by = `by ${r.model} on the user's PC`;
@@ -922,7 +955,8 @@ function told(r, how = {}) {
       r.enough && 'It reached its limit for thinking, so it answered from its thoughts so far.',
       r.problem && `It broke off: ${r.problem}`,
       `Local work: ${n(r.read)} tokens read, ${n(r.wrote)} written, ${n(r.ms / 1000)} s, ${r.finished} of ${r.rounds} parts. Chat id ${r.id}`,
-      `Kept in RemAI under ${r.place}`
+      `Kept in RemAI under ${r.place}`,
+      HOW
     ]
       .filter(Boolean)
       .join('\n')

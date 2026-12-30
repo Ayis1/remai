@@ -95,3 +95,20 @@ assert.match(shared.grep('SM\u00d8R', { pattern: '*.txt' }).text, /a\.txt:1/);
 assert.throws(() => shared.read('b.bin'), /not a text file/);
 console.log('ok - older undo files work, every byte survives, and reading and searching see the right characters\nall passed');
 fs.rmSync(dir, { recursive: true, force: true });
+
+// Several programs change one small file at the same moment, and no change is lost.
+(async () => {
+  const fs = require('fs'),
+    os = require('os'),
+    path = require('path'),
+    assert = require('assert'),
+    { spawn } = require('child_process');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-lock-')), 'count.json');
+  const code = `const { change } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'files'))}); for (let i = 0; i < 150; i++) change(${JSON.stringify(file)}, d => ({ n: (d.n || 0) + 1 }));`;
+  await Promise.all(
+    Array.from({ length: 6 }, () => new Promise(done => spawn(process.execPath, ['-e', code], { stdio: 'inherit' }).on('close', done)))
+  );
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).n, 900);
+  assert.ok(!fs.existsSync(file + '.lock'));
+  console.log('ok - six programs change one file 900 times and nothing is lost');
+})();
