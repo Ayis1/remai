@@ -14,6 +14,10 @@ const { Room } = require('../lib/room');
     assert.ok(takes(500) > 4000 && takes(500) < 8188, `${takes(500)}`); assert.ok(takes(9000) < takes(500) && takes(9000) > 0); assert.equal(takes(15000), 0); assert.equal(f.takes('small', 16384, 500, { all: 16376 }, { bytes: 3e9, blocks: 30 }), 3e9 / 1048576);
     const half = await f.layers('big', 16384, [], big, true); assert.ok(half > 0 && half < 40, `${half}`); assert.ok(f.changed('big', false) && !f.changed('big', true));
   }
+  { // A big model that finds no memory beside the card is read from its file instead, once, and from then on.
+    const { Ollama } = require('../lib/ollama'), o = new Ollama(), tried = []; let why = 'ggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer'; o.answer = async function* (b) { tried.push(!!b.options.use_mmap); if (!b.options.use_mmap) throw new Error(why); yield 'word'; };
+    const go = async () => { const l = []; for await (const x of o.chat({ model: 'big', options: {} })) l.push(x); return l; }; assert.deepEqual(await go(), ['word']); assert.deepEqual(tried, [false, true]); assert.ok(o.mapped.has('big')); why = 'something else'; await assert.rejects(go(), /something else/); assert.equal(tried.length, 3);
+  }
   { // Off the card with Full speed off, always and at once, with patience for a slow disk; on it again when it is on.
     let full = false, mode; const room = new Room({ settings: () => ({ fullSpeed: full, mode }), still: true }); assert.equal(room.low, true); assert.deepEqual([room.options().num_gpu, room.options().use_mmap], [0, true]); assert.equal(room.patience(90000), 3600000); assert.equal(room.patience(0), 0);
     mode = 'whisper'; const { num_thread } = room.options(); mode = 'quiet'; assert.ok(num_thread < room.options().num_thread); mode = 'nonsense'; assert.equal(room.now, 'quiet'); mode = 'shared'; assert.deepEqual([room.low, room.half], [false, true]);
