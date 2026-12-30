@@ -19,7 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx electron --version # fetches Electron now, so that the first test does not wait for it
-      - run: npm run check
+      - run: npx eslint .
+      - run: npm run types
       - run: Get-CimInstance Win32_Process | Out-Null # the first time takes long on a fresh machine
       - run: npm test -- --one-by-one
       - uses: actions/upload-artifact@v5
