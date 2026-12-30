@@ -197,7 +197,7 @@ class Jobs {
     this.store.items.delete(id);
     if (!rec) throw new Error('The user removed this job.');
     const reply = c?.messages.findLast(m => m.role === 'assistant'), j = c?.job || {};
-    return { rec, state: j.state, doing: j.doing || j.phase, question: j.doing && j.question && !j.question.answer ? j.question : null, tools: j.tools, round: j.round, attempt: j.attempt, step: j.steps?.[j.finished || 0]?.title, notes: j.steps, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
+    return { rec, state: j.state, slow: j.slow, doing: j.doing || j.phase, question: j.doing && j.question && !j.question.answer ? j.question : null, tools: j.tools, round: j.round, attempt: j.attempt, step: j.steps?.[j.finished || 0]?.title, notes: j.steps, part: Math.min((j.finished || 0) + 1, j.parts || 1), parts: j.parts || 1, seconds: Math.round((Date.now() - (j.startedAt || rec.askedAt)) / 1000), written: (reply?.thinking || '').length + (reply?.content || '').length, last: (reply?.content || reply?.thinking || '').slice(-400) };
   }
   // Waits for the end. Returns its result, throws its error, or returns null when `patience` is over or it asks a question.
   async wait(id, { progress = () => {}, patience = Infinity, signal } = {}) {
@@ -396,6 +396,7 @@ class Jobs {
       const said = live ? live.trace.tokens.length + (live.extra || 0) : -1;
       if (!live || live.waiting || said !== job.count) { job.count = said; job.since = Date.now(); }
       else if (Date.now() - job.since > this.ollama.room.patience(STALL)) { job.stalled = true; this.chats.stop(c.id); }
+      if (this.ollama.room.low) c.job.slow = true; else delete c.job.slow;
       c.beat = Date.now(); tick++;
       // A job without tools hears a correction by starting its answer again.
       if (live && !c.job.tools && fs.existsSync(path.join(this.dir, c.id + '.said'))) { const news = this.heard(job); if (news.length) { c.job.heard = [...c.job.heard || [], ...news.map(m => m.text)]; job.again = true; this.chats.stop(c.id); return; } }
