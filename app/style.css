@@ -445,7 +445,7 @@ form.details.entry { padding: var(--space-9); }
 .changes .answers > b { flex: 1; }
 
 /* Files and pictures for the next message, shortcuts, a plan, and going back */
-#attach { width: var(--tap); height: var(--tap); color: var(--soft); } #attach:hover { color: var(--text); }
+#more-of { width: var(--tap); height: var(--tap); color: var(--soft); } #more-of:hover { color: var(--text); }
 #held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: calc(-1 * var(--space-2)) 0 var(--space-6) calc(-1 * var(--space-4)); } #held .one { display: flex; align-items: center; gap: var(--space-4); max-width: 260px; height: var(--tap); padding: 0 var(--space-2) 0 var(--space-6); border-radius: var(--corner-m); background: var(--sunken); font-size: var(--size-m); } #held .picture { height: 52px; padding-left: var(--space-3); } #held img { width: var(--tap-l); height: var(--tap-l); border-radius: var(--corner-s); object-fit: cover; }
 #held b { overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; } #held small { flex: none; color: var(--soft); font-size: var(--size-s); } #held .bad { color: var(--bad); font-size: var(--size-m); } #held .icon { flex: none; width: var(--tap-s); height: var(--tap-s); } #held .icon .i { width: var(--icon-s); height: var(--icon-s); }
 #composer.drop { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--pop); } #composer.drop > * { pointer-events: none; }

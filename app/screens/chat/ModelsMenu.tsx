@@ -42,7 +42,7 @@ function Think() {
   const m = thinker(), now = levelOf(m), cloud = m === CLOUD;
   if (!m?.thinking) return null;
   const list = [...(cloud ? [''] : m.always ? [] : ['off']), ...(itself(m) ? m.levels! : Object.keys(MOST))];
-  const about = cloud && !now ? 'As much as Claude decides.' : !now ? 'It answers at once.' : itself(m) ? 'More is slower, and better on hard questions.' : MOST[now] ? `Up to ${fmt.n(MOST[now])} tokens, then it answers.` : 'As long as it needs.';
+  const about = cloud && !now ? 'As much as Claude decides.' : !now ? 'It answers at once.' : itself(m) ? now === m.usual ? 'As much as it usually does.' : 'More is slower, and better on hard questions.' : MOST[now] ? `Up to ${fmt.n(MOST[now])} tokens, then it answers.` : 'As long as it needs.';
   return (
     <div id="think">
       <div><b>Thinking</b><small>{about}</small></div>

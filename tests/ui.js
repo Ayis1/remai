@@ -64,7 +64,7 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => document.querySelector('#model-name').textContent === 'alpha:1b');
     assert.match(await text('#page'), /Work from Claude.*shows up by itself/);
     assert.ok(await page.locator('#panel').isHidden() && await page.locator('#peek').isHidden(), 'no stats without a chat'); await page.keyboard.press('Control+i'); await page.keyboard.press('Control+2'); assert.equal(await page.textContent('#model-name'), 'alpha:1b');
-    await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.getAttribute('#think', 'aria-pressed'), 'true');
+    await page.click('#new'); assert.ok(await page.locator('#panel').isHidden()); assert.equal(await page.textContent('#think-level'), 'High');
     const chevron = () => page.locator('#model').evaluate(b => b.querySelector('.down').getBoundingClientRect().y - b.getBoundingClientRect().y), still = await chevron();
     await page.hover('#model'); await wait(500); { const now = await chevron(); assert.ok(Math.abs(now - still) < 0.1, `the chevron rises with its button, ${still} to ${now}`); }; await page.mouse.move(0, 0);
     models.push('delta:4b', 'epsilon:5b', 'zeta:6b'); // more models than fit above the field

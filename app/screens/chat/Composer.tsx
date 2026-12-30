@@ -112,7 +112,7 @@ function AddButton({ onFiles }: { onFiles: () => void }) {
       <MenuItem pic="list" on={plan} under="It changes nothing until you say so" onClick={() => { set({ plan: !plan, menu: null }); focusInput(); }}>Make a plan first</MenuItem>
     </>);
   };
-  return <button id="add" className="icon" title="Project, files, plan" aria-label="Project, files, plan" aria-haspopup="true" aria-expanded={menu?.owner === 'add'} onClick={open}><Icon name="plus" /></button>;
+  return <button id="more-of" className="icon" title="Project, files, plan" aria-label="Project, files, plan" aria-haspopup="true" aria-expanded={menu?.owner === 'add'} onClick={open}><Icon name="plus" /></button>;
 }
 function Chosen() {
   const { project, menu, projects, plan } = usePick('project', 'menu', 'projects', 'plan'), at = projects.find(p => p.id === project)?.name;

@@ -27,8 +27,12 @@ function harness(extraEnv = {}) {
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
     h.ask = async text => { if (!await page.locator('#input').isVisible()) await page.click('#new'); const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
     h.stats = async () => { if (await page.locator('#panel').isHidden()) await page.keyboard.press('Control+i'); await page.waitForSelector('#panel:not([hidden])'); }; // closed until it is opened, chat by chat
+    h.plan = async () => { await page.click('#more-of'); await page.click('#ctx >> text=Make a plan first'); };
+    // How much the chosen model thinks: Off, Usual, Low and so on. Returns what there is to pick.
+    h.levels = async () => { if (!await page.locator('#models.menu:not([hidden])').count()) await page.click('#model'); return page.$$eval('#think .segment button', l => l.map(b => b.textContent)); };
+    h.think = async words => { await h.levels(); await page.locator('#think .segment button', { hasText: new RegExp(`^${words}$`) }).click(); await page.keyboard.press('Escape'); };
     // Picks what the next chat is about: the name of a project, No project, or All shared folders.
-    h.about = async name => { await page.click('#project'); await page.click(`#ctx >> text=${name}`); await h.until(() => document.querySelector('#ctx').hidden); };
+    h.about = async name => { if (await page.locator('#project').count()) await page.click('#project'); else { await page.click('#more-of'); await page.click('#ctx >> text=Choose a project'); } await page.click(`#ctx >> text=${name}`); await h.until(() => document.querySelector('#ctx').hidden); };
     h.model = async n => { await page.click('#model'); await page.locator('#models .pick').nth(n - 1).click(); }; // the nth model in the menu
     h.shot = async (name, scheme = 'dark') => { await page.evaluate(s => { document.documentElement.dataset.theme = s; }, scheme); await page.waitForTimeout(250); await page.screenshot({ path: path.join(shots, name + '.png') }); };
     return page;
