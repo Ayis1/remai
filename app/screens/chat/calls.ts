@@ -29,5 +29,5 @@ export function callsIn(raw: string): Call[] {
 }
 const TELL = 120; // a short request is over before anybody can read it
 export const beingWritten = (m: Message): Part[] => (m.writing?.length > TELL ? callsIn(m.writing).slice(-1).map(c => ({ kind: 'writing' as const, ...c })) : []);
-export const partsOf = (m: Message): Part[] => (m.parts?.length ? m.parts
+export const partsOf = (m: Message): Part[] => (m.parts?.length ? m.parts.filter(p => p && (p.kind !== 'thinking' || p.text))
   : [m.thinking && { kind: 'thinking', text: m.thinking }, m.content && { kind: 'text', text: m.content }].filter(Boolean));

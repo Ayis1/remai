@@ -17,7 +17,10 @@ if (a[0] === '--desktop') { fs.writeFileSync(path.join(dir, 'desktop.json'), JSO
   seen.stranger = await ask('tools/list', {}, { authorization: 'Bearer x' }); await ask('initialize', { protocolVersion: '2025-06-18' }); seen.tools = (await ask('tools/list', {})).tools.map(t => t.name);
   if (now.fail) { keep(); process.stderr.write(now.fail); process.exit(1); }
   if (now.five != null && !now.late) { if (now.wait) keep(); limits(now.five, now.week || 0.1); await new Promise(r => setTimeout(r, 150)); }
-  for (const [name, args] of now.use || []) { const r = await ask('tools/call', { name, arguments: args }); seen.results.push([r.content[0].text, !!r.isError]); }
+  // Claude thinks, and its thoughts come without words.
+  const mute = async () => { if (now.mute) for (let i = 0; i < 3; i++) { out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: '' } } }); await new Promise(r => setTimeout(r, 60)); } };
+  for (const [name, args] of now.use || []) { await mute(); const r = await ask('tools/call', { name, arguments: args }); seen.results.push([r.content[0].text, !!r.isError]); }
+  await mute();
   if (now.late) { limits(now.five, now.week || 0.1); keep(); await new Promise(r => setTimeout(r, 20000)); }
   if (now.wait) await new Promise(r => setTimeout(r, now.wait));
   out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: now.say } } }); out({ type: 'assistant', message: { content: [{ type: 'text', text: now.say }] } });

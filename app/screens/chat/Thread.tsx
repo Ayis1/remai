@@ -1,3 +1,4 @@
+import { Safe } from '../../Safe';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button, IconButton } from '../../components';
 import { goForward } from '../../state/compose';
@@ -51,7 +52,7 @@ export function Thread() {
     if (model && model !== m.model) rows.push(<div key={'to' + i} className="switched">Switched to {m.model}</div>);
     model = m.model;
     const last = i === chat.messages.length - 1;
-    rows.push(<Reply key={i} message={m} last={last} writing={writing && last} />);
+    rows.push(<Safe key={i} small again={m}><Reply message={m} last={last} writing={writing && last} /></Safe>);
   });
   return (
     <div id="scroll" ref={scroller} hidden={!chat} onScroll={moved}>

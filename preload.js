@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const calls = ['status', 'models', 'unload', 'spread', 'pull', 'cancelPull', 'list', 'open', 'rename',
+const calls = ['status', 'models', 'unload', 'broke', 'spread', 'pull', 'cancelPull', 'list', 'open', 'rename',
   'delete', 'send', 'retry', 'stop', 'settings',
   'trace', 'picture', 'details', 'totals', 'watch', 'theme',
   'decide', 'extras', 'readConnector', 'addConnector', 'removeConnector', 'toggleConnector', 'connect', 'allowTool',

@@ -3,6 +3,7 @@ import './components.css';
 import './style.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { Safe } from './Safe';
 import { remai } from './state/api';
 import { listen, newChat, open, refreshList } from './state/chats';
 import { lookForClaude } from './state/claude';
@@ -22,7 +23,7 @@ async function start() {
     model: kept.model || kept.jobModel || null, views: kept.views || {}, side: kept.side !== false, tuned: kept.tuning || {}, stage: { ...s.stage, wide: kept.stage || 0 }
   }));
   set({ projects: await remai.projects() });
-  createRoot(document.getElementById('root')!).render(<App />);
+  createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>);
   listen();
   refreshList(); loadExtras(); lookForClaude(); lookAtProbes(); lookAtFits();
   remai.pc().then(pc => set({ pc }));
