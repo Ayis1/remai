@@ -18,6 +18,7 @@ The PC: Ryzen 7 7800X3D, 64 GB, one graphics card with 16 GB. The models: gemma4
 | Pictures that a connector returns show in the chat and go to a model that sees | 29 Dec 2026 | bb6c5b7 | With forma-3d and qwen3.5:9b. |
 | "Test the link" on real projects | 30 Dec 2026 | 8981738 | MMO and remai: every check passed, the connector started and offered 13 tools. portfolio: named as not connected, which is right. |
 | The speeds Minimal and Low on the processor alone, a question of about 1,900 tokens | 30 Dec 2026 | 5278b00 | Minimal, gemma4:12b: first word after 135 s, read at 16 tokens a second, written at 1 a second. Minimal, muse-glimmer-1.5:30b: first word after 486 s, read at 5 a second, written at 0.2 a second. Low, the same model: first word after 227 s, written at 1.6 a second. The chat was told how far the reading was, in two steps. The big model used its 40 tokens for thinking, so no text came. Not looked at: whether a CMD window shows. |
+| A review by a local model of a file with five planted mistakes | 30 Dec 2026 | 3f0d2b8 | `node tests/real-jobs.js bugs`: it found 5 of 5 and named one line that was fine. It took 5 and a half minutes. |
 
 ## Tried, and it did not work
 
@@ -34,7 +35,6 @@ These are built and pass their tests with a stand-in. Nobody has seen them work 
 - That no CMD window shows when a slow speed starts the second Ollama.
 - A fitting that covers every speed, and how long it takes. "About 4 tries instead of up to 13" comes from the code.
 - The bar that shows how far a fitting is.
-- A review by a local model of code with bugs that were planted: how many it finds, and how many false alarms it raises.
 - The speeds next to a game that runs.
 - "Prioritise Claude limit" taking over at the very moment the limit is reached.
 - A message that reaches a session of Claude Code which waits, and its answer in the chat, with the real Claude Code. The stand-in plays Claude Code's files.
