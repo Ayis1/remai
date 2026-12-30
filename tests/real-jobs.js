@@ -206,6 +206,68 @@ const PARTS = {
     const a = await c.use('ready_job', { what: 'review', title: 'Review', ...ONLY });
     say('a planted mistake is found, with its line', /cart\.js:5 /.test(a) && /lines\.length/.test(a), a, { ms: last().ms });
   },
+  // Five mistakes of different kinds in one new file, each on a line of its own. How many does a review find, and what does it add that is none?
+  async bugs(c, say) {
+    shop();
+    const lines = [
+      "const { priceOf } = require('./prices');",
+      '',
+      '// Orders of one day, and what they are worth.',
+      'class Orders {',
+      '  constructor() { this.list = []; }',
+      '  add(order) { this.list.push(order); }',
+      '  worth(order) {',
+      '    let sum = 0;',
+      '    for (let i = 0; i <= order.lines.length; i++) sum += priceOf(order.lines[i].name) * order.lines[i].count;', // 9: one too far
+      '    return sum;',
+      '  }',
+      '  biggest() {',
+      '    let best = this.list[0];',
+      '    for (const o of this.list) if (this.worth(o) < this.worth(best)) best = o;', // 14: finds the smallest
+      '    return best;',
+      '  }',
+      '  average() {',
+      '    return this.list.reduce((n, o) => n + this.worth(o), 0) / this.list.length;', // 18: divides by zero without orders (NaN)
+      '  }',
+      '  byCustomer(name) {',
+      '    return this.list.filter(o => (o.customer = name));', // 21: assigns instead of comparing
+      '  }',
+      '  async save(store) {',
+      '    for (const o of this.list) store.write(o);', // 24: the promise is not awaited
+      "    return 'saved';",
+      '  }',
+      '}',
+      'module.exports = { Orders };',
+      ''
+    ];
+    put('src/orders.js', lines.join('\n'));
+    const a = await c.use('ready_job', { what: 'review', title: 'Review of planted mistakes', ...ONLY });
+    const planted = {
+      9: 'one step too far in the loop',
+      14: 'biggest finds the smallest',
+      18: 'average of no orders',
+      21: 'assigns instead of compares',
+      24: 'write is not awaited'
+    };
+    const named = [...new Set([...a.matchAll(/orders\.js:(\d+)/g)].map(m => +m[1]))];
+    const found = Object.keys(planted)
+      .map(Number)
+      .filter(n => named.includes(n));
+    const other = named.filter(n => !planted[n]);
+    say(
+      `a review finds planted mistakes: ${found.length} of 5 (${found.map(n => planted[n]).join('; ') || 'none'}), and names ${other.length} other lines (${other.join(', ') || 'none'})`,
+      found.length >= 3,
+      a,
+      {
+        ms: last().ms,
+        found: found.length,
+        missed: Object.keys(planted)
+          .map(Number)
+          .filter(n => !found.includes(n)),
+        other
+      }
+    );
+  },
   async form(c, say) {
     shop();
     const a = await c.job('List the products and their prices.', {
