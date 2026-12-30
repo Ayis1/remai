@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
 const pictures = require('./lib/pictures');
-const { Ollama, HALF } = require('./lib/ollama');
+const { Ollama } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Line } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
@@ -24,35 +24,25 @@ const probes = require('./lib/probe');
 const { Connectors } = require('./lib/connectors');
 const { Search } = require('./lib/search');
 const { Shared } = require('./lib/shared');
-const { Projects, modelFor, KINDS, bridge } = require('./lib/projects');
+const { Projects } = require('./lib/projects');
 const tuning = require('./lib/tuning');
 const { Fit } = require('./lib/fit');
-const { Rules } = require('./lib/rules');
-const { lessons } = require('./lib/lessons');
 const { apply } = require('./bridge/work');
-const { Skills, homeOf } = require('./lib/skills');
+const { Skills } = require('./lib/skills');
 const catalog = require('./lib/catalog');
-const library = require('./lib/library');
 const edits = require('./lib/edits');
 const { review } = require('./lib/partly');
-const { likely: likelyFormats } = require('./lib/tidy');
 const exported = require('./lib/export');
 const { decode } = require('./lib/files');
 const { Times, FROM, recent } = require('./lib/times');
 const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
-const unreal = require('./lib/unreal');
-const desktop = require('./lib/desktop');
-const { talks, leads, lead } = require('./lib/talks');
 const { log, watch } = require('./lib/log');
-const { version, stamp, head } = require('./lib/version');
 
 watch('app');
 process.on('unhandledRejection', e => log('app', e));
-const { advise, gather, keep: keepAdvice } = require('./lib/advise');
 const { Claude } = require('./lib/claude');
-const { draft } = require('./lib/draft');
-const { Toolbox, badAddress, MINE } = require('./lib/toolbox');
+const { Toolbox, MINE } = require('./lib/toolbox');
 const { Extras } = require('./lib/extras');
 const { Apps } = require('./lib/apps');
 const { Servers, local } = require('./lib/servers');
@@ -324,122 +314,26 @@ app.whenReady().then(() => {
   }).watch();
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
-  handle('status', () => ollama.ensureRunning());
-  handle('models', () => ollama.models());
-  handle('broke', text => log('window', text));
-  handle('about', () => ({ commit: version(), at: stamp()?.at || 0, folder: head(path.dirname(bridge())) }));
-  handle('unload', () => ollama.unloadAll());
-  handle('spread', name => ollama.spread(String(name)).catch(() => null));
-  // A model from Hugging Face is tried once before jobs may use it.
-  const testing = new Set();
-  const test = async name => {
-    if (testing.has(name)) return;
-    testing.add(name);
-    chats.emit({ type: 'probed', name });
-    try {
-      const end = await line.together();
-      try {
-        probes.keep(store.root, name, await probes.probe(ollama, name));
-      } finally {
-        end();
-      }
-    } catch {
-      /* it can be tried again */
-    } finally {
-      testing.delete(name);
-      chats.emit({ type: 'probed', name });
-    }
+  // What the groups of handlers in ipc/ share. win changes when the window is made anew, so it is asked for.
+  const x = {
+    store,
+    ollama,
+    fits,
+    chats,
+    line,
+    projects,
+    shared,
+    claude,
+    connectors,
+    skills,
+    search,
+    emit,
+    openUrl,
+    advice: new Map(),
+    win: () => win,
+    fitting: () => null
   };
-  handle('pull', async name => {
-    name = String(name);
-    const problem = await ollama.pull(name, p => chats.emit({ type: 'pull', name, ...p }));
-    if (!problem && probes.mine(name)) test(name);
-    return problem;
-  });
-  handle('testModel', name => {
-    test(String(name));
-  });
-  handle('probes', () => ({ done: probes.all(store.root), now: [...testing] }));
-  // Finds how much of a model goes on the card best, for the memory of a chat and for the larger one of big jobs.
-  let fitting = null;
-  const fitted = () => ({
-    best: fits.all().best,
-    usual: ollama.context,
-    now: fitting && { model: fitting.model, doing: fitting.doing, share: fitting.share, part: fitting.part },
-    bad: fitted.bad
-  });
-  handle('fits', async () => {
-    await fits.complete(ollama);
-    return fitted();
-  });
-  handle('stopFit', () => fitting?.halt.abort());
-  // The user's own message goes first, and two things on the card at once would only disturb each other.
-  const first = req => {
-    if (fitting && !/^claude/i.test(req.model || '')) {
-      fitted.bad = {
-        model: fitting.model,
-        why: 'It stopped, because you wrote a message. Fit it again when you do not need the models for a few minutes.'
-      };
-      fitting.halt.abort();
-    }
-    return req;
-  };
-  chats.held = () => !!fitting;
-  chats.watched = id => {
-    const v = store.settings().views?.[id];
-    return !!v?.open && v.tab === 'tokens';
-  };
-  handle('findFit', async model => {
-    if (fitting) throw new Error(`${fitting.model} is being tried now.`);
-    if (chats.running.size || [...advice.values()].some(a => a.state === 'working'))
-      throw new Error('A model is answering now. Fit this one when it is done.');
-    model = String(model);
-    const mine = (fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }),
-      say = (t, share = 0) => {
-        mine.doing = t;
-        mine.share = share;
-        chats.emit({ type: 'fit' });
-      };
-    fitted.bad = null;
-    say(mine.doing);
-    (async () => {
-      const end = await line.together({ signal: mine.halt.signal });
-      try {
-        const usual = tuning.tuning(store.settings(), model).context || ollama.context;
-        const sizes = [...new Set([usual, 32768])];
-        const signal = mine.halt.signal,
-          of = sizes.length + 1;
-        let found, near;
-        for (const [i, context] of sizes.entries()) {
-          mine.part = { at: i + 1, of, context, big: i > 0 };
-          const r = await fits.measure(ollama, model, context, { signal, near, say: (t, share) => say(t, (i + share) / of) });
-          found ||= r;
-          if (r.layers && !r.crowded) near = { layers: r.layers, each: r.each, context };
-        }
-        mine.part = { at: of, of, context: usual, speeds: true };
-        await fits.rest(ollama, model, usual, {
-          signal,
-          half: HALF,
-          full: found.speed || found.was,
-          say: (t, share) => say(t, (of - 1 + share) / of)
-        });
-      } finally {
-        end();
-      }
-    })()
-      .catch(e => {
-        if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message };
-      })
-      .finally(() => {
-        fitting = null;
-        chats.emit({ type: 'fit' });
-      });
-  });
-  handle('forgetFit', model => {
-    fits.forget(String(model));
-    return fitted();
-  });
-  handle('cancelPull', () => ollama.cancelPull());
+  const { first } = require('./ipc/models')(handle, x);
   handle('list', () => {
     const seen = feed.seen(store.root),
       told = feed.told(store.root);
@@ -447,191 +341,7 @@ app.whenReady().then(() => {
       .list(projects.list())
       .map(x => (x.job || !x.shared ? x : { ...x, claude: feed.standing(store.root, store.get(x.id), seen, told) }));
   });
-  handle('projects', () => {
-    const setup = projects.claudeSetup();
-    const usual = p =>
-      Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
-    return projects.list().map(p => {
-      const linked = projects.linked(p.folder, setup),
-        hears = projects.hears(p.folder),
-        of = leads(p.folder);
-      return {
-        ...p,
-        linked,
-        hears,
-        leads: of,
-        usual: usual(p),
-        talks: linked
-          ? [
-              ...(hears ? lead(store.root, p.folder, p.id, of) : []),
-              ...talks(store.root, p.folder, s => projects.threadTitle(s, p.folder), p.talk)
-            ]
-          : []
-      };
-    });
-  });
-  handle('projectModel', (id, kind, name) => projects.setModel(id, kind, name));
-  handle('claudeProjects', () => {
-    const have = projects.list();
-    return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase()));
-  });
-  // Adding a project lets Claude and the local model read its folder.
-  handle('addProject', async folder => {
-    folder ||=
-      process.env.REMAI_TEST_FOLDER ||
-      (await dialog.showOpenDialog(win, { title: 'Pick the folder of the project', properties: ['openDirectory'] })).filePaths[0];
-    const p = folder && fs.statSync(folder).isDirectory() ? projects.add(folder, true) : null;
-    if (p && !shared.folders().includes(p.folder)) shared.setFolders([...shared.folders(), p.folder]);
-    return p;
-  });
-  handle('linkProject', id => {
-    const p = projects.list().find(p => p.id === id);
-    return p && projects.link(p.folder);
-  });
-  handle('renameProject', (id, name) => projects.rename(id, name));
-  handle('allowEdits', (id, on) => projects.allowEdits(id, on));
-  const rulesOf = id => {
-    const p = projects.list().find(p => p.id === id);
-    if (!p) throw new Error('That project is not here any more.');
-    return new Rules(app.getPath('userData'), p);
-  };
-  handle('rules', id => {
-    const r = rulesOf(id);
-    return { items: r.items, log: r.data.log.slice(-20).reverse(), stale: r.stale() };
-  });
-  handle('writeRules', (id, change) => {
-    rulesOf(id).write(change, 'you');
-  });
-  // A model reads the documents of a project and suggests rules and settings. The user picks, see lib/advise.js.
-  const advice = new Map(),
-    told = id => {
-      const a = advice.get(id);
-      return a ? { state: a.state, model: a.model, items: a.items, why: a.why, n: a.n, waiting: a.waiting } : null;
-    };
-  handle('advice', id => told(id));
-  handle('advise', async (id, picked) => {
-    if (advice.get(id)?.state === 'working') return;
-    if (fitting) throw new Error(`${fitting.model} is being fitted now. Try again when that is done.`);
-    const p = projects.list().find(p => p.id === id);
-    if (!p) return;
-    const names = (await ollama.models()).map(m => m.name),
-      model = names.includes(picked) ? picked : modelFor('general', p, store.settings(), names);
-    if (!names.includes(model)) throw new Error('There is no model on this PC yet. Add one under Models.');
-    const a = { state: 'working', model, items: [], n: 0, waiting: true, halt: new AbortController() },
-      say = () => chats.emit({ type: 'advice', id });
-    advice.set(id, a);
-    say();
-    (async () => {
-      const end = await line.together({ signal: a.halt.signal });
-      a.waiting = false;
-      say();
-      try {
-        const likely = projects.likely(p.folder),
-          rules = rulesOf(id),
-          long = gather(p, rules, likely).text.length / 3.2 + 4500,
-          r = await advise({
-            ollama,
-            model,
-            project: p,
-            rules,
-            likely,
-            context: Math.max(chats.memory(model), long > 16384 ? 32768 : 0),
-            signal: a.halt.signal,
-            say: n => {
-              a.n = n;
-              say();
-            }
-          });
-        Object.assign(a, { state: 'ready', items: r.items });
-      } finally {
-        end();
-      }
-    })()
-      .catch(e => {
-        if (a.halt.signal.aborted) {
-          if (advice.get(id) === a) advice.delete(id);
-        } /* a new one can run already */ else Object.assign(a, { state: 'bad', why: e.message });
-      })
-      .finally(say);
-  });
-  handle('endAdvice', id => {
-    advice.get(id)?.halt.abort();
-    advice.delete(id);
-  });
-  handle('takeAdvice', (id, picks) => {
-    const a = advice.get(id);
-    if (a?.state !== 'ready') return;
-    keepAdvice(
-      projects,
-      rulesOf(id),
-      id,
-      a.items.filter((_, i) => picks.includes(i)),
-      a.model
-    );
-    advice.delete(id);
-  });
-  handle('undoRule', (id, entry) => rulesOf(id).undo(entry));
-  handle('lessons', id =>
-    lessons(
-      [...store.items.values()].filter(c => c.job),
-      id,
-      rulesOf(id).data.settled
-    )
-  );
-  handle('settleLesson', (id, ids, text) => {
-    const r = rulesOf(id);
-    if (text) r.write({ add: [{ kind: 'rule', text }] }, 'you', 'The same correction kept coming back');
-    r.settle(ids);
-  });
-  handle('likelyChecks', id => projects.likely(projects.list().find(p => p.id === id)?.folder || ''));
-  handle('setTalk', (id, session) => projects.setTalk(id, session));
-  handle('openLeads', id => {
-    const p = projects.list().find(p => p.id === id),
-      to = p && leads(p.folder);
-    if (to) return openUrl(`claude://claude.ai/code/project/${to.id}`);
-  });
-  handle('claudeLook', async picked => {
-    const r = await claude.look();
-    if (picked && r.state === 'ready') claude.note({ bad: null });
-    return r;
-  });
-  handle('claudeInstall', () => claude.install());
-  handle('claudeSignIn', () => claude.signIn());
-  handle('claudeRefresh', () => claude.ask());
-  handle('openInClaude', id => {
-    const s = store.get(id)?.claude;
-    if (!s) throw new Error('Claude has not answered in this chat yet.');
-    claude.desktop(s.session, s.folder);
-  });
-  handle('desktop', () => desktop.state());
-  handle('testLink', id => {
-    const p = projects.list().find(p => p.id === id);
-    if (!p) throw new Error('This project was removed.');
-    return require('./lib/linktest').test(projects, p);
-  });
-  handle('linkDesktop', on => desktop.link(bridge(), !!on));
-  handle('claudeUse', () => claude.state());
-  handle('setClaude', async (id, o) => {
-    if (o.on === true) await claude.check();
-    projects.setClaude(id, o);
-  });
-  handle('setCommands', (id, level) => projects.setCommands(id, level));
-  handle('setFormat', (id, format) => projects.setFormat(id, format));
-  handle('likelyFormats', id => {
-    const p = projects.list().find(p => p.id === id);
-    return p ? likelyFormats(p.folder) : [];
-  });
-  // What can say that a piece of work is finished: what is allowed already, and what this project probably has.
-  handle('proofs', id => {
-    const p = projects.list().find(p => p.id === id);
-    if (!p) return { ready: [], likely: [] };
-    const ready = [
-      ...(unreal.find(p.folder) ? ['test', 'build'] : []),
-      ...(p.checks || []).filter(c => c.state === 'yes').map(c => c.command)
-    ];
-    return { ready, likely: projects.likely(p.folder).filter(c => !ready.includes(c)), unreal: !!unreal.find(p.folder) };
-  });
-  handle('setCheck', (id, command, state) => projects.setCheck(id, command, state, 'you'));
+  require('./ipc/projects')(handle, x);
   handle('undoJob', id => {
     const c = store.get(id);
     if (!c?.job?.changes?.length || c.job.undone || theirs(id)) return;
@@ -836,131 +546,7 @@ app.whenReady().then(() => {
   handle('totals', () => ({ all: store.totals, pace: store.pace(m => fits.since(m)) }));
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
-  handle('extras', () => ({
-    desktop: desktop.state(),
-    connectors: connectors.list(),
-    projects: projects.list().map(p => ({ id: p.id, name: p.name })),
-    skills: skills.list().map(s => ({
-      ...s,
-      home: homeOf(s, projects.list(), store.settings().skillFor),
-      on: !!s.own || !(store.settings().skillsOff || []).includes(s.name)
-    })),
-    allowed: store.settings().allowed || [],
-    search: search.status(),
-    folders: shared.folders()
-  }));
-  handle('readConnector', (name, text) =>
-    Object.entries(Connectors.parse(name, text)).map(([n, c]) => ({
-      name: n,
-      url: c.url,
-      command: c.command && [c.command, ...c.args].join(' '),
-      secrets: Object.keys({ ...c.env, ...c.headers })
-    }))
-  );
-  handle('addConnector', (name, text) => connectors.add(Connectors.parse(name, text)));
-  handle('removeConnector', async name => {
-    await connectors.remove(name);
-    store.settings({ allowed: (store.settings().allowed || []).filter(k => !k.startsWith(name + '/')) });
-  });
-  handle('toggleConnector', (name, on) => connectors.toggle(name, on));
-  handle('nearby', () => ({
-    unreal: projects
-      .list()
-      .map(p => unreal.find(p.folder))
-      .filter(Boolean)
-      .map(p => p.name),
-    claude: Object.entries(projects.claudeServers()).map(([name, c]) => ({
-      name,
-      where: c.url || [c.command, ...(c.args || [])].join(' '),
-      secrets: Object.keys({ ...c.env, ...c.headers })
-    }))
-  }));
-  handle('addOwn', name => connectors.addOwn(String(name)));
-  handle('addFromClaude', name => {
-    const c = projects.claudeServers()[name];
-    if (!c) throw new Error('Claude no longer has that connector.');
-    return connectors.addFromClaude(name, c);
-  });
-  handle('undoEdit', (id, step) => {
-    const c = store.get(id),
-      part = c?.messages.flatMap(m => m.parts || []).find(p => p.id === step);
-    if (!part?.changes || part.undone || chats.running.has(id)) return;
-    edits.undo(path.join(store.root, 'undo', step + '.json'));
-    part.undone = Date.now();
-    store.save(c);
-  });
-  handle('connect', name => connectors.connect(name, true));
-  handle('allowTool', (key, on) => {
-    const rest = (store.settings().allowed || []).filter(k => k !== key);
-    store.settings({ allowed: on ? [...rest, key] : rest });
-  });
-  handle('toggleSkill', (name, on) => {
-    if (skills.list().some(s => s.own && s.name === name)) return;
-    const off = (store.settings().skillsOff || []).filter(n => n !== name);
-    store.settings({ skillsOff: on ? off : [...off, name] });
-  });
-  handle('skillHome', (name, id) => {
-    store.settings({ skillFor: { ...store.settings().skillFor, [name]: String(id || '') } });
-  });
-  handle('addSkill', async () => {
-    const folder =
-      process.env.REMAI_TEST_SKILL ||
-      (await dialog.showOpenDialog(win, { title: 'Pick a skill folder, the one with SKILL.md in it', properties: ['openDirectory'] }))
-        .filePaths[0];
-    return folder ? skills.add(folder) : null;
-  });
-  // The library, and making your own
-  handle('findConnectors', q => library.connectors(q));
-  handle('addFound', (e, name, values) =>
-    connectors.add(Connectors.parse(name, JSON.stringify({ [name || e.name]: library.setup(e, values) })))
-  );
-  handle('skillSources', () => library.SOURCES);
-  handle('findSkillRepos', q => library.repos(q));
-  handle('findSkills', repo => library.skills(repo));
-  handle('fetchSkill', (repo, dir) => library.fetchSkill(repo, dir, folder => skills.add(folder)));
-  let drafting = null;
-  handle('draft', async ({ kind, wish, url, model }) => {
-    drafting?.abort();
-    const mine = (drafting = new AbortController());
-    let page = '';
-    if (url) {
-      const bad = badAddress(url);
-      if (bad) throw new Error(bad);
-      page = await search.run({ url, max: 24000 }, mine.signal).catch(() => {
-        throw new Error('That page could not be read. Leave the address empty, or paste the important part above.');
-      });
-    }
-    const end = await line.together({ signal: mine.signal });
-    try {
-      return await draft(
-        { kind: kind === 'skill' ? 'skill' : 'connector', wish: String(wish), page },
-        { ollama, model, signal: mine.signal }
-      );
-    } finally {
-      end();
-    }
-  });
-  handle('stopDraft', () => drafting?.abort());
-  handle('makeSkill', s => skills.write(s));
-  handle('makeConnector', (d, key) => connectors.addMade(d, key));
-  handle('removeSkill', name => {
-    const f = skills.remove(name);
-    return f && shell.trashItem(f);
-  });
-  handle('searchKey', (id, key) => {
-    search.key(id, String(key).trim());
-  });
-  handle('searchBackup', on => {
-    search.backup(!!on);
-  });
-  handle('searchAgain', id => search.wake(id));
-  handle('openSkills', () => shell.openPath(skills.dir));
-  handle('openFiles', name => {
-    const dir = connectors.folder(String(name));
-    if (!dir || !fs.existsSync(dir)) throw new Error('That folder is not here any more.');
-    if (process.env.REMAI_DATA) return emit({ type: 'open-folder', dir });
-    return shell.openPath(dir);
-  });
+  require('./ipc/extras')(handle, x);
   handle('catalog', (q, from, free) => (from === 'hugging' ? hugging.search(String(q || ''), !!free) : catalog.search(String(q || ''))));
   handle('versions', name => (String(name).includes('/') ? hugging : catalog).versions(String(name)));
   handle('removeModel', async name => {
