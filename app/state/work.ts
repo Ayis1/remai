@@ -65,6 +65,7 @@ export function standing(c: Row | null | undefined, projects: Project[]): Standi
   if (p && !p.linked) return ['Claude is not connected', 'soon', 'Claude Code does not hear of this chat. Connect it on the page of the project, or choose Claude next to the send button to ask it now.'];
   if (s.to && s.state === 'waiting') {
     const t = projects.flatMap(p => p.talks || []).find(t => t.id === s.to);
+    if (t?.lead || /^lead-/.test(s.to)) return ['Waiting for Claude', 'soon', t?.open ? `A thread of your Claude project ${t.title} passes it on ${t.busy ? 'when it is done with what it does now' : 'in a moment'}.` : 'Your Claude project gets it as soon as one of its threads is open on this PC.'];
     return ['Waiting for Claude', 'soon', `“${t?.title || 'The conversation'}” gets it ${!t?.open ? 'when you open it in Claude again' : t.busy ? 'when it is done with what it does now' : 'in a moment'}.`];
   }
   const silent = s.asked ? ', and has not answered yet' : '';

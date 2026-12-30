@@ -5,7 +5,7 @@ import { remai } from '../../state/api';
 import { fromClaude, send } from '../../state/chats';
 import { attach, heldOf, promptsOf, setHeld } from '../../state/compose';
 import { clock, fmt } from '../../state/format';
-import { asksClaude, atProject, beginning, focusInput, leaveTalk, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
+import { asksClaude, atProject, beginning, focusInput, leadOf, leaveTalk, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
 import { get, liveMessage, set, useApp, usePick, type State } from '../../state/store';
 import type { About } from '../../state/types';
 import { heardBy, loadProjects, projectName } from '../../state/work';
@@ -146,9 +146,10 @@ function footOf(s: State) {
   const at = projectName(s.project), p = atProject(s);
   if (talkId(s)) {
     const t = talkOf(talkId(s), s);
+    if (t?.lead) return `This goes to the main chat of your Claude project ${t.title}${!t.open ? ', as soon as one of its threads is open on this PC' : t.busy ? '. A thread passes it on when it is done with what it does now' : '. A thread that is open on this PC passes it on'}. The answer comes back here.`;
     return `This goes to “${modelName(s)}” in Claude${!t?.open ? ', which reads it when you open it again' : t.busy ? ', which reads it when it is done with what it does now' : ', which reads it at once'}. Its answer comes back here.`;
   }
-  if (asksClaude(s)) return `Claude answers here, on your Claude plan. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`;
+  if (asksClaude(s)) return `Claude answers here, on your Claude plan${leadOf(s) ? `, and not in your Claude project ${leadOf(s)!.title}` : ''}. ${at ? `It can look into ${at}, and what it reads leaves this PC.` : 'This chat goes to Claude and leaves this PC.'}`;
   const tools = s.models.find(m => m.name === s.model)?.tools, online = tools && !s.defaults.noWeb, still = liveMessage()?.model; // a reply stays with the model it was sent to
   // One thing at a time: what matters most now.
   return [

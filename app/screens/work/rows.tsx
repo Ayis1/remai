@@ -41,9 +41,11 @@ export function ChatLine({ c }: { c: Row }) {
     </button>
   );
 }
+/** Opens the chat to a conversation in Claude, or a new one. */
+export async function writeTo(p: Project, id: string) { const was = get().list.find(c => c.to === id && c.project === p.id); if (was) await open(was.id); else await newChat(p.id); pickTalk(id); focusInput(); }
 /** A conversation of Claude Code that is open in the project. A press goes on with the chat to it, or starts one. */
 export function TalkLine({ t, p }: { t: Talk; p: Project }) {
-  const go = async () => { const was = get().list.find(c => c.to === t.id && c.project === p.id); if (was) await open(was.id); else await newChat(p.id); pickTalk(t.id); focusInput(); };
+  const go = () => writeTo(p, t.id);
   return (
     <button className="job talk" title="Write to it from here. Its answer comes back here." onClick={go}>
       <Mark state={t.busy ? 'running' : ''} pic={t.busy ? undefined : 'chat'} />

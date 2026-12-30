@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button, IconButton, MenuItem, ButtonGroup, Tag } from '../../components';
 import { remai } from '../../state/api';
 import { fmt, gb } from '../../state/format';
-import { asksClaude, atProject, CLAUDE, CLOUD, focusInput, itself, levelName, levelOf, memoryOf, MOST, openShop, pick, pickClaude, refreshModels, roomFor, setLevel, speedOf, talkId, thinker } from '../../state/models';
+import { asksClaude, atProject, CLAUDE, CLOUD, focusInput, itself, leadOf, levelName, levelOf, memoryOf, MOST, openShop, pick, pickClaude, pickTalk, refreshModels, roomFor, setLevel, speedOf, talkId, thinker } from '../../state/models';
 import { usePick } from '../../state/store';
 import type { Model } from '../../state/types';
 
@@ -52,7 +52,7 @@ function Think() {
 }
 export function ModelsMenu() {
   const { models, model, pace, claude, pull } = usePick('models', 'model', 'pace', 'claude', 'pull', 'projects', 'chat', 'project');
-  const menu = useRef<HTMLDivElement>(null), pulling = pull && !pull.finished;
+  const menu = useRef<HTMLDivElement>(null), lead = leadOf(), pulling = pull && !pull.finished;
   // It opens to the side with more room, and scrolls when even that is too little.
   const fit = () => {
     const m = menu.current!, box = m.parentElement!.getBoundingClientRect(), above = box.top - 10 - 60, below = innerHeight - box.bottom - 10 - 12; // 60 is the bar at the top
@@ -77,7 +77,8 @@ export function ModelsMenu() {
           link={<FitLink m={m} go={() => openShop({ tuning: m.name, split: true })} />}
           end={<IconButton act="sliders" label={`Settings of ${m.name}`} className="tuning" onClick={e => { e.stopPropagation(); openShop({ tuning: m.name }); }} />} />
       ))}
-      <Pick name={CLAUDE} on={asksClaude()} onPick={pickClaude} about={claude.state && claude.state !== 'ready' ? 'Set it up first' : 'Your own Claude Code, on your Claude plan'} />
+      <Pick name={CLAUDE} on={asksClaude()} onPick={pickClaude} about={claude.state && claude.state !== 'ready' ? 'Set it up first' : 'Answers here, on your Claude plan'} />
+      {lead && <Pick name={`${lead.title} in Claude`} on={talkId() === lead.id} onPick={choose(() => pickTalk(lead.id))} about={lead.open ? 'The main chat of your Claude project' : 'Your Claude project. No thread is open on this PC, so it waits'} />}
       {models.some(m => m.loaded) && <><hr /><MenuItem under="The next message loads the model again." onClick={async e => { e.stopPropagation(); await remai.unload(); setTimeout(refreshModels, 400); }}>Free the graphics memory</MenuItem></>}
       <MenuItem pic="plus" className="stay" onClick={e => { e.stopPropagation(); openShop({ adding: !pulling }); }}>
         {pulling ? `Downloading ${pull.name}${pull.total ? `, ${Math.round((pull.completed / pull.total) * 100)}%` : ''}` : models.length ? 'Add models' : 'Get your first model'}

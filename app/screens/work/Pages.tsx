@@ -11,7 +11,7 @@ import { active, chatsOf, go, loadProjects, openSettings, passes, threadsOf } fr
 import { Markdown } from '../chat/Markdown';
 import { ThreadCode } from './Changes';
 import { ConnectCard } from './Claude';
-import { ChatLine, JobRow, TalkLine, Totals } from './rows';
+import { ChatLine, JobRow, TalkLine, Totals, writeTo } from './rows';
 import { PausedNote, QueuePage, TimeRow } from './Queue';
 
 /* ---------- Older work stands on pages of its own ---------- */
@@ -115,13 +115,14 @@ function Lesson({ p, g, then }: { p: Project; g: { ids: string[]; whys: string[]
 }
 /** The project in Claude Desktop that works in the same folder. */
 function Leads({ p }: { p: Project }) {
-  const only = p.talk && (p.talks?.find(t => t.id === p.talk)?.title || 'one conversation');
+  const lead = p.talks?.find(t => t.lead), only = p.talk && (p.talks?.find(t => t.id === p.talk)?.title || 'one conversation');
   const about = !p.hears ? 'Connect Claude above, so that it gets what you write to it here.' : only ? `What you write to Claude here goes only to “${only}”.`
-    : p.talks?.some(t => t.open && t.hears) ? 'What you write to Claude here is passed on to its main chat.' : 'What you write to Claude here is passed on to its main chat, when one of its threads is open on this PC.';
+    : p.talks?.some(t => t.lead && t.open) ? 'What you write to Claude here is passed on to its main chat.' : 'What you write to Claude here is passed on to its main chat, when one of its threads is open on this PC.';
   return (
     <section className="leads">
       <Entry name={`Claude project: ${p.leads.name}`} about={about}>
         {only && <Button onClick={async () => { await remai.setTalk(p.id, ''); loadProjects(); }}>Send to the main chat</Button>}
+        {lead && <Button kind="primary" pic="chat" onClick={() => writeTo(p, lead.id)}>Write to it</Button>}
         <Button label={`Open ${p.leads.name} in Claude`} onClick={() => remai.openLeads(p.id)}>Open in Claude</Button>
       </Entry>
     </section>
@@ -153,14 +154,14 @@ function WorkThread({ p, name, jobs }: { p: Project; name: string; jobs: Row[] }
 }
 function ProjectPage({ p }: { p: Project }) {
   const { list, note, times, hand } = usePick('list', 'note', 'times', 'hand'), jobs = list.filter(c => c.job?.project === p.id), chats = chatsOf(list, p.id), own = times.filter(t => t.project === p.id);
-  const talks = p.hears ? (p.talks || []).filter(t => (t.open && t.hears) || t.id === p.talk) : [];
+  const talks = p.hears ? (p.talks || []).filter(t => !t.lead && (t.open && t.hears) || t.id === p.talk) : [];
   useEffect(() => { if (!p.hears) return; const t = setInterval(loadProjects, 10000); return () => clearInterval(t); }, [p.hears]); // whether they are at work changes
   return <>
     <Head>
       <Crumbs steps={[['Work', () => go('work')]]} last={p.name} /><h2>{p.name}</h2><p className="quiet">{p.folder}</p>
       <Answers>
         <Button pic="chat" onClick={() => newChat(p.id)}>New chat</Button>
-        <Button pic="share" title="A chat in which your own Claude Code answers, on your Claude plan" onClick={() => { newChat(p.id); pickClaude(); }}>Ask Claude</Button>
+        <Button pic="share" title={`Claude answers in a chat here, on your Claude plan${p.leads ? `, and not in your Claude project ${p.leads.name}` : ''}`} onClick={() => { newChat(p.id); pickClaude(); }}>Ask Claude</Button>
         <Button pic="play" onClick={() => set({ giving: { project: p.id } })}>Start or schedule work</Button>
         <Button pic="sliders" className="to-settings" title={needsLook(p) ? 'Claude asks to run a check' : undefined} onClick={() => openSettings(p)}>Settings{needsLook(p) && <i className="dot" />}</Button>
       </Answers>

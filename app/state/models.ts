@@ -18,6 +18,8 @@ export const asksClaude = (s = get()) => s.model === CLAUDE;
 export const talkId = (s: Pick<State, 'model'> = get()) => (/^claude:/.test(s.model || '') ? s.model!.slice(7) : '');
 export const talkOf = (id: string, s: Pick<State, 'projects'> = get()) => s.projects.flatMap(p => p.talks || []).find(t => t.id === id);
 export const atProject = (s = get()) => s.projects.find(p => p.id === (s.chat ? s.chat.project : s.project));
+/** The Claude project that works in the folder of this chat, when a message can reach it. */
+export const leadOf = (s = get()) => atProject(s)?.talks?.find(t => t.lead);
 export const modelName = (s = get()) => (talkId(s) ? talkOf(talkId(s), s)?.title || CLAUDE : s.model);
 export const fromHugging = (name: string) => /^hf\.co\//.test(name);
 

@@ -9,7 +9,7 @@ export interface Job extends Rest { state: 'waiting' | 'running' | 'done' | 'fai
 export interface Row extends Rest { id: string; title: string; updatedAt: number; project?: string; job?: Job; shared?: boolean; to?: string }
 export interface Chat extends Row { messages: Message[] }
 export interface Model extends Rest { name: string; size: number; loaded?: boolean; thinking?: boolean; always?: boolean; levels?: string[]; usual?: string; tools?: boolean; sees?: boolean }
-export interface Talk extends Rest { id: string; title: string; open?: boolean; busy?: boolean; hears?: boolean }
+export interface Talk extends Rest { id: string; title: string; open?: boolean; busy?: boolean; hears?: boolean; /** The main chat of a Claude project. */ lead?: boolean }
 export interface Project extends Rest { id: string; name: string; folder: string; talks?: Talk[]; checks?: { command: string; state: string }[] }
 export interface Time extends Rest { id: string; title: string; project: string; what: string; at: string; days: number[]; every?: number; off?: boolean }
 export interface Held { name: string; reading?: boolean; data?: string; text?: string; path?: string; label?: string }

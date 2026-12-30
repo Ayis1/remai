@@ -37,7 +37,7 @@ const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const desktop = require('./lib/desktop');
-const { talks, leads } = require('./lib/talks');
+const { talks, leads, lead } = require('./lib/talks');
 const { advise, gather, keep: keepAdvice } = require('./lib/advise');
 const { Claude } = require('./lib/claude');
 const { draft } = require('./lib/draft');
@@ -179,7 +179,7 @@ app.whenReady().then(() => {
   handle('cancelPull', () => ollama.cancelPull());
   handle('list', () => { const seen = feed.seen(store.root), told = feed.told(store.root); return store.list(projects.list()).map(x => (x.job || !x.shared ? x : { ...x, claude: feed.standing(store.root, store.get(x.id), seen, told) })); });
   handle('projects', () => { const setup = projects.claudeSetup(); const usual = p => Object.fromEntries(Object.keys(KINDS).map(k => [k, modelFor(k, { models: { ...p.models, [k]: '' } }, store.settings())])); // what holds when the project says nothing
-    return projects.list().map(p => ({ ...p, linked: projects.linked(p.folder, setup), hears: projects.hears(p.folder), leads: leads(p.folder), usual: usual(p), talks: projects.linked(p.folder, setup) ? talks(store.root, p.folder, s => projects.threadTitle(s, p.folder), p.talk) : [] })); });
+    return projects.list().map(p => { const linked = projects.linked(p.folder, setup), hears = projects.hears(p.folder), of = leads(p.folder); return { ...p, linked, hears, leads: of, usual: usual(p), talks: linked ? [...(hears ? lead(store.root, p.folder, p.id, of) : []), ...talks(store.root, p.folder, s => projects.threadTitle(s, p.folder), p.talk)] : [] }; }); });
   handle('projectModel', (id, kind, name) => projects.setModel(id, kind, name));
   handle('claudeProjects', () => { const have = projects.list(); return projects.fromClaude().filter(p => !have.some(h => h.folder.toLowerCase() === p.folder.toLowerCase())); });
   // Adding a project lets Claude and the local model read its folder.
