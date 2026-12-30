@@ -202,7 +202,7 @@ app.whenReady().then(() => {
     const a = { state: 'working', model, items: [], n: 0, waiting: true, halt: new AbortController() }, say = () => chats.emit({ type: 'advice', id }); advice.set(id, a); say();
     (async () => { const end = await line.together({ signal: a.halt.signal }); a.waiting = false; say(); try {
       const likely = projects.likely(p.folder), rules = rulesOf(id), long = gather(p, rules, likely).text.length / 3.2 + 4500, r = await advise({ ollama, model, project: p, rules, likely, context: Math.max(chats.memory(model), long > 16384 ? 32768 : 0), signal: a.halt.signal, say: n => { a.n = n; say(); } });
-      Object.assign(a, { state: 'ready', items: r.items }); } finally { end(); } })().catch(e => { if (a.halt.signal.aborted) advice.delete(id); else Object.assign(a, { state: 'bad', why: e.message }); }).finally(say);
+      Object.assign(a, { state: 'ready', items: r.items }); } finally { end(); } })().catch(e => { if (a.halt.signal.aborted) { if (advice.get(id) === a) advice.delete(id); } /* a new one can run already */ else Object.assign(a, { state: 'bad', why: e.message }); }).finally(say);
   });
   handle('endAdvice', id => { advice.get(id)?.halt.abort(); advice.delete(id); });
   handle('takeAdvice', (id, picks) => { const a = advice.get(id); if (a?.state !== 'ready') return; keepAdvice(projects, rulesOf(id), id, a.items.filter((_, i) => picks.includes(i)), a.model); advice.delete(id); });
