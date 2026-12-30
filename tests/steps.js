@@ -225,3 +225,55 @@ assert.equal(git('show', '--name-only', '--format=%s', 'HEAD').trim(), 'Made it\
 assert.match(git('status', '--porcelain'), /A {2}new\.txt/, 'what was ready to commit still is');
 fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 console.log("ok - a separate copy, and the way back without losing anybody's work\nall passed");
+
+// Old token views go, replies stay.
+{
+  const fs = require('fs'),
+    os = require('os'),
+    path = require('path'),
+    assert = require('assert'),
+    { Store } = require('../lib/store');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-tidy-')),
+    store = new Store(root),
+    id = n => `00000000-0000-4000-8000-00000000000${n}`,
+    DAY = 864e5,
+    now = Date.now();
+  const keep = c => {
+    store.items.set(c.id, c);
+    store.save(c);
+  };
+  keep({
+    id: id(1),
+    title: 'chat',
+    messages: [
+      { role: 'assistant', id: id(2), content: 'a' },
+      { role: 'assistant', id: id(3), content: 'b' }
+    ]
+  });
+  keep({
+    id: id(4),
+    title: 'job',
+    job: { state: 'done' },
+    messages: [
+      { role: 'assistant', id: id(5), content: 'c' },
+      { role: 'assistant', id: id(6), content: 'd' }
+    ]
+  });
+  const put = (n, days) => {
+    store.saveTrace({ id: id(n), tokens: [] });
+    fs.utimesSync(store.traceFile(id(n)), new Date(now - days * DAY), new Date(now - days * DAY));
+  };
+  put(2, 20); // a chat keeps it for 60 days
+  put(3, 61);
+  put(5, 13); // a job for 14
+  put(6, 15);
+  put(7, 2); // of a chat that is gone
+  put(8, 0.5); // too new to tell
+  assert.equal(store.tidy(now), 3);
+  assert.deepEqual(
+    fs.readdirSync(store.traces).sort(),
+    [id(2), id(5), id(8)].map(n => n + '.json')
+  );
+  assert.equal(new Store(root).get(id(4)).messages.length, 2, 'the replies stay');
+  console.log('ok - token views of old replies are removed, the replies stay');
+}

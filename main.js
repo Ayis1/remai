@@ -151,6 +151,12 @@ app.on('before-quit', e => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = new Store(app.getPath('userData'));
+  try {
+    const gone = store.tidy();
+    if (gone) log('app', `Removed the token views of ${gone} old replies.`);
+  } catch (e) {
+    log('app', e);
+  }
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
   ollama = new Ollama();
   const fits = (ollama.fit = new Fit(app.getPath('userData')));
