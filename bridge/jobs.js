@@ -53,7 +53,7 @@ class Jobs {
     fs.mkdirSync(this.dir, { recursive: true });
     this.store = new Store(root);
     this.shared = new Shared(root);
-    this.ollama = new Ollama(); this.ollama.fit = new Fit(root); this.ollama.shares(() => this.settings().fullSpeed !== false);
+    this.ollama = new Ollama(); this.ollama.fit = new Fit(root); this.ollama.shares(() => this.settings());
     this.projects = new Projects(root);
     this.line = new Line(root);
     this.plain = { prepare: async () => ({ offered: new Map(), system: this.system }) }; // these jobs have no tools

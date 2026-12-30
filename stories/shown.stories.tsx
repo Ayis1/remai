@@ -1,5 +1,5 @@
 import type { StoryObj } from '@storybook/react-vite';
-import { AddLine, Alive, AskNote, Bar, Button, CodeBox, Cut, EmptyState, Entry, Fold, Icon, ICON_NAMES, Keys, LoadingCards, Mark, RemoveButton, SettingRow, Tag, TextField, Toggle, Usage, WaitLine } from '../app/components';
+import { AddLine, Alive, AskNote, Bar, Button, CodeBox, Cut, EmptyState, Entry, Fold, Icon, ICON_NAMES, Keys, LoadingCards, Mark, RemoveButton, SettingRow, Tag, TextField, Toggle, Shares, Usage, WaitLine } from '../app/components';
 import { Highlighted } from '../app/screens/chat/Markdown';
 
 export default { title: 'What is shown' };
@@ -40,3 +40,7 @@ export const StillComing: StoryObj = { name: 'Still coming', parameters: { of: [
 export const NothingHere: StoryObj = { name: 'Nothing here', parameters: { of: ['EmptyState'], about: 'Says why, and what one can do.' }, render: () => <EmptyState pic="folder" name="No work yet" actions={[['New chat', 'chat', no]]}>Start a chat, or ask Claude to hand something over.</EmptyState> };
 export const Shortcut: StoryObj = { name: 'Keys', parameters: { of: ['Keys'], about: '' }, render: () => <Keys>Ctrl K</Keys> };
 export const Pictures: StoryObj = { parameters: { of: ['Icon'], about: '' }, render: () => <>{ICON_NAMES.map(k => <span key={k} className="swatch"><Icon name={k} />{k}</span>)}</> };
+export const WhereItSits: StoryObj = {
+  parameters: { of: ['Shares'], about: 'What something is made of. Parts of nothing are left out of the numbers.' },
+  render: () => <div style={{ width: 300 }}><Shares label="A model" say={n => `${n} GB`} parts={[['Graphics card', 7], ['Memory', 9], ['SSD', 3]]} /><Shares label="A small model" say={n => `${n} GB`} parts={[['Graphics card', 0], ['Memory', 8], ['SSD', 0]]} /></div>
+};

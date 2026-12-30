@@ -34,7 +34,7 @@ input, textarea, pre, .md, .user > div, .note, .flow, .ask dd, .request, p.bad, 
 .row .i { color: var(--soft); }
 .item.asks::after { background: none; content: "?"; display: grid; place-items: center; width: var(--icon-xl); height: var(--icon-xl); margin-right: var(--space-5); background: var(--accent); color: var(--on-accent); font-size: var(--size-s); font-weight: var(--weight-bold); animation: none; }
 .item:is(:hover, :focus-within):has(> .more)::after { display: none; } /* the three dots take its place, on the same spot */
-[data-theme=light] .sun, [data-theme=dark] .moon { display: none; }
+[data-theme=light] #theme .sun, [data-theme=dark] #theme .moon { display: none; }
 
 /* The two switches at the top share one pill */
 .pair { display: flex; gap: var(--space-1); padding: var(--space-2); border-radius: var(--round); background: var(--veil); box-shadow: inset 0 0 0 1px var(--edge); -webkit-app-region: no-drag; }
@@ -621,3 +621,11 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .advice .rule small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-s); }
 .advice .rule .switch { flex: none; }
 .advice .answers { margin-top: var(--space-7); }
+#full-speed { height: auto; padding: 0 var(--space-7) 0 0; }
+#full-speed > button { display: flex; align-items: center; gap: var(--space-5); min-width: 0; padding: var(--space-3) 0 var(--space-3) var(--space-7); border-radius: var(--round); text-align: left; line-height: var(--lead-tight); }
+#full-speed small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-xs); }
+#ctx:has(.shares) { width: 372px; }
+#ctx > p { margin: 0; padding: var(--space-4) var(--space-6); color: var(--soft); font-size: var(--size-s); }
+#ctx > button:has(.shares) { align-items: flex-start; padding: var(--space-5) var(--space-6); }
+#ctx > button:has(.shares) .grow { min-width: 0; white-space: normal; } #ctx > button:has(.shares) small { display: block; }
+#ctx > button:has(.shares) { position: relative; } #ctx > button:has(.shares) .tick { position: absolute; top: var(--space-5); right: var(--space-6); }

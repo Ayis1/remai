@@ -103,6 +103,13 @@ button:not(.chip):hover > .down { translate: 0 2px; } /* a chip rises itself, an
 .menu > button > span { white-space: nowrap; } .menu > button > .grow { flex: 1; }
 .menu .bad, .menu .bad > .i:first-child { color: var(--bad); }
 .menu small { color: var(--soft); font-size: var(--size-s); }
+.shares { display: block; margin-top: var(--space-3); font-size: var(--size-xs); color: var(--soft); }
+.shares .parts { display: flex; height: var(--track); border-radius: var(--round); overflow: hidden; background: var(--line); }
+.shares .parts i { flex: 0 1 0; transition: flex-grow var(--smooth); }
+.shares .told { display: flex; gap: var(--space-6); min-height: 1.5em; margin-top: var(--space-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shares .told > span { display: flex; align-items: center; gap: var(--space-2); }
+.shares .told i { width: var(--dot); height: var(--dot); border-radius: var(--round); }
+.shares [data-part='0'] { background: var(--chart-1); } .shares [data-part='1'] { background: var(--chart-2); } .shares [data-part='2'] { background: var(--chart-3); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-3) var(--space-6); }
 
 /* ---------- What is filled in ---------- */

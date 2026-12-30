@@ -107,7 +107,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = new Store(app.getPath('userData'));
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
-  ollama = new Ollama(); const fits = ollama.fit = new Fit(app.getPath('userData')); ollama.shares(() => store.settings().fullSpeed !== false);
+  ollama = new Ollama(); const fits = ollama.fit = new Fit(app.getPath('userData')); ollama.shares(() => store.settings());
   const front = id => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send({ type: 'show', id }); }, notes = new Set();
   // Windows shows messages only of programs with a shortcut in the Start menu that carries their two ids.
   const TOAST = '{6E0C6B0E-6C0B-4F0B-9C0D-52454D414901}'; app.setToastActivatorCLSID?.(TOAST);
@@ -155,6 +155,7 @@ app.whenReady().then(() => {
   handle('status', () => ollama.ensureRunning());
   handle('models', () => ollama.models());
   handle('unload', () => ollama.unloadAll());
+  handle('spread', name => ollama.spread(String(name)).catch(() => null));
   // A model from Hugging Face is tried once before jobs may use it.
   const testing = new Set();
   const test = async name => { if (testing.has(name)) return; testing.add(name); chats.emit({ type: 'probed', name }); try { const end = await line.together(); try { probes.keep(store.root, name, await probes.probe(ollama, name)); } finally { end(); } } catch { /* it can be tried again */ } finally { testing.delete(name); chats.emit({ type: 'probed', name }); } };

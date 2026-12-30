@@ -63,6 +63,17 @@ export function Bar({ label, value, max }: { label: string; value?: number; max?
   return <progress aria-label={label} {...(max ? { max, value } : {})} />;
 }
 
+/** What something is made of, as one bar with a colour for each part, and the numbers below it. Its height stays the same while nothing is known yet. */
+export function Shares({ label, parts, say }: { label: string; parts: [name: string, value: number][]; say: (n: number) => string }) {
+  const all = parts.reduce((n, [, v]) => n + v, 0), some = parts.map(([name, v], i) => ({ name, v, i })).filter(p => all && p.v / all > .02);
+  return (
+    <span className="shares" role="img" aria-label={`${label}: ${some.map(p => `${p.name} ${say(p.v)}`).join(', ')}`}>
+      <span className="parts">{parts.map(([name, v], i) => <i key={name} data-part={i} style={{ flexGrow: all ? v / all : 0 }} />)}</span>
+      <span className="told">{some.map(p => <span key={p.name}><i data-part={p.i} />{p.name} {say(p.v)}</span>)}</span>
+    </span>
+  );
+}
+
 export interface UsageWindow { name: string; used: number; title?: string }
 /** How much is used of what starts anew after a while, in percent. With a line at the most it may be. */
 export function Usage({ windows, limit }: { windows: UsageWindow[]; limit?: number }) {
