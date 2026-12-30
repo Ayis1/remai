@@ -11,10 +11,10 @@ type Speed = 'whisper' | 'quiet' | 'shared' | 'full';
 interface Spread { places: Record<Speed, { card: number; memory: number; disk: number }>; pace: Partial<Record<Speed, number>> }
 // From the slowest to the fastest.
 const SPEEDS: { id: Speed; name: string; pace: string; models: string; pc: string }[] = [
-  { id: 'whisper', name: 'Minimal', pace: 'Slowest', models: 'Very slow. They are read from your SSD while they work.', pc: 'All yours. The graphics card and nearly all memory stay free.' },
-  { id: 'quiet', name: 'Low', pace: 'Slow', models: 'Slow. They run on the processor instead of the graphics card.', pc: 'Runs as usual. The graphics card stays free, but free memory is used.' },
-  { id: 'shared', name: 'Balanced', pace: 'Medium', models: 'Quick when they are small, slower when they are big.', pc: 'A little slower. About half of the graphics card stays free.' },
-  { id: 'full', name: 'Full', pace: 'Fastest', models: 'As fast as this PC can. Best when you are away.', pc: 'Noticeably slower. The graphics card is taken.' }
+  { id: 'whisper', name: 'Minimal', pace: 'Slowest', models: 'Run mostly from your SSD, so answers take a while.', pc: 'Barely notices. The graphics card and most of the memory stay free.' },
+  { id: 'quiet', name: 'Low', pace: 'Slow', models: 'Run on the processor, with the memory that is free.', pc: 'Works as usual. The graphics card stays free.' },
+  { id: 'shared', name: 'Balanced', pace: 'Medium', models: 'Use up to half of the graphics card. Small ones stay quick.', pc: 'May feel a little slower during an answer.' },
+  { id: 'full', name: 'Max', pace: 'Fastest', models: 'Use all of the graphics card they can get.', pc: 'Feels slower during an answer. Best when you are away.' }
 ];
 /** Which step holds now. */
 export const speedOf = (d: Record<string, any>) => SPEEDS.find(s => s.id === (d.fullSpeed !== false ? 'full' : d.mode)) || SPEEDS[1];
@@ -30,9 +30,9 @@ function Speeds() {
       <Steps label="Speed of the models" now={now.id} onPick={keep} ends={['Slower', 'Faster']} options={SPEEDS.map(s => [s.id, s.name, pace[s.id] ? perSecond(pace[s.id]!) : ''])} />
       <dl><dt><Icon name="bolt" />Models</dt><dd>{now.models}</dd><dt><Icon name="cpu" />Your PC</dt><dd>{now.pc}</dd></dl>
       <footer>
-        <small>{model ? `Where ${model} sits` : 'Choose a model to see where it sits'}</small>
+        <small>{model ? `Where ${model} runs` : 'Choose a model to see where it runs'}</small>
         <Shares label={`${model || 'A model'} at ${now.name}`} parts={[['Graphics card', p?.card || 0], ['Memory', p?.memory || 0], ['SSD', p?.disk || 0]]} say={gb} />
-        <small>{Object.keys(pace).length ? '/s: tokens a second in its last answer at that speed' : 'After an answer you see its tokens a second here'}</small>
+        <small>{Object.keys(pace).length ? '/s is tokens per second, from its last answer' : 'Its tokens per second show up after an answer'}</small>
       </footer>
     </div>
   );
@@ -40,7 +40,7 @@ function Speeds() {
 export function SpeedRow() {
   const now = useApp(s => speedOf(s.defaults)), open = useApp(s => s.menu?.owner === 'speed');
   return (
-    <button type="button" id="speed" className="row" aria-haspopup="dialog" aria-expanded={open} title={`Models: ${now.models} Your PC: ${now.pc}`}
+    <button type="button" id="speed" className="row" aria-haspopup="dialog" aria-expanded={open} title="How fast models run, and how much of your PC they take"
       onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'speed', <Speeds />); }}>
       <Gauge at={SPEEDS.indexOf(now) + 1} of={SPEEDS.length} /><span className="grow">Speed</span><span className="now">{now.name}</span>
     </button>

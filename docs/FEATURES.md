@@ -110,7 +110,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 - **Find, download and remove** models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. One from Hugging Face is tested for chat and tools, and jobs use it only when it passed.
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your card.
 - **Speed**, at the bottom of the side bar for the whole app: four rising bars from slow to fast. More speed for the models leaves less of the PC for everything else.
-  - Full uses the graphics card as well as it can. Best when you are away.
+  - Max uses the graphics card as well as it can. Best when you are away.
   - Balanced uses up to half of the graphics card.
   - Low keeps off the card: models run on a few threads of the processor behind everything else, use the memory that is free, and read the rest from the SSD.
   - Minimal holds at most 6 GB of memory, and reads nearly all from the SSD.

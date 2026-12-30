@@ -18,7 +18,7 @@ const { Room } = require('../lib/room');
     const { Ollama } = require('../lib/ollama'), o = new Ollama(), tried = []; let why = 'ggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer'; o.answer = async function* (b) { tried.push(!!b.options.use_mmap); if (!b.options.use_mmap) throw new Error(why); yield 'word'; };
     const go = async () => { const l = []; for await (const x of o.chat({ model: 'big', options: {} })) l.push(x); return l; }; assert.deepEqual(await go(), ['word']); assert.deepEqual(tried, [false, true]); assert.ok(o.mapped.has('big')); why = 'something else'; await assert.rejects(go(), /something else/); assert.equal(tried.length, 3);
   }
-  { // Off the card at the slow speeds, always and at once, with patience for a slow disk; on it again at Full.
+  { // Off the card at the slow speeds, always and at once, with patience for a slow disk; on it again at Max.
     let full = false, mode; const room = new Room({ settings: () => ({ fullSpeed: full, mode }), still: true }); assert.equal(room.low, true); assert.deepEqual([room.options().num_gpu, room.options().use_mmap], [0, true]); assert.equal(room.patience(90000), 3600000); assert.equal(room.patience(0), 0);
     mode = 'whisper'; const { num_thread } = room.options(); mode = 'quiet'; assert.ok(num_thread < room.options().num_thread); mode = 'nonsense'; assert.equal(room.now, 'quiet'); mode = 'shared'; assert.deepEqual([room.low, room.half], [false, true]);
     full = true; assert.deepEqual([room.low, room.half], [false, false]); assert.equal(room.patience(90000), 90000); assert.equal(await room.up('nothing.exe', 'x'), null);

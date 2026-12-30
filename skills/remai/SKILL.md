@@ -52,7 +52,7 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 
 ## The rest of the sidebar
 
-- **Speed**: a scale for the whole app, at the bottom, from slow to fast. Full uses the graphics card, so the PC is slower meanwhile. That is best when the user is away. Balanced uses up to half of the card. Low uses only the processor, free memory and the SSD, and Minimal hardly any memory. In the last two any model runs, but much more slowly, so give small jobs then and expect to wait.
+- **Speed**: a scale for the whole app, at the bottom, from slow to fast. Max uses the graphics card, so the PC is slower meanwhile. That is best when the user is away. Balanced uses up to half of the card. Low uses only the processor, free memory and the SSD, and Minimal hardly any memory. In the last two any model runs, but much more slowly, so give small jobs then and expect to wait.
 - **Work from Claude**: all jobs, how they went, and how many tokens they saved.
 - **Queue**: what waits, in which order, pause, work at set times such as every night with a switch for each, and under Settings the messages from Windows. One job runs at a time, and chats go first.
 - **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. The user always says yes before one is added.
