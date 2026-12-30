@@ -128,4 +128,4 @@ Claude Code on this PC starts `bridge/server.js` as a connector. There is no ope
 - `link_project`: links the project Claude works in with RemAI, and with `here` makes this conversation the one that gets the messages.
 - `share_note`: writes a new file in `%APPDATA%\RemAI\shared`, which chats about a project can read. With `handover` it becomes where Claude left off in the project.
 
-`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets. `bridge/jobs.js` splits long files and keeps what a job was asked, its finished parts and its result in `%APPDATA%\RemAI\jobs`. `bridge/worker.js` runs one job as a program of its own, and writes what ended one early to `errors.txt` in the same place.
+`lib/shared.js` guards the shared folders: nothing outside them, no files that can hold secrets. `bridge/jobs.js` splits long files and keeps what a job was asked, its finished parts and its result in `%APPDATA%\RemAI\jobs`. `bridge/worker.js` runs one job as a program of its own, and writes what ended one early to `log.txt` in the same place.

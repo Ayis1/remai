@@ -598,6 +598,11 @@ app.whenReady().then(() => {
     claude.desktop(s.session, s.folder);
   });
   handle('desktop', () => desktop.state());
+  handle('testLink', id => {
+    const p = projects.list().find(p => p.id === id);
+    if (!p) throw new Error('This project was removed.');
+    return require('./lib/linktest').test(projects, p);
+  });
   handle('linkDesktop', on => desktop.link(bridge(), !!on));
   handle('claudeUse', () => claude.state());
   handle('setClaude', async (id, o) => {

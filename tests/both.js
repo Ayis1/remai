@@ -451,7 +451,7 @@ server.listen(0, '127.0.0.1', () => {
       await until(() => /This reply cannot be shown/.test(document.querySelector('#thread')?.innerText || document.body.innerText));
       assert.ok(await page.locator('#input').isVisible(), 'the rest of the window stays');
       await until(() => true);
-      assert.match(fs.readFileSync(path.join(h.data, 'errors.txt'), 'utf8'), /a part that cannot be drawn/);
+      assert.match(fs.readFileSync(path.join(h.data, 'log.txt'), 'utf8'), /a part that cannot be drawn/);
       await page.evaluate(() => app.set({ chat: window.was }));
       await until(() => /It says one\./.test(document.body.innerText));
       h.problems.splice(0);

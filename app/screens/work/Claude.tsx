@@ -78,6 +78,22 @@ export function ConnectCard({ p }: { p: Project }) {
     </SettingRow>
   );
 }
+/** Whether the two can reach each other, found out without asking Claude anything. */
+export function TestLink({ p }: { p: Project }) {
+  const [found, setFound] = useState<{ name: string; ok: boolean | null; why: string }[] | null>(null), [problem, setProblem] = useState('');
+  const run = async () => { setProblem(''); try { setFound(await remai.testLink(p.id)); } catch (e) { setProblem(String((e as Error).message || e)); } };
+  const bad = found?.filter(f => f.ok === false).length;
+  return (
+    <SettingRow className="test-link" name={!found ? 'Test the link' : bad ? `${bad} of ${found.length} checks did not pass` : 'Claude and RemAI reach each other'}
+      about={[
+        !found && 'Looks whether Claude can start RemAI in this folder and whether RemAI can read what Claude keeps. It asks Claude nothing, so it costs no tokens.',
+        ...(found || []).map(f => <small key={f.name} className={f.ok === false ? 'bad' : undefined}>{`${f.ok ? 'Works' : f.ok === false ? 'Does not work' : 'Not known'}: ${f.name}. ${f.why}`}</small>),
+        problem && <small key="problem" className="bad">{problem}</small>
+      ].filter(Boolean)}>
+      <Button doing="Testing" onClick={run}>{found ? 'Test again' : 'Test'}</Button>
+    </SettingRow>
+  );
+}
 export function ConnectRow({ p }: { p: Project }) {
   return (
     <SettingRow name={p.linked ? 'The connection is old' : 'Claude is not connected'}

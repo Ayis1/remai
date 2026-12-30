@@ -24,6 +24,7 @@ const ALL = [
   'work',
   'plan',
   'handover',
+  'link',
   'queue',
   'times',
   'controls',

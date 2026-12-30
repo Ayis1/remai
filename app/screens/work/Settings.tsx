@@ -8,7 +8,7 @@ import { set, usePick } from '../../state/store';
 import type { Project } from '../../state/types';
 import { KIND, loadAdvice, loadProjects } from '../../state/work';
 import { RemoveProject } from '../frame/Sidebar';
-import { ClaudeLine, ClaudeSwitch, ConnectRow } from './Claude';
+import { ClaudeLine, ClaudeSwitch, ConnectRow, TestLink } from './Claude';
 import { Rules, topicText } from './Rules';
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="group"><h3>{title}</h3><div className="settings">{children}</div></section>;
@@ -19,7 +19,7 @@ export function ProjectSettings() {
     <Window id="project-settings" label="Settings of the project" name="Settings" about={p?.name} open={!!p} onClose={() => set({ settings: null })}>
       {p && (
         <div className="scroll" key={p.id}>
-          <Group title="Claude settings">{!(p.linked && p.hears) && <ConnectRow p={p} />}<ClaudeSwitch p={p} /><ClaudeLine p={p} /></Group>
+          <Group title="Claude settings">{!(p.linked && p.hears) && <ConnectRow p={p} />}<ClaudeSwitch p={p} /><ClaudeLine p={p} /><TestLink p={p} /></Group>
           <Group title="Project settings">
             <Advice p={p} /><Models p={p} /><Rules p={p} />
             <SettingRow name="Remove this project" about={`Takes ${p.name} out of RemAI. The folder and its files stay as they are, and its jobs are kept under Work from Claude.`}><RemoveProject p={p} /></SettingRow>
