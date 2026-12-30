@@ -12,7 +12,7 @@ Claude is a stronger model in the cloud, and the user pays for it in tokens. Rem
 Claude gets RemAI as a connector. On the page of a project, "Connect Claude" sets that up. A session that was open before has to be started again once. Claude can then:
 
 - hand over reading and summing up, reviews, a search in the project or on the web, exact edits, or a goal that a test can judge
-- follow, correct and stop those jobs, and say how good they were
+- follow, correct and stop those jobs, and say how good they were. A command that needs a yes gets it only from the user, never from Claude
 - write the rules that local models follow in a project
 - leave a **handover** in a project: where the work stands and what comes next. Every chat in that project starts from it
 
@@ -39,7 +39,7 @@ Claude and the user have the last word on what goes into git. Local models chang
 
 ## When the user is out of Claude tokens
 
-1. Pick the project under the message box and start a chat, or press "Start or schedule work" on the page of the project.
+1. Pick the project with the plus in the message box and start a chat, or press "Start or schedule work" on the page of the project.
 2. Read the handover, if there is one, and `claude_progress`, to see where Claude stopped.
 3. Do the parts a small model can do well: routine edits, tests, documentation, finding things, a first version. Name design decisions and unclear problems, and leave those for Claude or the user.
 4. End with what was done and what is still open.
@@ -49,4 +49,4 @@ Claude and the user have the last word on what goes into git. Local models chang
 - A local model cannot ask Claude by itself. Only the user can, in the ways above.
 - It cannot wake Claude when no session is open in the project, or when the session is older than the connection.
 - It does not see Claude chats on claude.ai, only conversations of Claude Code on this PC.
-- It knows how much of the Claude limit is used only from the last answer of Claude that went through RemAI.
+- How much of the Claude limit is used can be up to ten minutes old. The arrow next to the numbers asks again.

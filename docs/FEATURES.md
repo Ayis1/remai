@@ -2,145 +2,180 @@
 
 Every change that adds a feature or lifts a limit updates this page in the same commit.
 
-## For Claude, which hands work to the models on this PC
+- [Work for a local model](#work-for-a-local-model)
+- [How work is checked](#how-work-is-checked)
+- [Projects](#projects)
+- [Together with Claude](#together-with-claude)
+- [Chats](#chats)
+- [The web, connectors and skills](#the-web-connectors-and-skills)
+- [Models and the graphics card](#models-and-the-graphics-card)
+- [What it cannot do yet](#what-it-cannot-do-yet)
 
-- **Jobs** (`local_job`): read, summarise, review or draft from files Claude only names, so their text costs Claude nothing.
-- **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back, and you can undo them. What fits is kept, and Claude is told which files were left as they were.
-- **Search** (`local_search`): Claude asks where something is or how it works. The model searches and reads by itself, changes nothing, and answers with files and lines. An answer without an opened file, or with places that do not exist, is sent back once, and what is still wrong is pointed out.
-- **Web research** (`local_web`): the model searches, reads the pages and gives short notes with the address of every source. An answer without an opened page, or with an address it never opened, is sent back once, and what is still wrong is pointed out. The project, its files and its rules stay out of it.
+## Work for a local model
+
+Claude gives these through the connector. Goals, questions and reviews you can also start yourself, on the page of a project.
+
+- **Jobs** (`local_job`): read, sum up, review or draft from files Claude only names, so their text costs Claude nothing.
+- **Changes** (`local_edit`): the model edits named files in the project. Claude gets the exact changes back. What fits is kept, and Claude is told which files were left as they were.
+- **Search** (`local_search`): where something is or how it works, answered with files and lines. The model looks around by itself and changes nothing.
+- **Web research** (`local_web`): short notes with the address of every source. The project, its files and its rules stay out of it.
 - **Goals** (`local_work`): the model searches, reads, changes files, runs the check and goes on in fresh rounds, with notes of what it tried, until the check passes. It stops when nothing gets better, or at a limit on rounds or hours. It can get several fresh attempts.
-- **Plans, also overnight** (`local_work` with `plan`): one step at a time, each checked, put into the project and committed before the next. It stops at the first step that does not work. A step that an earlier one did already is passed over, and Claude is told.
-- **A separate copy**: goals and plans are worked on in a temporary copy of the same git repository. The result goes into the same branch when it is finished and fits, also next to changes somebody else made meanwhile. Otherwise it waits and nothing is overwritten.
-- **Questions and corrections**: a job may ask one question, which you or Claude answer. Both can send a note to a job that is running.
-- **Claude chooses how much comes back**: only how it ended, a summary, or every line, and the rest on request. A change that passed its check comes back as a summary by itself.
-- **The cost first**: with `only_cost` Claude hears how much a job would read, about how long it takes and what is waiting before it. The time is learned from earlier jobs.
-- **Going on from an earlier job** (`continues`): the model gets what was asked, what came of it, and the files as they are now.
-- **Git changes** (`git`): Claude names a commit, a branch, two points, or what is not committed yet, and RemAI collects the lines and the code around them.
-- **Reviews with proof**: every finding quotes its line, RemAI checks that the line is there, and the model then tries to disprove each finding. Only what holds comes back, with a note of what was dropped.
-- **One answer from a long job**: files that do not fit together are read in parts, and a last step joins the answers.
-- **Answers in a fixed form** (`form`): Claude gives a JSON schema and gets valid data.
-- **Pictures** (`pictures`): a job, a change, a search or a goal can be given screenshots of a game, an interface or an error. A model that cannot see is not used for it.
+- **Plans, also overnight** (`local_work` with `plan`): one step at a time, each checked, put into the project and committed before the next. It stops at the first step that does not work, and passes over a step that an earlier one did already.
+- **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins.
+- **A separate copy**: goals and plans are worked on in a temporary copy of the same git repository. The result goes into the same branch when it is finished and fits, also next to changes somebody else made meanwhile. Otherwise it waits, and nothing is overwritten.
 - **Many jobs in one call** (`local_jobs`), sorted by model, so models are loaded less often.
 - **Ready-made jobs** (`ready_job`): commit messages, reviews, changelogs, log summaries, tests and comments. In Claude Code they are also commands, such as `/mcp__remai__review`.
-- **How good it was, and what it saved**: Claude says whether a result was used, corrected or thrown away. The page of a project shows an honest estimate: what Claude would have read and written, less what it sent, read and did again.
-- **Corrections become rules**: when Claude corrects the same kind of mistake three times, RemAI suggests a project rule, to Claude and on the project's page.
-- **Work in the background** (`follow_job`): Claude can start a job, do something else, look how far it is, wait for it or stop it, also from another session.
-- **Jobs go on when Claude closes** and are taken up again where they were cut off.
-- **One line for the graphics card**, for all Claude sessions and the app. Your own chats go before waiting jobs.
-- **Check and repair, in any project**: after a change a command such as `npm test` runs, or the build and tests of an Unreal project, and the model may repair its work twice. Claude can only ask for a command. You allow it once, on the project's page.
-- **It waits for Unreal**: a goal or plan that builds waits while the project is open in the editor or the game, for eight hours at most, and gives the graphics card back meanwhile.
-- **Catches work that only looks done**: a checked job may not change the tests or build settings next to the code, Claude is told whether the check failed before the change, and skipped tests, empty functions, missing assertions, switched-off warnings and large deletions are pointed out.
-- **Thinking with a limit**: off, on, low or high, and a most number of tokens. It always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
-- **Commands with your rules**: under Settings on a project's page you choose how much a model may run by itself, in goals and in chats about a project: only what you allowed (the default), ask you first, or nearly everything. In the last case RemAI still asks before a command that reaches out of the project, goes to the internet, deletes files, or changes git or Windows. It judges by the text of the command, so this is no wall. What a command changed is found with git, shown, and can be undone. In a goal it keeps to the same limits as every other change. Only you can say yes, never Claude.
-- **Project rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents for the jobs they fit, and files the models may not change. Claude drafts them from the project's documents. You see every change on the project's page, and can edit or undo it.
-- **A model that goes in circles is stopped**: the same call with the same result, or one error after another, gets one hint and then an end. Work that makes progress is never cut short by this.
+- **Git changes** (`git`): name a commit, a branch, two points, or what is not committed yet, and RemAI collects the lines and the code around them.
+- **Pictures** (`pictures`): screenshots of a game, an interface or an error. A model that cannot see is not used for it.
+- **Answers in a fixed form** (`form`): Claude gives a JSON schema and gets valid data.
+- **One answer from a long job**: files that do not fit together are read in parts, and a last step joins the answers. What every part needs (`look_at`) is read once.
+- **Going on from an earlier job** (`continues`): the model gets what was asked, what came of it, and the files as they are now.
+- **The cost first** (`only_cost`): how much a job would read, about how long it takes and what is waiting before it, learned from earlier jobs.
+- **Claude chooses how much comes back**: only how it ended, a summary, or every line, and the rest on request.
+- **In the background** (`follow_job`): Claude can look how far a job is, wait for it, correct it or stop it, also from another session. Without a number it waits for the job of its project that is next to finish.
+- **Questions and corrections**: a job may ask one question, which you or Claude answer. Both can send a note to a job that is running.
+- **It goes on when Claude closes**, and is taken up again where it was cut off.
+- **The queue**: what runs, what waits and what did not work. You can change the order, pause everything, stop a job, or try one again in the same words. Your own chats go before waiting jobs.
+- **At set times**: a review of what is new, a question, a goal or work from Claude, on the days and at the time you choose, once a day or as often as every 30 minutes until midnight. A switch turns each one off and on. Windows starts it, so the app can be closed, and it can wake the PC.
+
+## How work is checked
+
+- **Check and repair**: after a change a command such as `npm test` runs, or the build and tests of an Unreal project, and the model may repair its work. Claude can only ask for a command. You allow it once, on the project's page.
+- **Work that only looks done is caught**: a checked job may not change the tests or build settings next to the code. Claude is told whether the check failed before the change, and skipped tests, empty functions, missing assertions, switched-off warnings and large deletions are pointed out.
+- **Answers are held to what was read**: an answer without an opened file or page, or with places and addresses that do not exist, is sent back once. What is still wrong is pointed out.
+- **Reviews with proof**: a long file is judged a few functions at a time. Every finding quotes its line, RemAI checks that the line is there, and the model then tries to disprove each finding. Only what holds comes back, with a note of what was dropped.
+- **Reviews think first**, for a model that can, because that found more mistakes in every real test. `think: false` skips it.
+- **Thinking with a limit**: it always stops in time to leave a quarter of the memory for the answer, which then builds on the thoughts so far.
+- **A model that only reads is told to write**: after a while without a change it hears that nothing is written yet. A new round gets what the rounds before it read, so it does not start all over.
+- **A model that goes in circles is stopped**: the same call with the same result, or one error after another, gets one hint and then an end.
+- **A model that is stuck is noticed**, in jobs after 90 seconds without a word and in chats after two minutes. A job goes on with the smaller model. A chat says so and frees the memory.
 - **Broken tool calls are repaired**: calls written as text, wrong names and wrong arguments.
 - **Long work fits in memory**: old results are shortened first, then the earlier part is summed up. The task itself always stays. This holds for chats too.
+- **Keep or undo**: file by file and block by block, on a job and in a chat, and back again. In a file somebody changed since, only that place is touched. Claude is told what you undid.
+- **Tidy up**: name the project's own formatter (Prettier, clang-format and so on), and it runs on what a model changed, before the check. Only what it does around the changed lines is kept.
+- **It waits for Unreal**: a goal that builds waits while the project is open in the editor or the game, for eight hours at most, and gives the graphics card back meanwhile.
+
+## Projects
+
+- **Rules** (`project_rules`): short rules that every job and project chat is given, links to parts of the project's own documents, and files the models may not change. Claude drafts them. You see every change, and can edit or undo it.
+- **Suggest**: a local model reads the documents and proposes rules, topics, files not to be changed and checks. What it cannot show in a document is thrown out before you see it. You pick what is kept.
+- **Corrections become rules**: when Claude corrects the same kind of mistake three times, RemAI suggests a rule.
+- **Commands with your rules**: how much a model may run by itself: only what you allowed (the default), ask you first, or nearly everything. In the last case RemAI still asks before a command that reaches out of the project, goes to the internet, deletes files, or changes git or Windows. Only you can say yes, never Claude. When Claude tells a job that waits for your yes what to do instead, it goes on without the command. What a command changed is shown and can be undone.
+- **A model per kind of work**: everyday, coding and reviews, per project or as a default.
 - **A map of the project**, about 1,000 tokens with the most used files and what they define, for searches, goals and project chats.
-- **A model per kind of work** (everyday, coding, auditing), per project or as a default.
-- **A model that is stuck is noticed**, in jobs after 90 seconds without a word and in chats after two minutes. A job goes on with the smaller model; a chat says so and frees the memory.
-- **Skills stay where they belong**: a skill can belong to one project, and then only chats about that project see it. Connectors and skills shows and changes where each one is used.
-- **Memory that fits the job**: a model keeps 16,384 tokens in mind. When the files of a job do not fit in that, but would in 32,768, the job gets that much by itself. Claude can ask for another size (`memory`). The job's page shows how much it had, and which part of the model was on the graphics card.
-- **Files are read once**: what every part of a job needs (`look_at`) stands first, so Ollama can reuse it for the next part.
-- **The graphics card is given back**: a job's model stays loaded for a minute, for the next job. It goes at once when nothing waits and a game or Unreal needs the card. The app does the same with the models it loaded.
-- **Linked with a project in Claude Desktop**: RemAI finds the project whose threads work in the same folder, shows it on the page of the project and opens it. A message that names Claude goes to an open thread, which passes it on to the main chat.
-- **A message to one conversation**: conversations of Claude that are open stand in the list next to the send button. Pick one, and it gets the message and answers in the same chat. When you ask Claude to link its conversation with RemAI (`link_project`), it gets all messages that name Claude.
-- **A message goes to one conversation**, not to all that are open. When that one does not answer within half an hour, another one gets it too.
-- **Suggested rules and settings**: "Suggest" in the settings of a project lets a local model read its documents and propose rules, topics, files not to be changed and checks. Whatever it cannot show in a document, or that names a file or a command that does not exist, is thrown out before you see it. You pick what is kept.
-- **Models for jobs**: the window with models says which one does everyday jobs, coding and reviews. A project can have its own under Settings.
-- **One plans, another writes** (`plan_with`): another model reads the project and writes a plan before the work begins. Claude can ask for it.
-- **More of a model on the graphics card**: Ollama is careful with a model that does not fit whole. In the card of a model RemAI tries how many more of its layers can go on the card before it gets slower, and uses that from then on. A bar shows about how far it is. When something else holds more of the card, such as a game or the Unreal editor, it gives layers back, before and while a model is loaded. Ollama alone takes the card for free on Windows, and then a big model hardly answers. When a first word takes long, the chat says which program holds the card.
-- **Reads faster**: a model that does not fit whole reads its text in larger pieces and guesses fewer words ahead, which made Qwen 4 write about a third faster on an RTX 4080 SUPER. The odds of other tokens, which cost about a sixth of the speed, are only asked for while you look at them.
-- **Settings per model**: temperature, how much it thinks, how much it keeps in mind, and extra instructions, in the list of models. For code without thinking RemAI uses a calmer temperature by itself.
-- **Claude knows when to use it**: at the start of a session Claude is told what suits the local models, which model does what here, and whether the project has rules and checks.
-- **Everything is on screen**: each job is filed under its project and thread, with its progress, tokens, time and code changes. You can stop a job there.
-- **The queue**: a page with what runs, what waits and what did not work. You can change the order, pause all jobs and let them go on, stop a job, or try one again in the same words. Paused, a running job stops after its next step, and your own chats go on.
-- **Work at set times**: a review of what is new, a question, a goal or work from Claude, on the days and at the time you choose, once a day or as often as every 30 minutes until midnight. A switch turns each one off and on again. Set it up with "Start or schedule work" on the project's page, under "Repeat"; it is listed there and in the queue. Windows starts it, so the app can be closed, and it can wake the PC. The next Claude session in that project is told that it is there.
-- **Tidy up after a change**: when you name the project's own formatter (Prettier, clang-format and so on), it runs on what a model changed, before the check. Only what it does around the changed lines is kept.
-- **Each change by itself**: on a job and in a chat you keep or undo a change file by file and block by block, and put it back again. In a file somebody changed since, only that place is touched, and only when it is still as the job left it. Claude is told what you undid.
-- **Claude answers when you name it**: name Claude in a chat about a project, and Claude Code gets the message there: an open session wakes up, one that works gets it at the end of its turn, and otherwise the next one that starts gets it first. It answers in the same chat (`answer_chat`). The top of the chat says what really happened: waiting, got it, read it, answered, or not connected. "Connect Claude" on the project's page sets this up, with a small program that Claude Code runs by itself (`bridge/hear.js`). It is part of the connection, so there is nothing else to switch on.
-- **Both ways**: a chat about a project is shared with Claude, and so is work you start in RemAI. Claude is told once what was done and which files changed, and decides what goes into git. Claude can leave a handover, which every chat in the project starts from.
-- **Claude Desktop, the Chat tab**: "Connect" under Connectors and skills adds RemAI there. Its chats have no folder, so they name the project they are about.
+- **Everything is on screen**: each job stands under its project and thread, with its progress, tokens, time and code changes.
+- **What it saved**: Claude says whether a result was used, corrected or thrown away. The page of a project shows an estimate: what Claude would have read and written, less what it sent, read and did again.
+- **Unreal**: a connector that builds, tests, playtests and reads the log.
 
-## For you
+## Together with Claude
 
-- **How much it thinks**: next to the message, with the levels the model has, remembered for each model. A model that only knows on and off gets a limit on its thinking instead, after which it answers from its thoughts so far.
-- **Who searched**: fold out a web search or a page in a reply to see who did it, such as RemAI with DuckDuckGo, or Exa as the backup and why.
-- Chat with any chat model Ollama has, with its thinking, the odds of every token, the speed and the exact request.
-- **Files and pictures in a message**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
-- **It knows what it is**: every model is told what RemAI is, what it can do in this chat and what it cannot, made from the tools it really has. Two skills that are part of RemAI are its manual, about the app and about working with Claude. A model reads them when a question needs it, and they cannot be switched off.
-- **A chat about a project**: pick one with the Project button, or press + next to its name. The model reads and changes that project only, and the chat is kept under it.
-- **Claude in a chat**: pick Claude next to the send button, or press "Ask Claude" on a project's page, and your own Claude Code answers there, with the tools of the project and up to the part of your limit you allow. How much it thinks is picked right there too. The next message can go to a local model again, which knows what Claude said.
-- **The same chat in Claude Desktop**: a chat with Claude is a real conversation of Claude Code in the folder of its project. "Open in Claude" at the top of the chat goes on with it in the Code tab of Claude Desktop.
-- **Setting up Claude**: the first steps, and the window with models, install Claude Code and sign you in with a press, when it is not there yet. RemAI never sees the sign-in. The same place shows how much of your plan is used. It asks Claude again when the numbers are ten minutes old and you look at them, or when you press the arrow, which costs one very small question to Haiku.
-- **Claude first, then local**: "Prioritise Claude limit" under Settings on a project's page lets your own Claude Code do the goals you start in RemAI, until a part of your limit that you choose there is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
-- **Waits for the card**: when another program fills the graphics card, a goal or a plan waits for up to an hour and goes on where it was. The page of the job says so. A quick job for Claude does not wait: Claude is told, and does that part itself.
-- **Reviews think first**: a model that can think does so before a review, because it found more mistakes that way in every real test. Pass `think: false` to skip it.
-- **Watch it write**: while a model writes code for a tool, such as an app, you see the lines as they come and can fold all of it out. Not in jobs, which leave the tokens out to be faster.
-- **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your graphics card.
-- **Get work from Claude**, the first choice under "Start or schedule work": RemAI asks your own Claude Code whether there is something to do in a project, on a timer or once. Claude reads the project, the latest conversations and git, and hands out one task or says that there is none. A local model does it, and Claude looks at the result: it is done, or it goes back with what is missing, three times at most. You can say what Claude should look at.
-- **Going on without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC. "Start or schedule work" on the project's page gives a goal, a question or a review to a local model, now or again and again at set times. A chat can start a goal too, with your yes.
-- **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there. Its button is there only when there is something to show.
-- **Skills and connectors when they are needed**: the model can look for one, add it or write a skill, each only with your yes. You can also paste the setup of any connector (MCP server) into the chat and ask for it to be added. One from the library that needs a key is left to you.
-- **The web when it is needed**: the model decides itself when to search. A switch under Connectors and skills takes the web away.
-- **A plan first**: with Plan on, also without a project, the model looks around and proposes, and has no tool that could change something until you say go ahead.
-- **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message, and is an earlier version of that message after that.
-- **Your own shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment.
-- **Save a chat or a job** as Markdown to read, or as JSON with everything in it.
-- Find, download and remove models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. Of Hugging Face only versions that Ollama really accepts are shown. Such a model is tested for chat and tools after the download, and jobs use it only when it passed.
-- **Messages from Windows** while RemAI is open but not in front: when a job or chat waits for you, when something did not work, and when something long is done. Each kind can be switched off.
-- Search in projects by text or pattern, with the lines around each hit and a true count. What git ignores is left out.
-- A long result, such as a log, keeps its beginning and end, and the model can search the rest.
-- RemAI's own web search: it searches and reads pages in a hidden browser, without your logins and without a key. Wikipedia, GitHub and Stack Overflow are asked directly when the question is one for them. When that finds nothing useful, or a site says no, Exa and then Tavily step in, and the answer says so. The backup can be switched off.
-- Folders of yours, changing files in a project, connectors (MCP) and skills, each switched on by you. You can also make your own.
-- An Unreal connector that builds, tests, playtests and reads the log.
+- **Claude knows when to use it**: at the start of a session it is told what suits the local models, which model does what here, and whether the project has rules and checks.
+- **Claude in a chat**: pick Claude next to the send button, or press "Ask Claude" on a project's page, and your own Claude Code answers there, with the tools of the project and up to the part of your limit you allow. The next message can go to a local model again, which knows what Claude said.
+- **Open in Claude**: such a chat is a real conversation of Claude Code. The button at the top goes on with it in Claude Desktop.
+- **Claude answers when you name it** in a chat about a project: an open session wakes up, one that works gets the message at the end of its turn, and otherwise the next one that starts gets it first. The answer comes back in the same chat. The top of the chat says what really happened: waiting, got it, read it, answered, or not connected.
+- **A message to one conversation**: the open conversations of Claude stand in the list next to the send button. Pick one, and it answers in the same chat. A conversation you link (`link_project`) gets all messages that name Claude. When one does not answer within half an hour, another one gets the message too.
+- **A project in Claude Desktop**: RemAI finds the one that works in the same folder, shows it on the project's page and opens it. A message that names Claude goes to an open thread, which passes it on to the main chat.
+- **Both ways**: a chat about a project is shared with Claude, and so is work you start in RemAI. Claude is told once what was done and which files changed, and decides what goes into git. It can leave a handover, which every chat in the project starts from.
+- **Get work from Claude**, the first choice under "Start or schedule work": on a timer or once, RemAI asks your own Claude Code whether there is something to do. Claude reads the project, the latest conversations and git, and hands out one task or says that there is none. A local model does it, and Claude says that it is done or what is missing, three times at most.
+- **Claude first, then local**: "Prioritise Claude limit" lets your own Claude Code do the goals you start, until a part of your limit is used. A local model then goes on in the same files, and Claude comes back when the limit starts anew.
+- **Without Claude**: a model can read Claude's last conversations about the project and the state of git, on this PC, and go on from there.
+- **Setting up Claude**: the window with models installs Claude Code and signs you in with a press. RemAI never sees the sign-in. The same place shows how much of your plan is used. Numbers older than ten minutes are asked for again when you look, which costs one very small question to Haiku.
+- **The Chat tab of Claude Desktop**: "Connect" under Connectors and skills adds RemAI there. Its chats have no folder, so they name the project they are about.
+
+## Chats
+
+- **Everything visible**: the thinking, the odds of every token, the speed and the exact request. While a model writes code for a tool, you see the lines as they come.
+- **About a project**: pick one with the plus in the message box, or press + next to its name. The model reads and changes that project only. It can start a goal too, with your yes.
+- **Files and pictures**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
+- **How much it thinks**: in the menu of the model, with the levels it has, remembered for each.
+- **A plan first**, from the plus in the message box: the model looks around and proposes, and has no tool that could change something until you say go ahead.
+- **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message.
+- **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.
+- **Shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment.
+- **It knows what it is**: every model is told what RemAI is and what it can do in this chat, made from the tools it really has. Two skills are its manual.
+- **Search in a project** by text or pattern, with the lines around each hit and a true count. A long result keeps its beginning and end, and the model can search the rest.
+- **Save** a chat or a job as Markdown to read, or as JSON with everything in it.
+- **Messages from Windows** when a job or chat waits for you, did not work, or is done after a long time. Each kind can be switched off.
+
+## The web, connectors and skills
+
+- **The web when it is needed**: the model decides itself when to search. A switch takes the web away.
+- **RemAI's own search** works in a hidden browser, without your logins and without a key. Wikipedia, GitHub and Stack Overflow are asked directly. When it finds nothing useful, or a site says no, Exa and then Tavily step in, unless you switched that off. Fold out a step to see who searched.
+- **Skills and connectors (MCP)**: from a library, from the setup you paste, made with the help of a model, or looked for in a chat. Each only with your yes. One that needs a key is left to you.
+- **Skills stay where they belong**: a skill can belong to one project, and then only chats about that project see it.
+
+## Models and the graphics card
+
+- **Find, download and remove** models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. One from Hugging Face is tested for chat and tools, and jobs use it only when it passed.
+- **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your card.
+- **Full speed**, a switch at the bottom of the side bar for the whole app. Off, RemAI works as usual and keeps off the graphics card while a game or other graphics work uses it: models then run on a few threads with the lowest priority, much more slowly, and a smaller one is taken when memory is short. On, it uses most of the card, which is best overnight.
+- **More of a model on the card**: RemAI tries how many layers of a big model go on the card before it gets slower, and uses that from then on. When something else needs the card, such as a game or the Unreal editor, it gives layers back.
+- **Reads faster**: a model that does not fit whole reads in larger pieces and guesses fewer words ahead, which made Qwen 4 write about a third faster on an RTX 4080 SUPER.
+- **Memory that fits the work**: a model keeps 16,384 tokens in mind. Goals, jobs that think, and jobs whose files need it get 32,768. Claude can ask for another size (`memory`).
+- **Settings per model**: temperature, how much it thinks and keeps in mind, and extra instructions. For code without thinking RemAI uses a calmer temperature by itself.
+- **The card is given back**: a job's model stays loaded for a minute, for the next job. It goes at once when nothing waits and a game or Unreal needs the card.
+- **It waits for the card**: when another program fills it, a goal or a plan waits for up to an hour. For a quick job Claude is told, and does that part itself. When a first word takes long in a chat, it says which program holds the card.
 
 ## What it cannot do yet
 
-- Claude can be woken up only where a session of Claude Code is open in the project, is not older than the connection, and is not a one-off `claude -p`. After six hours without a word it is not woken any more, and gets the message with your next one. The Chat tab of Claude Desktop cannot be woken at all: it gets your message when it next uses RemAI.
-- Whether Claude answers is up to Claude. In tests with the real one it always did, but the top of the chat says when it has not.
-- When you pick Claude in a chat it does not see pictures. It remembers the chat, but after you change an earlier message, or when its conversation was removed, it begins anew with what was said before, up to about 40,000 characters.
-- What you write in Claude Desktop after "Open in Claude" is not shown in RemAI, though Claude remembers it when you ask it here again. It needs Claude Code 2.1.285 or newer.
-- "Prioritise Claude limit" is only for goals started in RemAI, never for questions or for work Claude itself gave. How much of the limit is used comes from a line Claude Code prints that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
-- The models are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
-- One model answers at a time on this PC, so jobs wait for each other, and a chat waits for the answer a job is writing.
-- A job that was cut off, by a restart of Windows for example, is taken up again only when a Claude session starts or asks for it, within a day and three tries at most.
-- Models are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced.
-- Getting work from Claude uses your Claude plan each time, also when there is nothing to do, and stops at the limit set for the project. Claude can only read there. When it cannot look at finished work, or sent it back too often, the work stays out of the project until you put it in. Nothing is committed, and Claude does not give work on files with changes that are not committed, as far as it keeps to that.
-- Work at set times needs the PC on or asleep, and you signed in to Windows. What was missed starts when the PC is back. Setting it up can fail where Windows does not let you make tasks, and then RemAI says so.
-- Messages from Windows come only while RemAI is open.
-- The formatter runs with your rights. When it fails, takes more than a minute, or only makes sense for the whole file, the code stays as the model wrote it, and the job says when it failed.
-- After a cut-off during a build or test, the change stays but nobody has checked it.
-- `local_job` and `local_edit` see only the files they were given. Searches and goals can look around in the project. Only `local_web` has the web, and it does not see the project.
-- RemAI's own search never gets around a site that asks for a human, a login or a pause. It does not read PDF files; the backup can. Whether results fit a question is judged by the words in them.
-- Jobs cannot use your own keys for Exa and Tavily, because those are locked to the app. They use Exa without a key.
-- A goal cannot delete or rename files. A deletion by a command is taken back in a separate copy, and pointed out elsewhere.
-- Which commands need your yes is judged by their text. A program they start has your rights and can do more than its name says. Files that git ignores are not watched, and a command that does not end is stopped after 5 minutes.
-- A separate copy needs a git repository with a commit. Unreal projects that are built, very large repositories and those with submodules are worked on in their own folder.
-- Without a check nothing proves that a goal is reached: it ends when the model says so.
-- The signs of false success are patterns in the text. They can miss a trick, and can point at something harmless.
-- A check runs with your rights, together with the code the model just wrote. Nothing fences it in.
-- A review with proof drops false alarms, but it cannot find what the first look missed.
-- Savings are an estimate, with 3.5 characters to a token. Jobs from before this was counted are left out of it.
-- A job that was given before this version, or more than two weeks ago, cannot be tried again from the app.
-- Which corrections are alike is judged by the words Claude used for them.
+**The models**
+
+- They are small. They make mistakes and miss real bugs, so somebody has to check anything that matters.
+- One model answers at a time, so jobs wait for each other, and a chat waits for the answer a job is writing.
 - What is summed up in longer work loses details. In `local_job`, files that do not fit are read in parts that do not see each other.
-- Jobs do not record the odds of each token, to save time and space. The Tokens tab of a job has a button that turns it on.
-- Earlier jobs can only be done again in a git repository. An Unreal build is left out, because in a new copy it would take hours, so that work is judged by a model. A judge can be wrong, and may favour answers like the accepted one.
-- Models on Hugging Face that are cut into several files cannot be loaded, because Ollama does not take them. The test of a new model is short: passing it does not make the model good.
-- Rules that a model suggests come from the documents, but a small model can still misread them. Commands are switched off until you pick them.
-- A conversation of Claude that was open before the project was connected cannot be written to until it is started again.
-- The main chat of a project in Claude Desktop is reached only through one of its threads that is open on this PC. Without one, the message waits. A project whose threads all work in the cloud is not found.
-- When another program holds most of the card, a big model works mostly on the processor. It answers, but two to four times slower.
-- The speed in the lists of models is that of the last ten answers, in chats and jobs. After a fitting it starts anew, so it is missing until the next answer.
-- The speed that the fitting shows is for writing code. Plain text is harder to guess ahead, so a chat can be a third slower.
-- The best split of a model holds for the sizes of memory it was tried with, and for this card. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
-- Whether a game needs the card is a guess: the card is at least 40% busy and 85% full while no model works.
-- PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text on a large screenshot gets lost. In a chat, text files and pictures are all that can be attached.
-- Going back in a chat does not undo what connectors did, what commands did outside the project, or files somebody changed since. Switching between versions of a message leaves files alone.
-- Local models change files but are told not to commit or push. A git command that would always asks you, and Claude or you decide what is kept.
-- What Claude did is read from its saved conversations on this PC. If Claude Code changes how it saves them, that stops working, and only the last part is read.
-- Small apps next to the chat are one page without the internet. JavaScript and HTML run there, other languages do not.
-- The split screen shows apps, code from an answer and programs that RemAI started, not a page whose address you type. A program started there is stopped when RemAI closes.
+- They are given the project rules, but small ones still break them. Only the files under "Not to be changed" are enforced. Rules a model suggests can be misread too.
 - A model can know what RemAI is and still get it wrong, or search when it did not need to.
+- PDF files cannot be given to a model. Pictures can, up to six at a time and at most 2,048 pixels wide or high, so very small text gets lost.
+- Models on Hugging Face that are cut into several files cannot be loaded. The test of a new model is short: passing it does not make the model good.
+
+**The graphics card**
+
+- When another program holds most of the card, a big model works mostly on the processor, two to four times slower.
+- The best split of a model holds for the sizes of memory it was tried with. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
+- Whether a game runs is a guess: other programs hold 3.5 GB of the card and it is at least 30% busy. An answer that is being written when the game starts is finished first. Beside a game a big model can take many minutes to read a long text, and it needs a card of NVIDIA to be noticed.
+- The speed in the lists is that of the last ten answers, and starts anew after a fitting. The speed the fitting shows is for writing code; plain text can be a third slower.
+
+**Checks and changes**
+
+- Without a check nothing proves that a goal is reached: it ends when the model says so.
+- A check, a formatter and a command run with your rights, together with the code the model just wrote. Nothing fences them in.
+- Which commands need your yes is judged by their text. A program they start can do more than its name says. Files that git ignores are not watched, and a command that does not end is stopped after 5 minutes.
+- The signs of false success are patterns in the text. They can miss a trick, and can point at something harmless.
+- A review with proof drops false alarms, but it cannot find what the first look missed.
+- A separate copy needs a git repository with a commit. Unreal projects that are built, very large repositories and those with submodules are worked on in their own folder.
+- A goal cannot delete or rename files. A deletion by a command is taken back in a separate copy, and pointed out elsewhere.
+- When the formatter fails, takes more than a minute, or only makes sense for the whole file, the code stays as the model wrote it.
+- Local models do not commit or push by themselves. A git command that would always asks you.
+- Going back in a chat does not undo what connectors did, what commands did outside the project, or files somebody changed since.
+
+**Jobs**
+
+- `local_job` and `local_edit` see only the files they were given. Only `local_web` has the web.
+- A job that was cut off is taken up again only when a Claude session starts or asks for it, within a day and three tries at most. After a cut-off during a build or test, the change stays but nobody has checked it.
+- A job more than two weeks old cannot be tried again from the app.
+- Work at set times needs the PC on or asleep, and you signed in to Windows. What was missed starts when the PC is back.
+- Messages from Windows come only while RemAI is open.
+- Jobs do not record the odds of each token, to save time. The Tokens tab of a job has a button that turns it on.
+- Savings are an estimate, with 3.5 characters to a token. Which corrections are alike is judged by the words Claude used.
+
+**Claude**
+
+- It can be woken up only where a session of Claude Code is open in the project, is not older than the connection, and is not a one-off `claude -p`. After six hours without a word it gets the message with your next one instead. The Chat tab of Claude Desktop cannot be woken at all.
+- Whether Claude answers is up to Claude. The top of the chat says when it has not.
+- Picked in a chat, Claude does not see pictures. After you change an earlier message it begins anew with what was said before, up to about 40,000 characters.
+- What you write in Claude Desktop after "Open in Claude" is not shown in RemAI. It needs Claude Code 2.1.285 or newer.
+- "Prioritise Claude limit" is only for goals started in RemAI. How much of the limit is used comes from a line of Claude Code that is not documented, so it can stop working with an update. RemAI then uses local models and says so.
+- Getting work from Claude uses your plan each time, also when there is nothing to do. When Claude cannot look at finished work, or sent it back too often, the work waits until you put it in. Nothing is committed.
+- What Claude did is read from its saved conversations on this PC. If Claude Code changes how it saves them, that stops working.
+- The main chat of a project in Claude Desktop is reached only through one of its threads that is open on this PC. A project whose threads all work in the cloud is not found.
+
+**The web and small apps**
+
+- RemAI's own search never gets around a site that asks for a human, a login or a pause, and does not read PDF files. The backup can.
+- Jobs cannot use your own keys for Exa and Tavily. They use Exa without a key.
+- Small apps are one page without the internet. JavaScript and HTML run there, other languages do not.
+- The split screen shows apps, code from an answer and programs that RemAI started, not a page whose address you type.
+
+**The system**
+
 - Windows only, with Ollama as the only engine.

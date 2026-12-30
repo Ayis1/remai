@@ -15,13 +15,13 @@ Nothing is sent anywhere, except what a web search, a connector, a download or a
 
 ## A chat
 
-Under the message box:
+In the message box:
 
-- **Plus**: adds files or pictures. Only some models can see pictures.
-- **Think**: next to the name of the model: how much it thinks before it answers. Only for models that can, and for Claude.
-- **Project**: which project the chat is about. The chat is then kept under that project in the sidebar, the model can read and change the files of that project, and Claude can read the chat when the project is connected to Claude.
-- **Plan**: the model looks and writes a plan first, and changes nothing until the user presses Go ahead. It works with and without a project.
-- **The name of the model**: switches the model, and leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
+- **Plus**, on the left, opens three things. What was chosen then stands next to it, and a press there changes it or takes it away.
+  - **Choose a project**: what the chat is about. The chat is then kept under that project in the sidebar, the model can read and change its files, and Claude can read the chat when the project is connected to Claude.
+  - **Add files or pictures**. Only some models can see pictures.
+  - **Make a plan first**: the model looks and writes a plan, and changes nothing until the user presses Go ahead. It works with and without a project.
+- **The name of the model**, on the right, switches the model. At the top of its menu stands how much the model thinks before it answers, for those that can. The menu also leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
 
 The model searches the web by itself when a question needs it. There is no button for that. It can be switched off under Connectors and skills.
 
@@ -52,9 +52,13 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 
 ## The rest of the sidebar
 
+- **Full speed**: a switch for the whole app, at the bottom. Off, which is usual, RemAI slows down and keeps off the graphics card while a game or other graphics work uses it. On, it uses most of the card, so games run badly. That is best overnight.
 - **Work from Claude**: all jobs, how they went, and how many tokens they saved.
 - **Queue**: what waits, in which order, pause, work at set times such as every night with a switch for each, and under Settings the messages from Windows. One job runs at a time, and chats go first.
-- **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`. A connector that is not in the library can be added too: the user pastes its setup (a block with `mcpServers`, a command such as `npx ...`, or an https address) into a chat, and the model adds it with `add_extra`, or into the box under Connectors and skills. The user always says yes first. Pictures a connector returns show up in the chat below the step, not in the split screen, and files it saves go to `Documents\RemAI\<name of the connector>`, with a button below the step that opens the folder. A setup that needs a key is best pasted under Connectors and skills.
+- **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. The user always says yes before one is added.
+  - Both can be found in a library there, made with the help of a model, or looked for from a chat with `find_extras` and added with `add_extra`.
+  - One that is not in the library: the user pastes its setup (a block with `mcpServers`, a command such as `npx ...`, or an https address) into a chat or into the box there. A setup that needs a key belongs into the box, not into a chat.
+  - Pictures a connector returns show up in the chat below the step. Files it saves go to `Documents\RemAI\<name of the connector>`, with a button that opens the folder.
 
 The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and which model does everyday jobs, coding and reviews. **Claude** stands there too: installing Claude Code, signing in, and how much of the plan is used.
 
@@ -63,8 +67,8 @@ The button with the pulse at the top shows what goes on behind the scenes: speed
 ## Limits
 
 - Local models are smaller than the ones in the cloud. They make mistakes and sound sure. What matters has to be checked.
-- One model at a time fits on most cards. A model larger than the memory of the card is slow. When a game or another program holds the card, RemAI puts less of the model on it, and says in the chat which program it is when a first word takes long.
-- A model keeps about 16,000 tokens in mind, unless its settings say more. In long chats the earlier part is summed up.
+- One model at a time fits on most cards. A model larger than the memory of the card is slow, and much slower beside a game. The chat says which program holds the card when a first word takes long.
+- In a chat a model keeps about 16,000 tokens in mind, unless its settings say more. In long chats the earlier part is summed up.
 - RemAI makes no pictures, sound or video by itself. A connector can add that.
 - Scripts that come with a skill are never run.
 - A chat does not remember other chats.

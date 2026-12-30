@@ -15,7 +15,7 @@ RemAI is a Windows app for the models that run on your own PC through [Ollama](h
 - **Work that is checked.** A goal runs in rounds until your tests pass, also overnight. Every change can be undone file by file, and work that only looks done is pointed out.
 - **One conversation, both ways.** Write to an open conversation of Claude from RemAI, and its answer comes back into the chat. When your Claude limit is used up, a local model goes on.
 - **Nothing hidden.** You see the thinking, every tool, live speed, the odds of each token and the exact request.
-- **More out of your graphics card.** RemAI measures how much of a big model fits on it, and gives room back when a game or the Unreal editor needs it.
+- **More out of your graphics card.** RemAI measures how much of a big model fits on it, and keeps off it while you play. One switch, Full speed, gives it everything for the night.
 - **Safe by default.** Commands need your yes, web pages open in a closed browser without your logins, and once a chat has read the web, connectors that can change something ask you first.
 
 It also makes small apps next to the chat, searches the web without a key, takes files and pictures, and works with MCP connectors and skills. The full list is in [What RemAI can and cannot do](docs/FEATURES.md).
@@ -56,7 +56,7 @@ Claude and RemAI talk through a small connector on your PC, without an open port
 
 ## Good to know
 
-- Local models are small. They make mistakes and miss bugs, so somebody has to check what matters.
+- Local models are small next to Claude. They make mistakes and miss bugs, so somebody has to check what matters.
 - One model answers at a time. Your own chats go before waiting jobs.
 - It is a personal project for Windows, with Ollama as the only engine.
 
