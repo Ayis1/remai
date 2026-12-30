@@ -1,12 +1,12 @@
 // The list on the left: projects with their threads and chats, and the chats without a project.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ConfirmButton, EmptyState, Icon, IconButton, MenuItem, Tag } from '../../components';
+import { ConfirmButton, EmptyState, Icon, IconButton, MenuItem, Tag, Toggle } from '../../components';
 import { remai } from '../../state/api';
 import { dropDraft, newChat, open, refreshList } from '../../state/chats';
 import { fmt, when } from '../../state/format';
 import { openShop } from '../../state/models';
 import { loadExtras } from '../../state/extras';
-import { get, set, usePick, withItem } from '../../state/store';
+import { get, set, useApp, usePick, withItem } from '../../state/store';
 import type { Project, Row } from '../../state/types';
 import { active, chatsOf, go, projectName, removeProject, threadsOf } from '../../state/work';
 import { closeMenu, openMenu } from './Menu';
@@ -127,6 +127,16 @@ function useEdges() {
   useEffect(() => { const watch = new ResizeObserver(look); watch.observe(list.current!); return () => watch.disconnect(); }, []);
   return { list, look, more };
 }
+/** One switch for the whole app: chats, jobs from Claude and work at set times. */
+function FullSpeed() {
+  const on = useApp(s => !!s.defaults.fullSpeed);
+  const flip = async (fullSpeed: boolean) => { set(s => ({ defaults: { ...s.defaults, fullSpeed } })); await remai.settings({ fullSpeed }); };
+  return (
+    <div id="full-speed" className="row" title={on ? 'On: it uses most of your graphics card, so games and other graphics work run badly. Best overnight.' : 'Off: it slows down while a game or other graphics work runs. On, it uses most of your graphics card, which is best overnight.'}>
+      <Icon name="bolt" /><span className="grow">Full speed</span><Toggle on={on} label="Full speed" onChange={flip} />
+    </div>
+  );
+}
 export function Sidebar() {
   const { list, projects, search, place, paused, id, chat, project, within } = usePick('list', 'projects', 'search', 'place', 'paused', 'id', 'chat', 'project', 'within');
   const { list: box, look, more } = useEdges(), q = search.trim().toLowerCase(), count = list.filter(c => c.job && active(c.job)).length;
@@ -153,6 +163,7 @@ export function Sidebar() {
         {q && !items.length && <EmptyState pic="search" name="Nothing found">No work or chat has “{search.trim()}” in its name.</EmptyState>}
       </nav>
       <div id="below" role="group" aria-label="Models and connectors" className={more ? 'more' : undefined}>
+        <FullSpeed />
         <button id="open-models" className="row" onClick={() => openShop()}><Icon name="cpu" />Models</button>
         <button id="open-extras" className="row" onClick={() => { set({ extrasOpen: true }); loadExtras(); }}><Icon name="plug" />Connectors and skills</button>
       </div>

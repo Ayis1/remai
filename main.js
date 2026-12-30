@@ -107,7 +107,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = new Store(app.getPath('userData'));
   nativeTheme.themeSource = store.settings().theme || 'system'; // follows Windows until one is chosen
-  ollama = new Ollama(); const fits = ollama.fit = new Fit(app.getPath('userData'));
+  ollama = new Ollama(); const fits = ollama.fit = new Fit(app.getPath('userData')); ollama.shares(() => !!store.settings().fullSpeed);
   const front = id => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send({ type: 'show', id }); }, notes = new Set();
   // Windows shows messages only of programs with a shortcut in the Start menu that carries their two ids.
   const TOAST = '{6E0C6B0E-6C0B-4F0B-9C0D-52454D414901}'; app.setToastActivatorCLSID?.(TOAST);

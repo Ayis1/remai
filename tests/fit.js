@@ -6,8 +6,16 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { Fit } = require('../lib/fit');
+const { Room } = require('../lib/room');
 
 (async () => {
+  { // Room for a game: a loaded model of RemAI is no game, one busy moment is none either, and a model needs memory that is free.
+    let c = { load: 90, used: 12000, all: 16376 }, ours = 11000, full = false, reads = []; const room = new Room({ full: () => full, others: async c => c.used - ours, read: async () => reads.shift() || c, free: () => 14000, still: true });
+    assert.equal(await room.look(), false); ours = 0; assert.equal(await room.look(), true); assert.equal(room.patience(90000), 1800000); assert.equal(room.patience(0), 0);
+    room.check('small', 8e9, 16384); assert.throws(() => room.check('big', 17e9, 16384), /not enough memory free for big next to your game: it needs about 21 GB, and 14 GB are free/);
+    c = { ...c, load: 3 }; assert.deepEqual([await room.look(), await room.look(), await room.look()], [true, true, false]); reads = [{ ...c, load: 95 }]; assert.equal(await room.look(), false, 'one moment');
+    c = { ...c, load: 95 }; full = true; assert.equal(await room.look(), false); assert.equal(room.patience(90000), 90000);
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-')), MB = 1048576; let others = 1600, tried = [], last = null, down = 0;
   // 66 layers of 250 MB. Ollama picks 48. It gets quicker up to 57 and then much slower.
   const speed = n => (n <= 57 ? { write: 10 + (n - 40), read: 1000 } : { write: 15, read: 60 });
@@ -47,6 +55,10 @@ const { Fit } = require('../lib/fit');
     others = 800; fit.read = async () => ({ used: others, all: 16376 }); const about = { bytes: 18000 * MB, blocks: 53 }, n = await fit.layers('part', 16384, [], about), at = [{ name: 'part', context: 16384, bytes: 2700 * MB, odd: true }]; others = 800 + 15000; assert.equal(await fit.layers('part', 16384, at, about), n); others += 300; assert.equal(await fit.layers('part', 16384, at, about), n, 'a full card alone is no reason to load it again'); others += 250; assert.ok(await fit.layers('part', 16384, at, about) < n, 'another program that takes more is');
   }
   { const was = fit.of('big'); global.setTimeout = (f, _ms, ...a) => real(f, 0, ...a); await assert.rejects(fit.measure({ ...ollama, time: async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); } }, 'big', 16384), /answered so slowly[^]*stays/); global.setTimeout = real; assert.deepEqual(fit.of('big'), was, 'a try that fails takes nothing away'); }
+  { // Beside a game a fitted model goes off the card. Its split is kept, the game is still seen, and afterwards it gets its layers again.
+    fit.put('tight', 16384, { usual: 40, total: 66, layers: 55, was: 8, others: 1600, free: 900, each: 250, at: Date.now() }); fit.save({ now: { tight: { context: 16384, layers: 55, others: 1600, mine: 13750 } } });
+    const at = [{ name: 'tight', context: 16384, bytes: 0, odd: true }], c = { used: 9000, all: 16376 }; assert.ok(fit.others(c, at) < 0, 'what it took before hides the game'); fit.off(); assert.equal(fit.others(c, at), 9000); assert.equal(fit.of('tight')[16384].layers, 55);
+    fit.read = async () => ({ used: 1600, all: 16376 }); assert.equal(await fit.layers('tight', 16384, at), 55); fit.forget('tight'); }
   fit.forget('big'); assert.equal(fit.of('big'), null); fs.rmSync(dir, { recursive: true, force: true }); console.log('ok - finds the best split, and gives way');
   console.log('all passed'); process.exit(0);
 })().catch(e => { console.error('FAILED', e); process.exit(1); });
