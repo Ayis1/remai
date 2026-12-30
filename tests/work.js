@@ -146,4 +146,4 @@ server.listen(0, '127.0.0.1', async () => {
   console.log('ok - it goes on where it was after being cut off, and leaves nothing behind when stopped\nall passed');
   await client.close(); await nap(300); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(0);
 });
-process.on('unhandledRejection', e => { console.error('FAILED', e); try { console.error('Jobs that ended early:', fs.readFileSync(path.join(data, 'errors.txt'), 'utf8')); } catch { /* none did */ } process.exit(1); });
+process.on('unhandledRejection', e => { console.error('FAILED', e); try { console.error('Jobs that ended early:', fs.readFileSync(path.join(data, 'log.txt'), 'utf8')); } catch { /* none did */ } process.exit(1); });

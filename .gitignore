@@ -12,3 +12,4 @@ traces/
 settings.json
 *.gguf
 search-rest.json
+version.json

@@ -38,6 +38,11 @@ const { Tell } = require('./lib/tell');
 const unreal = require('./lib/unreal');
 const desktop = require('./lib/desktop');
 const { talks, leads, lead } = require('./lib/talks');
+const { log, watch } = require('./lib/log');
+const { version, stamp, head } = require('./lib/version');
+
+watch('app');
+process.on('unhandledRejection', e => log('app', e));
 const { advise, gather, keep: keepAdvice } = require('./lib/advise');
 const { Claude } = require('./lib/claude');
 const { draft } = require('./lib/draft');
@@ -154,7 +159,8 @@ app.whenReady().then(() => {
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   handle('status', () => ollama.ensureRunning());
   handle('models', () => ollama.models());
-  handle('broke', text => { try { fs.appendFileSync(path.join(store.root, 'errors.txt'), `${new Date().toISOString()} window\n${String(text).slice(0, 4000)}\n\n`); } catch { /* it is only for looking later */ } });
+  handle('broke', text => log('window', text));
+  handle('about', () => ({ commit: version(), at: stamp()?.at || 0, folder: head(path.dirname(bridge())) }));
   handle('unload', () => ollama.unloadAll());
   handle('spread', name => ollama.spread(String(name)).catch(() => null));
   // A model from Hugging Face is tried once before jobs may use it.

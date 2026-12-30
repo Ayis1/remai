@@ -128,6 +128,14 @@ function useEdges() {
   useEffect(() => { const watch = new ResizeObserver(look); watch.observe(list.current!); return () => watch.disconnect(); }, []);
   return { list, look, more };
 }
+/** The name, and on hover which commit this is, so that a report can say it. */
+function Brand() {
+  const [about, setAbout] = useState<{ commit: string; at: number; folder: string } | null>(null);
+  useEffect(() => { remai.about().then(setAbout).catch(() => {}); }, []);
+  const other = about && about.folder && about.folder !== about.commit;
+  const title = about ? `Version ${about.commit}${about.at ? `, built ${when(about.at)}` : ''}${other ? `. Claude's connector runs version ${about.folder}, so one of the two is behind.` : ''}` : undefined;
+  return <span className="brand" title={title}>RemAI</span>;
+}
 export function Sidebar() {
   const { list, projects, search, place, paused, id, chat, project, within } = usePick('list', 'projects', 'search', 'place', 'paused', 'id', 'chat', 'project', 'within');
   const { list: box, look, more } = useEdges(), q = search.trim().toLowerCase(), count = list.filter(c => c.job && active(c.job)).length;
@@ -138,7 +146,7 @@ export function Sidebar() {
   const items = list.filter(c => (q ? `${c.title} ${c.job?.thread || ''} ${c.job?.was || ''}`.toLowerCase().includes(q) : !c.job && !projectName(c.project)));
   return (
     <aside id="sidebar">
-      <div className="bar drag"><span className="brand">RemAI</span></div>
+      <div className="bar drag"><Brand /></div>
       <button id="new" className="row" onClick={() => newChat()}><Icon name="plus" />New chat</button>
       <label className="field"><Icon name="search" /><input id="search" type="text" placeholder="Search" aria-label="Search work and chats" spellCheck={false} value={search} onChange={e => set({ search: e.target.value })} /></label>
       <button id="home" className={names('row', place === 'work' && 'on')} onClick={() => go('work')}><Icon name="tray" />Work from Claude</button>

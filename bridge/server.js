@@ -9,6 +9,19 @@ const { unread } = require('../lib/times');
 const feed = require('../lib/feed');
 const { thread } = require('../lib/talks');
 const { temporary } = require('../lib/projects');
+const { log, watch } = require('../lib/log');
+const { version, head, here } = require('../lib/version');
+
+watch('connector');
+// A session of Claude keeps the connector it started with. When the folder has moved on since, Claude is told once.
+const OWN = version();
+let toldOld = false;
+function outdated() {
+  const now = head(here);
+  if (toldOld || !now || OWN === 'unknown' || now === OWN) return '';
+  toldOld = true;
+  return `\n\n---\nRemAI was updated since this session began (this connector is ${OWN}, RemAI is ${now}). Everything still works, but new tools and fixes reach you only in a new session. Tell the user in a sentence when it fits.`;
+}
 
 const PATIENCE = 20 * 60000; // Claude gives up on a call after 30 minutes without a sign of life
 const jobs = new Jobs(process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI'));
@@ -59,15 +72,16 @@ function unshared(e) {
   if (!/shared folders/.test(e.message)) return ''; const p = home(); if (!p || jobs.shared.folders().some(f => path.resolve(f).toLowerCase() === path.resolve(p.folder).toLowerCase())) return '';
   return ` The project ${p.name} itself is not shared with RemAI, so no job can read files in it. The user can add it in RemAI: the plus next to Projects, then ${p.folder}.`;
 }
-const server = new McpServer({ name: 'remai', version: '1.0.0' }, { instructions: instructions() });
+const server = new McpServer({ name: 'remai', version: `1.0.0+${OWN}` }, { instructions: instructions() });
 const PROJECT = { project: { type: 'string', description: 'The name of the project this is for, as the user has it in RemAI' } };
 const object = (properties, required = []) => fromJsonSchema({ type: 'object', properties: { ...properties, ...(NOWHERE ? PROJECT : {}) }, required, additionalProperties: false });
 const object2 = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const tool = (name, config, fn) => server.registerTool(name, config, async ({ project, ...args }, ctx) => {
-  const work = async () => { try { return { text: await fn(args, ctx) }; } catch (e) { return { text: e.message + unshared(e), isError: true }; } }; let r;
+  const work = async () => { try { return { text: await fn(args, ctx) }; } catch (e) { log(`connector, ${name}`, e.message); return { text: e.message + unshared(e), isError: true }; } }; let r;
   if (project) { const all = jobs.projects.list(), p = all.find(p => p.name.toLowerCase() === String(project).trim().toLowerCase()); r = p ? await jobs.in(p.folder, work) : { text: `There is no project called ${project} in RemAI. There are: ${all.map(p => p.name).join(', ') || 'none'}.`, isError: true }; } else r = await work();
   // Where nothing else tells Claude, a message of the user comes along with whatever Claude asked for.
   try { if (!/^(answer_chat|shared_chats)$/.test(name) && !home()?.hears) { const post = mail(true, true); if (post) r.text += `\n\n---\n${post}`; } } catch { /* the result is what counts */ }
+  r.text += outdated();
   return { content: [{ type: 'text', text: r.text }], ...(r.isError ? { isError: true } : {}) };
 });
 

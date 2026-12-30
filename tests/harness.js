@@ -39,7 +39,7 @@ function harness(extraEnv = {}) {
     return page;
   };
   h.run = main => main().then(() => { fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); console.log('all passed'); process.exit(0); })
-    .catch(async e => { console.error('FAILED', e, h.problems); try { console.error('Jobs that ended early:', fs.readFileSync(path.join(data, 'errors.txt'), 'utf8')); } catch { /* none did */ } console.error((await h.page.evaluate(() => (document.querySelector('dialog[open]') || document.body).innerText).catch(() => '')).slice(0, 700)); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
+    .catch(async e => { console.error('FAILED', e, h.problems); try { console.error('Jobs that ended early:', fs.readFileSync(path.join(data, 'log.txt'), 'utf8')); } catch { /* none did */ } console.error((await h.page.evaluate(() => (document.querySelector('dialog[open]') || document.body).innerText).catch(() => '')).slice(0, 700)); await h.shot('failed').catch(() => {}); await h.app?.close().catch(() => {}); process.exit(1); });
   return h;
 }
 module.exports = { harness };

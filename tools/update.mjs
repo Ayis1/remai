@@ -2,7 +2,9 @@
 // It waits until no job or chat uses the model, fetches the newest version from
 // GitHub, builds it next to the old one, closes RemAI, swaps the two and opens
 // it again when it was open. When anything goes wrong, the old one stays.
-//   --here  builds what is in this folder, without fetching
+// Only a version whose tests passed on GitHub is installed, because the folder is live for Claude the moment it is fetched.
+//   --here      builds what is in this folder, without fetching
+//   --untested  installs the newest version whatever its tests say
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -26,11 +28,29 @@ const running = () => new Promise(ok => execFile('powershell', ['-NoProfile', '-
 // Virus scanners hold on to new files for a moment.
 const move = async (from, to) => { for (let i = 1; ; i++) try { fs.mkdirSync(path.dirname(to), { recursive: true }); return fs.renameSync(from, to); } catch (e) { if (i === 20) throw e; await nap(500); } };
 
+// What GitHub says about the tests of a commit. Throws with the reason when they did not pass.
+function passed(sha) {
+  const anyway = 'To install it anyway: npm run update -- --untested';
+  let runs;
+  try {
+    const out = execFileSync('gh', ['run', 'list', '--workflow', 'Tests', '--commit', sha, '--json', 'status,conclusion'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    runs = JSON.parse(out);
+  } catch {
+    throw new Error(`GitHub did not say whether the tests of ${sha.slice(0, 7)} passed. It is asked with the gh program. ${anyway}`);
+  }
+  if (runs.some(r => r.conclusion === 'success')) return;
+  if (runs.some(r => r.status !== 'completed')) throw new Error(`The tests of ${sha.slice(0, 7)} are still running on GitHub. Try again in a few minutes. ${anyway}`);
+  throw new Error(`${runs.length ? 'The tests' : 'No tests'} of ${sha.slice(0, 7)} ${runs.length ? 'did not pass' : 'ran'} on GitHub. ${anyway}`);
+}
+
 async function update() {
   if (!process.argv.includes('--here')) {
     if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('There are changes here that are not committed. Commit them first, or build them with: npm run update -- --here');
     const lock = () => fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'), before = lock();
-    console.log('Fetching the newest version.'); git('pull', '--ff-only');
+    console.log('Fetching the newest version.'); git('fetch', '-q', 'origin', 'main');
+    const sha = git('rev-parse', 'FETCH_HEAD');
+    if (!process.argv.includes('--untested') && sha !== git('rev-parse', 'HEAD')) passed(sha);
+    git('merge', '-q', '--ff-only', sha);
     if (lock() !== before) { console.log('Installing what it needs.'); execFileSync('npm ci', { cwd: root, shell: true, stdio: ['ignore', 'ignore', 'inherit'] }); }
   }
   console.log('Building.');
@@ -55,5 +75,4 @@ async function update() {
 
 console.log('Waiting until no job or chat uses the model.');
 const end = await new Line(data).take({ at: 0 }); // before waiting jobs, which stay in line meanwhile
-// A comparison of models runs from the program that is swapped. What it has is kept, and it can go on afterwards.
 try { await update(); } catch (e) { console.error(`Nothing was swapped. ${e.message}`); process.exitCode = 1; } finally { await end(); }

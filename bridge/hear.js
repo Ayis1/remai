@@ -10,7 +10,7 @@ const { thread, belongs } = require('../lib/talks');
 
 const root = process.env.REMAI_DATA || path.join(process.env.APPDATA || '', 'RemAI'), HOURS = 6 * 3600000;
 let text = ''; process.stdin.setEncoding('utf8');
-process.stdin.on('data', d => { text += d; }).on('end', () => { try { main(JSON.parse(text)); } catch { process.exit(0); } }); // Claude never has to wait for a fault of RemAI
+process.stdin.on('data', d => { text += d; }).on('end', () => { try { main(JSON.parse(text)); } catch (e) { require('../lib/log').log('hook', e); process.exit(0); } }); // Claude never has to wait for a fault of RemAI
 function main(now) {
   const session = String(now.session_id || ''), p = new Projects(root).at(now.cwd || process.cwd()); if (!p || !session) process.exit(0); try { feed.meet(root, session); } catch { /* only for the screen */ }
   // What the user started in RemAI, or what ran at a set time, is told once when it is finished: at the start the connector says it, see bridge/server.js.

@@ -18,6 +18,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run check
       - run: Get-CimInstance Win32_Process | Out-Null # the first time takes long on a fresh machine
       - run: npm test -- --one-by-one
       - uses: actions/upload-artifact@v5
