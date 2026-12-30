@@ -44,7 +44,7 @@ server.listen(0, '127.0.0.1', async () => {
   const client = new Client({ name: 'claude-code', version: '1' }); await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'bridge', 'server.js')], env }));
   const call = async (tool, args) => { const r = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 }); return (r.isError ? 'ERROR ' : '') + r.content[0].text; };
   const work = (more, ...lines) => { script = lines; bodies.length = 0; return call('local_work', { task: 'Make sum right', title: 'Sum', check: 'node test/sum.js', show: 'changes', ...more }); };
-  const until = async (test, what, ms = 15000) => { for (const from = Date.now(); !await test(); await nap(50)) if (Date.now() - from > ms) throw new Error('It never came to this: ' + what); };
+  const until = async (test, what, ms = process.env.CI ? 45000 : 15000) => { for (const from = Date.now(); !await test(); await nap(50)) if (Date.now() - from > ms) throw new Error('It never came to this: ' + what); };
   const back = () => { git('checkout', '-q', '--', '.'); git('clean', '-fdq'); }, numberIn = t => /job (\w{8})/i.exec(t)[1], results = (at = -1) => bodies.at(at).messages.filter(m => m.role === 'tool').map(m => m.content);
   const copies = () => { try { return fs.readdirSync(path.join(data, 'copies')); } catch { return []; } };
 

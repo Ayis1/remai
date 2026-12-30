@@ -11,7 +11,7 @@ import { active, chatsOf, go, loadProjects, openSettings, passes, threadsOf } fr
 import { Markdown } from '../chat/Markdown';
 import { ThreadCode } from './Changes';
 import { ConnectCard } from './Claude';
-import { ChatLine, JobRow, Totals } from './rows';
+import { ChatLine, JobRow, TalkLine, Totals } from './rows';
 import { PausedNote, QueuePage, TimeRow } from './Queue';
 
 /* ---------- Older work stands on pages of its own ---------- */
@@ -153,6 +153,8 @@ function WorkThread({ p, name, jobs }: { p: Project; name: string; jobs: Row[] }
 }
 function ProjectPage({ p }: { p: Project }) {
   const { list, note, times, hand } = usePick('list', 'note', 'times', 'hand'), jobs = list.filter(c => c.job?.project === p.id), chats = chatsOf(list, p.id), own = times.filter(t => t.project === p.id);
+  const talks = p.hears ? (p.talks || []).filter(t => (t.open && t.hears) || t.id === p.talk) : [];
+  useEffect(() => { if (!p.hears) return; const t = setInterval(loadProjects, 10000); return () => clearInterval(t); }, [p.hears]); // whether they are at work changes
   return <>
     <Head>
       <Crumbs steps={[['Work', () => go('work')]]} last={p.name} /><h2>{p.name}</h2><p className="quiet">{p.folder}</p>
@@ -170,6 +172,7 @@ function ProjectPage({ p }: { p: Project }) {
     <AskedChecks p={p} />
     <Lessons p={p} />
     {p.leads && <Leads p={p} />}
+    {talks.length > 0 && <section className="talks"><h3>Conversations in Claude</h3>{talks.map(t => <TalkLine key={t.id} t={t} p={p} />)}</section>}
     <h3 className="work-head">Work</h3>
     <Now jobs={jobs} />
     {own.length > 0 && <section className="times"><h3>At set times</h3>{own.map(t => <TimeRow key={t.id} t={t} own />)}</section>}

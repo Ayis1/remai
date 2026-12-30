@@ -2,10 +2,11 @@
 import { useEffect, useState } from 'react';
 import { Bar, Mark } from '../../components';
 import { tokensSaved } from '../../../lib/savings.js';
-import { open } from '../../state/chats';
+import { newChat, open } from '../../state/chats';
 import { fmt, listed, plural, when } from '../../state/format';
-import { useApp } from '../../state/store';
-import type { Job, Row } from '../../state/types';
+import { focusInput, pickTalk } from '../../state/models';
+import { get, useApp } from '../../state/store';
+import type { Job, Project, Row, Talk } from '../../state/types';
 import { active, asksUser, plusMinus, projectName, standing, STATEWORD, workOf } from '../../state/work';
 
 function aboutJob(j: Job, withProject?: boolean) {
@@ -37,6 +38,16 @@ export function ChatLine({ c }: { c: Row }) {
       <Mark state="done" pic="chat" />
       <span className="about"><b>{c.title}</b><small>{standing(c, projects)?.[0] || 'Only on this PC'}</small></span>
       <span className="end"><time>{when(c.updatedAt)}</time></span>
+    </button>
+  );
+}
+/** A conversation of Claude Code that is open in the project. A press goes on with the chat to it, or starts one. */
+export function TalkLine({ t, p }: { t: Talk; p: Project }) {
+  const go = async () => { const was = get().list.find(c => c.to === t.id && c.project === p.id); if (was) await open(was.id); else await newChat(p.id); pickTalk(t.id); focusInput(); };
+  return (
+    <button className="job talk" title="Write to it from here. Its answer comes back here." onClick={go}>
+      <Mark state={t.busy ? 'running' : ''} pic={t.busy ? undefined : 'chat'} />
+      <span className="about"><b>{t.title}</b><small>{!t.open ? 'Not open in Claude now' : t.busy ? 'At work now' : 'Open now'}</small></span>
     </button>
   );
 }

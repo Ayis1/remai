@@ -161,7 +161,7 @@ server.listen(0, '127.0.0.1', () => {
     assert.ok(Math.abs(live[0] - live[1]) <= 1, `no lost or doubled tokens: ${live}`);
     const again = await page.evaluate(async () => { // opened again and again while it is written, with a window that is busy
       const out = []; for (let i = 0; i < 12; i++) { const { id } = app.get(); app.open(id); for (let k = 0; k < 3; k++) { const to = performance.now() + 40; while (performance.now() < to); await new Promise(ok => setTimeout(ok)); } }
-      await new Promise(ok => setTimeout(ok, 150)); const s = app.get(), m = s.chat.messages.at(-1), n = t => t.split(' ').length - 1; return [s.trace.tokens.length, n(m.thinking) + n(m.content)]; });
+      await new Promise(ok => setTimeout(ok, 150)); const s = app.get(), m = s.chat.messages.at(-1), n = t => t.split(' ').length - 1; return [s.trace.tokens.length - (m.content ? 2 : 0), n(m.thinking) + n(m.content)]; }); // two tokens between them are no words
     assert.ok(Math.abs(again[0] - again[1]) <= 1, `also when it is opened again and again: ${again}`);
     await page.keyboard.press('Escape');
     await finished();

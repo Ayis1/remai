@@ -38,6 +38,8 @@ export function pickTalk(id: string) {
   const s = get();
   set({ model: 'claude:' + id, modelsOpen: false, notice: null, ...(talkId(s) || asksClaude(s) ? {} : { own: s.model }) });
 }
+/** Back to the model from before. */
+export const leaveTalk = () => { set(s => ({ model: usual(s) })); focusInput(); };
 /** Claude is asked only when it is picked, and that is never kept as the usual model. */
 export async function pickClaude() {
   const was = get().model;

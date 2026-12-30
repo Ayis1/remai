@@ -5,7 +5,7 @@ import { remai } from '../../state/api';
 import { fromClaude, send } from '../../state/chats';
 import { attach, heldOf, promptsOf, setHeld } from '../../state/compose';
 import { clock, fmt } from '../../state/format';
-import { asksClaude, atProject, beginning, focusInput, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
+import { asksClaude, atProject, beginning, focusInput, leaveTalk, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
 import { get, liveMessage, set, useApp, usePick, type State } from '../../state/store';
 import type { About } from '../../state/types';
 import { heardBy, loadProjects, projectName } from '../../state/work';
@@ -125,13 +125,18 @@ function Chosen() {
     {plan && <button id="plan" className="chosen" title="It makes a plan first, and changes nothing until you say so. Press to switch it off." onClick={() => { set({ plan: false }); focusInput(); }}><Icon name="list" /><span>Plan</span><Icon name="close" /></button>}
   </>;
 }
+/** On the way to a conversation in Claude no model answers, so its name stands where the model does. */
+function TalkButton() {
+  usePick('model', 'projects', 'own');
+  return <button id="writes-to" className="chosen" title="Your message goes to this conversation in Claude. Press to write to a model again." onClick={leaveTalk}><Icon name="chat" /><span className="cut">{modelName()}</span><Icon name="close" /></button>;
+}
 function ModelButton() {
   const s = usePick('model', 'models', 'modelsOpen', 'projects', 'think', 'levels', 'defaults'), m = thinker(), level = m?.thinking ? levelOf(m) : '', state = s.models.find(m => m.name === s.model)?.loaded ? 'on' : '';
   const words = { on: 'In memory, ready', '': 'Loads with your next message' }[state];
   return (
     <button id="model" className="chip" aria-haspopup="true" aria-expanded={s.modelsOpen} title="The model, and how much it thinks"
       onClick={e => { e.stopPropagation(); if (s.modelsOpen) set({ modelsOpen: false }); else { openModels(); loadProjects(); } }}>
-      <i id="ready" className={state} hidden={asksClaude() || !!talkId()} title={words} /><span id="model-name">{modelName() || 'Choose a model'}</span>{level && <span id="think-level">{levelName(level)}</span>}<Icon name="down" />
+      <i id="ready" className={state} hidden={asksClaude()} title={words} /><span id="model-name">{modelName() || 'Choose a model'}</span>{level && <span id="think-level">{levelName(level)}</span>}<Icon name="down" />
     </button>
   );
 }
@@ -161,7 +166,7 @@ function Notice() {
 
 export function Composer() {
   const { id, chat, place, text, busy, modelsOpen } = usePick('id', 'chat', 'place', 'text', 'busy', 'modelsOpen');
-  const first = useApp(s => beginning(s) && !s.id), foot = useApp(footOf), reading = useApp(s => heldOf(s.id, s.held).some(x => x.reading)), some = useApp(s => heldOf(s.id, s.held).length > 0);
+  const to = useApp(s => talkId(s)), first = useApp(s => beginning(s) && !s.id), foot = useApp(footOf), reading = useApp(s => heldOf(s.id, s.held).some(x => x.reading)), some = useApp(s => heldOf(s.id, s.held).length > 0);
   const input = useRef<HTMLTextAreaElement>(null), files = useRef<HTMLInputElement>(null), slash = useShortcuts(), over = useDrop();
   const hidden = chat ? fromClaude() : !!place, works = !!id && busy.has(id);
   // As high as its text. Hidden, it has no height to take over.
@@ -173,7 +178,7 @@ export function Composer() {
       <Notice />
       <div id="composer" className={over ? 'drop' : undefined}>
         <Held />
-        <textarea id="input" ref={input} rows={1} aria-label="Message" value={text} placeholder={some ? 'What should the model do with it?' : 'Write a message, or / for a shortcut'}
+        <textarea id="input" ref={input} rows={1} aria-label="Message" value={text} placeholder={to ? 'Write to this conversation in Claude' : some ? 'What should the model do with it?' : 'Write a message, or / for a shortcut'}
           onChange={e => { set({ text: e.target.value }); slash.setShut(false); }} onBlur={() => slash.setShut(true)}
           onKeyDown={e => {
             if (slash.key(e)) return;
@@ -190,7 +195,7 @@ export function Composer() {
           <input id="files" ref={files} type="file" multiple hidden onChange={async e => { const box = e.currentTarget; await attach([...box.files!]); box.value = ''; focusInput(); }} />
           <Chosen />
           <span className="grow" />
-          <ModelButton />
+          {to ? <TalkButton /> : <ModelButton />}
           <button id="send" className={`btn primary${works ? ' stop' : ''}`} aria-label={works ? 'Stop' : 'Send'} disabled={!works && (!text.trim() || reading)} onClick={submit}>
             <Icon name="send" /><svg className="i halt" viewBox="0 0 24 24"><rect className="fill" x="6.500" y="6.500" width="11" height="11" rx="2.500" /></svg>
           </button>

@@ -6,7 +6,7 @@ export interface Changed extends Rest { path: string; made?: boolean; blocks: Bl
 export interface Part extends Rest { kind: 'thinking' | 'text' | 'tool' | 'writing'; text?: string; tool?: string; args?: any; status?: string; changes?: Changed[] }
 export interface Message extends Rest { role: 'user' | 'assistant'; content: string; id?: string; model?: string; parts?: Part[]; stats?: Rest }
 export interface Job extends Rest { state: 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'lost'; project?: string; thread: string; startedAt: number; changes?: Changed[] }
-export interface Row extends Rest { id: string; title: string; updatedAt: number; project?: string; job?: Job; shared?: boolean }
+export interface Row extends Rest { id: string; title: string; updatedAt: number; project?: string; job?: Job; shared?: boolean; to?: string }
 export interface Chat extends Row { messages: Message[] }
 export interface Model extends Rest { name: string; size: number; loaded?: boolean; thinking?: boolean; always?: boolean; levels?: string[]; usual?: string; tools?: boolean; sees?: boolean }
 export interface Talk extends Rest { id: string; title: string; open?: boolean; busy?: boolean; hears?: boolean }
