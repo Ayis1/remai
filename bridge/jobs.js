@@ -53,7 +53,7 @@ class Jobs {
     fs.mkdirSync(this.dir, { recursive: true });
     this.store = new Store(root);
     this.shared = new Shared(root);
-    this.ollama = new Ollama(); this.ollama.fit = new Fit(root); this.ollama.shares(() => !!this.settings().fullSpeed);
+    this.ollama = new Ollama(); this.ollama.fit = new Fit(root); this.ollama.shares(() => this.settings().fullSpeed !== false);
     this.projects = new Projects(root);
     this.line = new Line(root);
     this.plain = { prepare: async () => ({ offered: new Map(), system: this.system }) }; // these jobs have no tools
@@ -271,7 +271,7 @@ class Jobs {
   }
 
   // Nobody else waits and a game or Unreal wants the card, so the model does not stay for the next job.
-  async rest(model) { try { if (!this.line.first() && (wanted(await card()) || await this.ollama.room.look()) && !this.line.first()) await this.ollama.unload([model]); } catch { /* it goes by itself after a while */ } }
+  async rest(model) { try { if (!this.line.first() && !this.ollama.room.low && wanted(await card()) && !this.line.first()) await this.ollama.unload([model]); } catch { /* it goes by itself after a while */ } }
 
   // The card is asked for before each answer and given back after it, in the order the jobs were asked for.
   async turn(job, o) {
@@ -291,8 +291,8 @@ class Jobs {
   // Opens the files and checks everything that can be checked before the model is asked.
   async prepare({ git: range, story, earlier = '', proof: proven, form: fields, task, files = [], each = false, kind = 'general', model, change = false, check, fails_first = false, change_tests = false, memory, think, think_limit: limited, new_files = [], look_at = [], topics = [], pictures: seen = [] }) {
     if (await this.ollama.ensureRunning() !== 'ready') throw new Error('Ollama is not running on this PC.');
-    await this.ollama.room.look(); const all = (await this.ollama.models()).filter(m => m.name === model || !barred(this.root, m.name)), names = all.map(m => m.name);
-    model = model || this.ollama.lighter(this.defaultModel(kind, names) || names[0], all.filter(m => m.sees || !seen.length), memory);
+    const all = (await this.ollama.models()).filter(m => m.name === model || !barred(this.root, m.name)), names = all.map(m => m.name);
+    model = model || this.defaultModel(kind, names) || names[0];
     if (!names.includes(model)) throw new Error(`${model} is not installed. Installed: ${names.join(', ')}`);
     if (barred(this.root, model)) throw new Error(barred(this.root, model));
     // A file, a pattern, or a file with the lines the model needs: a.cpp:10-40,80-95

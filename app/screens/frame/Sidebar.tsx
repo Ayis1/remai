@@ -129,10 +129,10 @@ function useEdges() {
 }
 /** One switch for the whole app: chats, jobs from Claude and work at set times. */
 function FullSpeed() {
-  const on = useApp(s => !!s.defaults.fullSpeed);
+  const on = useApp(s => s.defaults.fullSpeed !== false);
   const flip = async (fullSpeed: boolean) => { set(s => ({ defaults: { ...s.defaults, fullSpeed } })); await remai.settings({ fullSpeed }); };
   return (
-    <div id="full-speed" className="row" title={on ? 'On: it uses most of your graphics card, so games and other graphics work run badly. Best overnight.' : 'Off: it slows down while a game or other graphics work runs. On, it uses most of your graphics card, which is best overnight.'}>
+    <div id="full-speed" className="row" title={on ? 'On: models use your graphics card, so games and other graphics work run badly. Best overnight.' : 'Off: models keep off your graphics card. They use the processor and free memory, and your SSD for the rest, so any model runs, but slowly.'}>
       <Icon name="bolt" /><span className="grow">Full speed</span><Toggle on={on} label="Full speed" onChange={flip} />
     </div>
   );

@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}`, dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'MMO'); fs.mkdirSync(home);
-  const h = harness({ REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir, REMAI_GAME: path.join(dir, 'game.txt'), REMAI_FREE: '20000' }), game = t => fs.writeFileSync(path.join(dir, 'game.txt'), t); game('5,1500,16376'); fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [home] }));
+  const h = harness({ REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir }); fs.writeFileSync(path.join(h.data, 'shared.json'), JSON.stringify({ folders: [home] }));
   const { Projects } = require('../lib/projects'); new Projects(h.data).add(home, true);
   h.run(async () => {
     const page = await h.start(), { until } = h, last = () => sent.filter(b => b.messages.at(-1).role === 'user').at(-1), say = async t => { await h.ask(t); await h.finished(); return last().think; };
@@ -38,11 +38,9 @@ server.listen(0, '127.0.0.1', () => {
     await choose('Low'); wordy = 3000; assert.equal(await say('eight'), false, 'it had to answer from its thoughts'); assert.equal(sent.at(-2).think, true); assert.match(await page.locator('.reply').last().innerText(), /reached its limit for thinking/); await choose('High'); assert.equal(await say('nine'), true); wordy = 0;
     await use('deep:9b'); assert.equal(await level(), 'Very high', 'remembered for each model');
     h.step('how much it thinks is picked with the model, with the levels it has');
-    { const on = () => last().options.num_gpu === 0 && last().options.num_thread > 1, kept = () => JSON.parse(fs.readFileSync(path.join(h.data, 'settings.json'), 'utf8')).fullSpeed; // a game runs, and RemAI makes room
-      assert.ok(!on()); game('70,9000,16376'); await say('during a game'); assert.ok(on(), 'it keeps off the card'); game('5,9000,16376'); await say('in its menu'); assert.ok(on(), 'a quiet moment changes nothing');
-      await page.hover('#full-speed'); await until(() => /slows down while a game/.test(document.querySelector('#tip').textContent)); await h.shot('86-full-speed'); await page.click('#full-speed .switch'); await until(() => document.querySelector('#full-speed .switch').ariaChecked === 'true'); assert.equal(kept(), true);
-      game('70,9000,16376'); await say('at full speed'); assert.ok(!on(), 'the switch goes before the game'); await page.click('#full-speed .switch'); await until(() => document.querySelector('#full-speed .switch').ariaChecked === 'false'); await say('slow again'); assert.ok(on());
-      game('5,1500,16376'); for (let i = 0; i < 3; i++) await say('the game is over'); assert.ok(!on(), 'then it uses the card again'); h.step('it leaves the graphics card to a game, unless Full speed is on'); }
+    { const off = () => last().options.num_gpu === 0 && last().options.use_mmap, kept = () => JSON.parse(fs.readFileSync(path.join(h.data, 'settings.json'), 'utf8')).fullSpeed, turn = async to => { await page.click('#full-speed .switch'); await until(to => document.querySelector('#full-speed .switch').ariaChecked === to, String(to)); };
+      assert.ok(!off(), 'at first the card is used'); await turn(false); assert.equal(kept(), false); await page.hover('#full-speed'); await until(() => /SSD for the rest, so any model runs/.test(document.querySelector('#tip').textContent)); await h.shot('86-full-speed'); await say('slowly'); assert.ok(off(), 'it keeps off the card'); await say('again'); assert.ok(off());
+      await turn(true); await say('at full speed'); assert.ok(!off() && last().options.use_mmap === undefined); h.step('Full speed uses the graphics card, and without it models keep off it'); }
 
     await page.locator('#list .project').click({ button: 'right' }); const lines = () => page.$$eval('#ctx button', l => l.map(b => { const r = document.createRange(); r.selectNodeContents(b); return Math.max(...[...r.getClientRects()].map(x => x.bottom)) - Math.min(...[...r.getClientRects()].map(x => x.top)) < 30 && b.scrollWidth <= b.clientWidth; }));
     assert.deepEqual(await lines(), [true]); await h.shot('81-menu'); await page.click('#ctx button'); assert.match(await page.textContent('#ctx'), /Jobs are kept/); assert.deepEqual(await lines(), [true]); await page.keyboard.press('Escape');

@@ -109,7 +109,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 
 - **Find, download and remove** models from ollama.com and from Hugging Face, uncensored ones included, with the size and whether it fits this PC. One from Hugging Face is tested for chat and tools, and jobs use it only when it passed.
 - **First steps**: when Ollama or a model is missing, the start page shows what to do, with models that fit your card.
-- **Full speed**, a switch at the bottom of the side bar for the whole app. Off, RemAI works as usual and keeps off the graphics card while a game or other graphics work uses it: models then run on a few threads with the lowest priority, much more slowly, and a smaller one is taken when memory is short. On, it uses most of the card, which is best overnight.
+- **Full speed**, a switch at the bottom of the side bar for the whole app. On, models use the graphics card as well as they can, so games run badly. That is best overnight. Off, they keep off it: they run on a few threads of the processor behind everything else, use the memory that is free, and read the rest from the SSD. So any model runs, whatever its size, only slowly.
 - **More of a model on the card**: RemAI tries how many layers of a big model go on the card before it gets slower, and uses that from then on. When something else needs the card, such as a game or the Unreal editor, it gives layers back.
 - **Reads faster**: a model that does not fit whole reads in larger pieces and guesses fewer words ahead, which made Qwen 4 write about a third faster on an RTX 4080 SUPER.
 - **Memory that fits the work**: a model keeps 16,384 tokens in mind. Goals, jobs that think, and jobs whose files need it get 32,768. Claude can ask for another size (`memory`).
@@ -133,7 +133,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 
 - When another program holds most of the card, a big model works mostly on the processor, two to four times slower.
 - The best split of a model holds for the sizes of memory it was tried with. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
-- Whether a game runs is a guess: other programs hold 3.5 GB of the card and it is at least 30% busy. An answer that is being written when the game starts is finished first. Beside a game a big model can take many minutes to read a long text, and it needs a card of NVIDIA to be noticed.
+- With Full speed off models are slow, also when no game runs. Measured on a Ryzen 7 7800X3D with 64 GB: a 37 GB model with experts wrote 5 tokens a second with 10 GB of memory to use and one in two seconds with 3 GB, and a 19 GB model without them wrote about one a second. A long text can take many minutes to read, and RemAI waits up to an hour for a word. An answer that is being written when the switch is turned is finished first.
 - The speed in the lists is that of the last ten answers, and starts anew after a fitting. The speed the fitting shows is for writing code; plain text can be a third slower.
 
 **Checks and changes**

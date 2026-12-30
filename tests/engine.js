@@ -45,7 +45,7 @@ server.listen(0, '127.0.0.1', async () => {
   Object.assign(chats, { odds: false, stays: '60s', context: 8192 }); await say({}); assert.deepEqual([sent.at(-1).options.num_ctx, sent.at(-1).logprobs, sent.at(-1).top_logprobs, sent.at(-1).keep_alive], [8192, undefined, undefined, '60s']); Object.assign(chats, { odds: true, stays: undefined, context: null });
   store.settings({ tuning: {} }); sent.length = 0; gone = 0;
   { // The card is given back when a game needs it, and only then.
-    const { Idle } = require('../lib/idle'); let card = { load: 90, used: 0.95 }, busy = false; const gone = [], i = new Idle({ ollama: { loaded: async () => ['mine', 'other'], unload: async l => gone.push(...l) }, working: async () => busy, mine: () => ['mine'], read: async () => card });
+    const { Idle } = require('../lib/idle'); let card = { load: 90, used: 0.95 }, busy = false; const gone = [], i = new Idle({ ollama: { running: async () => [{ name: 'mine' }, { name: 'other' }], unload: async l => gone.push(...l) }, working: async () => busy, mine: () => ['mine'], read: async () => card });
     await i.look(); assert.equal(gone.length, 0); busy = true; await i.look(); busy = false; await i.look(); assert.equal(gone.length, 0, 'work in between starts the count again'); await i.look(); assert.deepEqual(gone, ['mine']);
     for (card of [null, { load: 5, used: 1 }, { load: 99, used: 0.3 }]) { await i.look(); await i.look(); await i.look(); } assert.equal(gone.length, 1);
   }

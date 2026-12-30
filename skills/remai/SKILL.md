@@ -52,7 +52,7 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
 
 ## The rest of the sidebar
 
-- **Full speed**: a switch for the whole app, at the bottom. Off, which is usual, RemAI slows down and keeps off the graphics card while a game or other graphics work uses it. On, it uses most of the card, so games run badly. That is best overnight.
+- **Full speed**: a switch for the whole app, at the bottom. On, models use the graphics card, so games run badly. That is best overnight. Off, they keep off it and run from the processor, free memory and the SSD: any model runs, but much more slowly, so give small jobs then and expect to wait.
 - **Work from Claude**: all jobs, how they went, and how many tokens they saved.
 - **Queue**: what waits, in which order, pause, work at set times such as every night with a switch for each, and under Settings the messages from Windows. One job runs at a time, and chats go first.
 - **Connectors and skills**: connectors are MCP servers that give models tools from other apps and services. Skills are instructions for certain tasks, in the same format as Claude's. The user always says yes before one is added.
@@ -67,7 +67,7 @@ The button with the pulse at the top shows what goes on behind the scenes: speed
 ## Limits
 
 - Local models are smaller than the ones in the cloud. They make mistakes and sound sure. What matters has to be checked.
-- One model at a time fits on most cards. A model larger than the memory of the card is slow, and much slower beside a game. The chat says which program holds the card when a first word takes long.
+- One model at a time fits on most cards. A model larger than the memory of the card is slow, and much slower with Full speed off. The chat says which program holds the card when a first word takes long.
 - In a chat a model keeps about 16,000 tokens in mind, unless its settings say more. In long chats the earlier part is summed up.
 - RemAI makes no pictures, sound or video by itself. A connector can add that.
 - Scripts that come with a skill are never run.

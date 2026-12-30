@@ -24,7 +24,7 @@ function Waiting({ m, kind, status }: { m: Message; kind?: string; status?: stri
   const ready = useApp(s => s.models.find(x => x.name === m.model)?.loaded);
   // Thinking and running tools show their own light, and a question waits for the reader.
   const hidden = /^(thinking|writing)$/.test(kind || '') || (kind === 'tool' && /asking|running/.test(status || ''));
-  const slow = m.crowd?.easy ? `. It goes slowly, to leave the graphics card to ${namesOf(m.crowd.names)}` : m.crowd ? `. It is slow, because ${namesOf(m.crowd.names)} ${m.crowd.names.length > 1 ? 'hold' : 'holds'} ${m.crowd.gb} GB of the graphics card` : '';
+  const slow = m.crowd?.easy ? '. It goes slowly, because Full speed is off' : m.crowd ? `. It is slow, because ${namesOf(m.crowd.names)} ${m.crowd.names.length > 1 ? 'hold' : 'holds'} ${m.crowd.gb} GB of the graphics card` : '';
   return (
     <WaitLine as="div" hidden={hidden} time={kind === 'text' ? '' : running(m)}>
       {m.waiting ? 'Waiting for a job from Claude to finish' : kind === 'text' ? '' : `${ready ? 'Reading' : `Loading ${m.model}`}${slow}`}
