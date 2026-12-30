@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Answers, Button, Dropdown, IconButton, SettingRow, Toggle, Usage, WaitLine, type ButtonProps, type IconName } from '../../components';
 import { remai } from '../../state/api';
 import { change, planName, refreshUse } from '../../state/claude';
-import { clockOf, when } from '../../state/format';
+import { clearError, clockOf, when } from '../../state/format';
 import { useApp } from '../../state/store';
 import type { Project } from '../../state/types';
 import { connectClaude, setClaude } from '../../state/work';
@@ -81,12 +81,12 @@ export function ConnectCard({ p }: { p: Project }) {
 /** Whether the two can reach each other, found out without asking Claude anything. */
 export function TestLink({ p }: { p: Project }) {
   const [found, setFound] = useState<{ name: string; ok: boolean | null; why: string }[] | null>(null), [problem, setProblem] = useState('');
-  const run = async () => { setProblem(''); try { setFound(await remai.testLink(p.id)); } catch (e) { setProblem(String((e as Error).message || e)); } };
+  const run = async () => { setProblem(''); try { setFound(await remai.testLink(p.id)); } catch (e) { setProblem(clearError(e)); } };
   const bad = found?.filter(f => f.ok === false).length;
   return (
     <SettingRow className="test-link" name={!found ? 'Test the link' : bad ? `${bad} of ${found.length} checks did not pass` : 'Claude and RemAI reach each other'}
       about={[
-        !found && 'Looks whether Claude can start RemAI in this folder and whether RemAI can read what Claude keeps. It asks Claude nothing, so it costs no tokens.',
+        !found && <small key="what">Looks whether Claude can start RemAI in this folder and whether RemAI can read what Claude keeps. It asks Claude nothing, so it costs no tokens.</small>,
         ...(found || []).map(f => <small key={f.name} className={f.ok === false ? 'bad' : undefined}>{`${f.ok ? 'Works' : f.ok === false ? 'Does not work' : 'Not known'}: ${f.name}. ${f.why}`}</small>),
         problem && <small key="problem" className="bad">{problem}</small>
       ].filter(Boolean)}>

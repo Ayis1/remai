@@ -629,3 +629,4 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .speeds dt { display: flex; align-items: center; gap: var(--space-3); height: 1.5em; font-weight: var(--weight-medium); } .speeds dd { margin: 0; color: var(--soft); }
 .speeds .later { margin: 0 0 var(--space-6); color: var(--soft); font-size: var(--size-m); }
 .speeds footer { padding-top: var(--space-6); border-top: 1px solid var(--line); }
+.test-link small { display: block; }

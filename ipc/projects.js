@@ -172,7 +172,7 @@ module.exports = (handle, x) => {
   handle('testLink', id => {
     const p = projects.list().find(p => p.id === id);
     if (!p) throw new Error('This project was removed.');
-    return require('./lib/linktest').test(projects, p);
+    return require('../lib/linktest').test(projects, p);
   });
   handle('linkDesktop', on => desktop.link(bridge(), !!on));
   handle('claudeUse', () => claude.state());

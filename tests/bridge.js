@@ -328,6 +328,10 @@ server.listen(0, '127.0.0.1', () => {
     await h.shot('32-project-work');
     await page.click('.to-settings');
     await h.shot('32-project-settings');
+    await page.click('.test-link button');
+    await until(() => /Test again/.test(document.querySelector('.test-link')?.textContent || ''));
+    assert.ok(!/Cannot find module|Error invoking/.test(await page.textContent('.test-link')));
+    await h.shot('32-link-tested');
     await page.click('summary >> text=Models');
     await until(() => /Default \(tool:1b\)/.test(document.querySelector('.models .picks')?.textContent || ''));
     await page.locator('.models .picks select').nth(1).selectOption('code:2b');
