@@ -73,7 +73,18 @@ const { head, version } = require('../lib/version');
   assert.match(head(path.join(__dirname, '..')), /^[0-9a-f]{7}$/);
   assert.equal(version(), head(path.join(__dirname, '..')));
   assert.equal(head(home), '');
-  console.log('ok - the version is the commit of the folder\nall passed');
+  console.log('ok - the version is the commit of the folder');
+
+  // Claude Code keeps a git worktree under its repository, so a worktree is connected when the repository is.
+  const repo = path.join(home, 'repo'),
+    tree = path.join(repo, 'copy');
+  fs.mkdirSync(tree, { recursive: true });
+  fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${repo.replaceAll('\\', '/')}/.git/worktrees/copy\n`);
+  const setup = { projects: { [repo.replaceAll('\\', '/')]: { mcpServers: { remai: { command: 'node' } } } } };
+  const ps = new Projects(process.env.REMAI_DATA);
+  assert.equal(ps.linked(tree, setup), true);
+  assert.equal(ps.linked(folder, setup), false);
+  console.log('ok - a worktree is connected when its repository is\nall passed');
 })().catch(e => {
   console.error('FAILED', e);
   process.exit(1);
