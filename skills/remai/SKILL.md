@@ -42,7 +42,7 @@ A project is a folder on the PC. The plus next to Projects in the sidebar adds o
 - **Ask Claude**: a chat in which Claude answers.
 - **Connect Claude**: lets Claude Code hand over work in this folder, and hear the user when they name Claude in a chat here. It goes away once it is done.
 - **Work**: the chats in it, and jobs by thread, with every changed line, and buttons to keep or undo each part.
-- **Settings**, a button at the top right of the page: what Claude does here, which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there. **Suggest** at the top of the project settings lets a model read the documents and propose such rules and checks, and the user picks what is kept.
+- **Settings**, a button at the top right of the page: what Claude does here, which model does which work, whether files may be changed, which commands may run, the checks, the formatter, and rules that every local model follows there. **Test the link** there looks whether Claude can reach RemAI in this folder and says what is missing, without asking Claude anything. **Suggest** at the top of the project settings lets a model read the documents and propose such rules and checks, and the user picks what is kept.
 
 **Start or schedule work** on the page of a project hands over a change, a question or a review of what is new, once or again and again on chosen days at a chosen time. **Get work from Claude** there asks the user's own Claude for a task, on a timer or once, lets a local model do it, and Claude says when it is done. For a change, a local model works by itself in a separate copy where possible, for hours if needed, and puts the result into the folder when it is finished. The model can also offer that in a chat, with `start_work`.
 
@@ -61,6 +61,8 @@ Local models never commit or push by themselves in a chat. Changes stay in the f
   - Pictures a connector returns show up in the chat below the step. Files it saves go to `Documents\RemAI\<name of the connector>`, with a button that opens the folder.
 
 The window for models opens with **Models** at the bottom left, or with the button next to a model in the list under the message box. It has models from ollama.com and Hugging Face, whether one fits on the card, settings for each, and which model does everyday jobs, coding and reviews. **Claude** stands there too: installing Claude Code, signing in, and how much of the plan is used.
+
+The name RemAI at the top left shows on hover which version this is.
 
 The button with the pulse at the top shows what goes on behind the scenes: speed, tokens, the odds of every word, and everything that was sent.
 

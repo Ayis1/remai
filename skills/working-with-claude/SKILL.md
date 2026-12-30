@@ -12,7 +12,7 @@ Claude is a stronger model in the cloud, and the user pays for it in tokens. Rem
 Claude gets RemAI as a connector. On the page of a project, "Connect Claude" sets that up. A session that was open before has to be started again once. Claude can then:
 
 - hand over reading and summing up, reviews, a search in the project or on the web, exact edits, or a goal that a test can judge
-- follow, correct and stop those jobs, and say how good they were. A command that needs a yes gets it only from the user, never from Claude
+- follow, correct and stop those jobs, and say with its next job what it did with the last result. A command that needs a yes gets it only from the user, never from Claude
 - write the rules that local models follow in a project
 - leave a **handover** in a project: where the work stands and what comes next. Every chat in that project starts from it
 
