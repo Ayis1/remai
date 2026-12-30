@@ -621,7 +621,7 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .advice .rule small { display: block; margin-top: var(--space-1); color: var(--soft); font-size: var(--size-s); }
 .advice .rule .switch { flex: none; }
 .advice .answers { margin-top: var(--space-7); }
-#speed .now { color: var(--soft); font-size: var(--size-s); }
+#speed .set { color: var(--soft); font-size: var(--size-s); }
 #ctx:has(.speeds) { width: 372px; padding: var(--space-7); }
 .speeds { white-space: normal; line-height: var(--lead); }
 .speeds header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-5); } .speeds header b { font-size: var(--size-2xl); font-weight: var(--weight-medium); letter-spacing: var(--close); } .speeds header span { color: var(--soft); }

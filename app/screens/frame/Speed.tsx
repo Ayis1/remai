@@ -30,7 +30,7 @@ function Speeds() {
       <header><b>{now.name}</b><span>{now.pace}</span></header>
       <Steps label="Speed of the models" now={now.id} onPick={keep} ends={['Slower', 'Faster']} options={SPEEDS.map(s => [s.id, s.name, pace[s.id] ? perSecond(pace[s.id]!) : ''])} />
       <dl><dt><Icon name="bolt" />Models</dt><dd>{now.models}</dd><dt><Icon name="cpu" />Your PC</dt><dd>{now.pc}</dd></dl>
-      {busy && <p className="later">An answer is being written now. It finishes this step as it is. Another speed counts from its next step, or from your next message.</p>}
+      {busy && <p className="later">The answer being written changes speed at its next step. If it has none left, your next message does.</p>}
       <footer>
         <small>{model ? `Where ${model} runs` : 'Choose a model to see where it runs'}</small>
         <Shares label={`${model || 'A model'} at ${now.name}`} parts={[['Graphics card', p?.card || 0], ['Memory', p?.memory || 0], ['SSD', p?.disk || 0]]} say={gb} />
@@ -44,7 +44,7 @@ export function SpeedRow() {
   return (
     <button type="button" id="speed" className="row" aria-haspopup="dialog" aria-expanded={open} title="How fast models run, and how much of your PC they take"
       onClick={e => { e.stopPropagation(); openMenu(e.currentTarget, 'speed', <Speeds />); }}>
-      <Gauge at={SPEEDS.indexOf(now) + 1} of={SPEEDS.length} /><span className="grow">Speed</span><span className="now">{now.name}</span>
+      <Gauge at={SPEEDS.indexOf(now) + 1} of={SPEEDS.length} /><span className="grow">Speed</span><span className="set">{now.name}</span>
     </button>
   );
 }
