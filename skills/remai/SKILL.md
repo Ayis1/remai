@@ -21,7 +21,7 @@ In the message box:
 - **Plus**, on the left, opens two things.
   - **Add files or pictures**. Only some models can see pictures.
   - **Make a plan first**: the model looks and writes a plan, and changes nothing until the user presses Go ahead. It works with and without a project.
-- **The name of the model**, on the right, switches the model. At the top of its menu stands how much the model thinks before it answers, for those that can. The menu also leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
+- **The name of the model**, on the right, switches the model. It is loaded by the next message, not before. At the top of its menu stands how much the model thinks before it answers, for those that can. The menu also leads to the settings of each and to more models. **Claude** stands in the same list: then the user's own Claude Code answers, on their Claude plan, and the chat leaves this PC.
 
 The model searches the web by itself when a question needs it. There is no button for that. It can be switched off under Connectors and skills.
 

@@ -111,11 +111,6 @@ const own: Record<string, (e: any) => void> = {
   fit: () => { lookAtFits(); },
   probed: () => { lookAtProbes(); },
   pull: e => set({ pull: e }),
-  loading: e => {
-    set(s => ({ loading: e.on ? { model: e.model, since: Date.now() } : s.loading?.model === e.model ? null : s.loading }));
-    if (e.problem) notice(`${e.model} could not be loaded. ${e.problem}`);
-    refreshModels();
-  },
   connectors: () => { loadExtras(); },
   net: netEvent,
   line: e => { const m = liveMessage(e.id); if (m) { m.waiting = e.waiting; if (!e.waiting) m.at = Date.now(); paint(); } },

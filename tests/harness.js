@@ -1,4 +1,5 @@
 // Shared by both tests: starts the app in a throwaway data folder.
+const PATIENCE = process.env.CI ? 30000 : 8000; // ms; the machines of GitHub stand still for seconds now and then
 const { _electron } = require('playwright-core');
 const fs = require('fs');
 const os = require('os');
@@ -23,7 +24,7 @@ function harness(extraEnv = {}) {
     page.setDefaultTimeout(10000); await page.waitForLoadState('load');
     page.on('pageerror', e => h.problems.push(e.message));
     page.on('console', m => m.type() === 'error' && h.problems.push(m.text()));
-    h.until = (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+    h.until = (fn, arg, timeout = PATIENCE) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
     h.finished = timeout => h.until(() => !document.querySelector('#send.stop') && document.querySelector('.reply:last-child:not(.live)'), null, timeout);
     h.ask = async text => { if (!await page.locator('#input').isVisible()) await page.click('#new'); const n = await page.locator('.reply').count(); await page.fill('#input', text); await page.keyboard.press('Enter'); await h.until(n => document.querySelectorAll('.reply').length > n, n); };
     h.stats = async () => { if (await page.locator('#panel').isHidden()) await page.keyboard.press('Control+i'); await page.waitForSelector('#panel:not([hidden])'); }; // closed until it is opened, chat by chat

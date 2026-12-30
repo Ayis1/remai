@@ -87,7 +87,8 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 - **Everything visible**: the thinking, the odds of every token, the speed and the exact request. While a model writes code for a tool, you see the lines as they come.
 - **About a project**: pick one in the message box, or press + next to its name. The model reads and changes that project only. It can start a goal too, with your yes.
 - **Files and pictures**: pick, drop or paste them. A file is sent whole, and RemAI says so when it is more than the model can keep in mind.
-- **How much it thinks**: in the menu of the model, with the levels it has, remembered for each.
+- **A model loads with the first message to it**, not when it is picked, so that you can look around.
+- **How much it thinks**: at the top of the menu of the model, with the levels it has, remembered for each.
 - **A plan first**, from the plus in the message box: the model looks around and proposes, and has no tool that could change something until you say go ahead.
 - **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.

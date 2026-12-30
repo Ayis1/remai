@@ -45,7 +45,6 @@ const START = {
   /* ---------- Models ---------- */
   models: [] as Model[],
   pull: null as any,
-  loading: null as null | { model: string; since: number },
   pace: {} as Record<string, number>,
   totals: {} as Record<string, any>,
   fits: null as any,

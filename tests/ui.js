@@ -131,17 +131,16 @@ server.listen(0, '127.0.0.1', () => {
     // Switching
     await h.model(2);
     assert.equal(await page.textContent('#model-name'), 'beta:2b');
-    await page.waitForSelector('#ready.loading'); await page.waitForSelector('#ready.on');
-    assert.deepEqual([...loaded], ['beta:2b'], 'the old model made room');
+    await wait(700); assert.deepEqual([...loaded], ['alpha:1b'], 'to pick one loads nothing');
     await ask('and now');
-    await finished();
+    await finished(); await page.waitForSelector('#ready.on');
+    assert.deepEqual([...loaded], ['beta:2b'], 'the old model made room');
     assert.equal(calls.findLast(c => c[0] === '/api/chat')[1].messages.length, 4, 'the new model gets the whole chat, after what RemAI says about itself');
     assert.match(await text('.switched'), /Switched to beta:2b/);
     step('switch model inside a chat');
 
     await h.model(3); await h.model(1); await h.model(3); await h.model(1);
-    await page.waitForSelector('#ready.on'); await wait(1200);
-    assert.deepEqual([...loaded], ['alpha:1b'], 'only the last pick stays loaded');
+    await wait(700); assert.deepEqual([...loaded], ['beta:2b'], 'nothing is loaded or let go');
     step('rapid switching');
 
     await page.click('#new');

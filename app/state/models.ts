@@ -29,9 +29,8 @@ export function settleChoice() {
   if (talkId(s) && !atProject(s)?.talks?.some(t => t.id === talkId(s))) set({ model: usual(s) });
   if (s.project && s.project !== true && !projectName(s.project)) set({ project: '' });
 }
+/** Only the choice. The model is loaded by the next message to it. */
 export const pick = (name: string) => {
-  const s = get();
-  if (name !== s.model || !s.models.find(m => m.name === name)?.loaded) remai.prepare(name);
   set({ model: name, modelsOpen: false, notice: null });
   remai.settings({ model: name });
 };

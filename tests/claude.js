@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { writeJson } = require('../lib/files');
 const assert = require('assert');
 
 let script = [], bodies = [], thinks = false;
@@ -18,7 +19,7 @@ const server = http.createServer(async (req, res) => {
   res.write(JSON.stringify({ message: { role: 'assistant', content: now.say || '', ...(now.use ? { tool_calls: [{ function: { name: now.use[0], arguments: now.use[1] } }] } : {}) }, done: false }) + '\n'); res.end(JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3, eval_duration: 1e7 }) + '\n');
 });
 server.listen(0, '127.0.0.1', async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), data = path.join(dir, 'data'), at = f => path.join(home, f), write = (f, o) => fs.writeFileSync(f, JSON.stringify(o));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))), home = path.join(dir, 'game'), data = path.join(dir, 'data'), at = f => path.join(home, f), write = writeJson; // whole at once, because it is read at any time
   fs.writeFileSync(path.join(dir, 'card.json'), '{"load":3,"used":0.1}');
   fs.mkdirSync(path.join(home, 'test'), { recursive: true }); fs.mkdirSync(data); const fresh = () => { fs.writeFileSync(at('sum.js'), 'exports.sum = 0;\n'); }; fresh(); fs.writeFileSync(at('test/sum.js'), "if (require('../sum').sum !== 3) { console.log('WRONG SUM'); process.exit(3); }\n");
   write(path.join(data, 'shared.json'), { folders: [home] }); write(path.join(data, 'settings.json'), { model: 'tool:1b' });

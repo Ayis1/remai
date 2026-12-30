@@ -126,8 +126,8 @@ function Chosen() {
   </>;
 }
 function ModelButton() {
-  const s = usePick('model', 'models', 'loading', 'modelsOpen', 'projects', 'think', 'levels', 'defaults'), m = thinker(), level = m?.thinking ? levelOf(m) : '', state = s.loading?.model === s.model ? 'loading' : s.models.find(m => m.name === s.model)?.loaded ? 'on' : '';
-  const words = { loading: 'Loading into memory', on: 'In memory, ready', '': 'Loads with your next message' }[state];
+  const s = usePick('model', 'models', 'modelsOpen', 'projects', 'think', 'levels', 'defaults'), m = thinker(), level = m?.thinking ? levelOf(m) : '', state = s.models.find(m => m.name === s.model)?.loaded ? 'on' : '';
+  const words = { on: 'In memory, ready', '': 'Loads with your next message' }[state];
   return (
     <button id="model" className="chip" aria-haspopup="true" aria-expanded={s.modelsOpen} title="The model, and how much it thinks"
       onClick={e => { e.stopPropagation(); if (s.modelsOpen) set({ modelsOpen: false }); else { openModels(); loadProjects(); } }}>

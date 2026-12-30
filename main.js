@@ -288,7 +288,6 @@ app.whenReady().then(() => {
   });
   handle('removeFolder', f => shared.setFolders(shared.folders().filter(x => x !== f)));
   handle('openNotes', () => shell.openPath(shared.notes));
-  handle('prepare', model => chats.prepare(model));
   handle('picture', file => { const d = pictures.load(store.root, String(file)); return d && 'data:image/jpeg;base64,' + d; });
   // Something the user put into a message: a picture is made smaller, and a text is read as it is.
   handle('attach', async (name, bytes) => {

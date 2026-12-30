@@ -94,13 +94,12 @@ function AboutModel({ model, d }: { model: string; d: any }) {
 }
 export function Stats({ live }: { live: boolean }) {
   // The machine speaks every second, so the times below go on with it.
-  const { chat, id, list, trace, traceTick, replyId, loading, details, detailsOf, machine } = usePick('chat', 'id', 'list', 'trace', 'traceTick', 'replyId', 'loading', 'details', 'detailsOf', 'machine');
+  const { chat, id, list, trace, traceTick, replyId, details, detailsOf, machine } = usePick('chat', 'id', 'list', 'trace', 'traceTick', 'replyId', 'details', 'detailsOf', 'machine');
   const msg = chat?.messages.find(m => m.id && m.id === replyId), model = modelShown(), job = list.find(c => c.id === id)?.job, d = detailsOf === model && details;
   const m = useMemo(() => (trace ? measure(trace, live ? Date.now() - trace.startedAt : undefined) : null), [trace, traceTick, live && machine]);
   const replies = chat?.messages.filter(x => x.stats) || [], sum = (k: string) => replies.reduce((n, x) => n + (x.stats![k] || 0), 0);
   return <>
     {model && <Section title={model}><Quiet>{live ? 'Is writing this reply now.' : job && active(job) ? (msg ? 'Is working on this job.' : 'Will do this job. It is waiting for its turn.') : 'Wrote this reply.'}</Quiet></Section>}
-    {loading && loading.model === model && <Section title="Loading"><Quiet>{loading.model} is moving into memory: {fmt.s(Date.now() - loading.since)}</Quiet></Section>}
     {m ? <ReplyStats m={m} live={live} /> : <Section title="This reply"><Quiet>{msg ? 'There are no stats for this reply.' : 'Its numbers show up live when the model starts.'}</Quiet></Section>}
     <ThisPc />
     {d && model && <AboutModel model={model} d={d} />}
