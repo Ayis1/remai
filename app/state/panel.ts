@@ -36,6 +36,7 @@ export async function inspect(message?: Message) {
   if (id) {
     const trace = await remai.trace(id);
     if (get().replyId !== id) return;
+    if (trace) for (const e of missed(id)) addTokens(trace, e);
     set(s => ({ trace, traceTick: s.traceTick + 1 }));
   }
   if (modelShown() !== get().detailsOf) loadDetails();
@@ -62,6 +63,14 @@ export function netEvent(e: any) {
 }
 
 /* ---------- Events ---------- */
+// A reply that is being written is fetched as it is at one moment, while its next pieces are on their way already.
+// So the last pieces are kept, and each says how much there was with it. What is known already is not added twice.
+const KEEP = 300, pieces: any[] = [];
+export function keepPiece(e: any) { pieces.push(e); if (pieces.length > KEEP) pieces.shift(); }
+export const missed = (reply: string) => pieces.filter(e => e.reply === reply);
+function addTokens(trace: any, e: any) {
+  if (e.type === 'delta' && e.total > trace.tokens.length) trace.tokens.push(...e.tokens.slice(-(e.total - trace.tokens.length)));
+}
 const grown = () => set(s => ({ traceTick: s.traceTick + 1 }));
 let queued = false, checked = 0;
 export function panelEvent(e: any) {
@@ -78,7 +87,7 @@ export function panelEvent(e: any) {
     grown();
   }
   if (e.type === 'delta') {
-    trace.tokens.push(...e.tokens);
+    addTokens(trace, e);
     if (!queued) { queued = true; setTimeout(() => { queued = false; grown(); }, 120); }
   }
   if (e.type === 'done') { Object.assign(trace, { final: e.final, endedMs: e.endedMs, toolMs: e.toolMs }); grown(); }

@@ -5,10 +5,10 @@ import { attached, filled, setHeld } from './compose';
 import { loadExtras } from './extras';
 import { clearError } from './format';
 import { talkOf, talkId, options, pickTalk, refreshModels, loadPace, lookAtFits, lookAtProbes, settleChoice, focusInput } from './models';
-import { inspect, loadDetails, loadNetwork, netEvent, panelEvent } from './panel';
+import { inspect, keepPiece, loadDetails, loadNetwork, missed, netEvent, panelEvent } from './panel';
 import { get, liveMessage, paint, same, set, withItem, type State } from './store';
 import { stageEvent, stageFor, stageStays } from './stage';
-import type { About, Chat } from './types';
+import type { About, Chat, Message } from './types';
 import { loadAdvice, loadProjects, loadQueue, projectName } from './work';
 
 const drafts = new Map<string | null, string>();
@@ -19,6 +19,8 @@ export const notice = (text: string, again?: () => void) => set({ notice: text ?
 
 /** Puts a chat on screen, or shows it anew after it changed. at: where in it one stands then. */
 export function show(chat: Chat | null, more: Partial<State> = {}, at: State['shown']['at'] = 'bottom') {
+  const last = chat?.messages.at(-1);
+  if (last?.id && last.role === 'assistant' && !last.stats) for (const e of missed(last.id)) if (e.type === 'delta' && !e.call) addPiece(last, e); // what came while it was fetched
   set({ ...more, chat, shown: { n: get().shown.n + 1, at } });
   document.title = chat ? `${chat.title} - RemAI` : 'RemAI';
   inspect(chat?.messages.findLast(m => m.role === 'assistant'));
@@ -121,18 +123,21 @@ const own: Record<string, (e: any) => void> = {
   search: e => set(s => ({ extras: s.extras && { ...s.extras, search: e.status } })),
   outside: outsideChange
 };
+/** Adds a piece to a reply that is being written, unless it holds it already. */
+function addPiece(m: Message, e: any) {
+  if (e.type === 'step') { m.parts![e.index] = e.part; if (e.content != null) m.content = e.content; delete m.writing; return; }
+  if ((e.text || e.thinking) && e.size <= m.content.length + (m.thinking || '').length) return;
+  if (e.thinking) writePart(m, 'thinking', e.thinking, e.count, e.at);
+  if (e.text) writePart(m, 'text', e.text, e.count, e.at);
+  if (e.call) m.writing = (m.writing || '') + e.call;
+}
 export const listen = () => remai.onEvent(e => {
   if (own[e.type]) return own[e.type](e);
   if (e.type === 'step') set(s => ({ asking: withItem(s.asking, e.id, e.part.status === 'asking') }));
+  if (e.type === 'delta' || e.type === 'step') keepPiece(e);
   panelEvent(e);
   const m = liveMessage(e.id);
-  if (e.type === 'delta' && m) {
-    if (e.thinking) writePart(m, 'thinking', e.thinking, e.count, e.at);
-    if (e.text) writePart(m, 'text', e.text, e.count, e.at);
-    if (e.call) m.writing = (m.writing || '') + e.call;
-    paint();
-  }
-  if (e.type === 'step' && m) { m.parts![e.index] = e.part; delete m.writing; paint(); }
+  if ((e.type === 'delta' || e.type === 'step') && m) { addPiece(m, e); paint(); }
   if (e.type === 'done') {
     set(s => {
       const chat = s.chat && s.id === e.id ? { ...s.chat, messages: [...s.chat.messages.slice(0, -1), e.reply], ...(e.claude ? { claude: e.claude } : {}) } : s.chat;
