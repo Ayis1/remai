@@ -23,6 +23,7 @@ What the tests cover, where the name does not say it:
 
 **The interface**, in `app/`, is React and TypeScript. Vite builds it into `out/`, which the window opens. The rest of RemAI is plain JavaScript that runs as it is.
 
+- `app/Safe.tsx`: what cannot be drawn is left out, one reply or the whole window, and written to `errors.txt` in the data folder.
 - `app/tokens.css`: every colour, letter size, gap, corner and speed, each a plain value with a name. A token never uses another token.
 - `app/components/`, `app/components.css`: every part that is used more than once, such as buttons, fields, switches, cards and windows, put together from the tokens. `npm run storybook` shows all of them in every state, light and dark. The stories are in `stories/`. Look there before you make something new.
 - `app/state/`: what the interface knows, in one store (`store.ts`), and what can be done with it. A screen takes what it shows from the store, and never talks to another screen.
@@ -35,7 +36,7 @@ What the tests cover, where the name does not say it:
 - `lib/ollama.js`: the only file that talks to Ollama, at `http://127.0.0.1:11434`. Other programs can use the same address.
 - `lib/chats.js`: runs replies, records their traces, loads and unloads models. `lib/store.js`: saves everything, and sees what jobs save.
 - `lib/memory.js`: long work. `lib/circles.js`: notices circles. `lib/repair.js`: broken tool calls. `lib/about.js`: what every model is told about RemAI.
-- `lib/tuning.js`: settings per model, and the defaults for code. `lib/fit.js`: how much of a model goes on the card next to what other programs hold, kept in `fit.json`. `lib/idle.js`: gives the card back when a game needs it. `lib/room.js`: the four speeds. At Balanced (`shared`) `lib/fit.js` counts layers for half of the card. At Low (`quiet`) and Minimal (`whisper`) a second Ollama of RemAI's own on port 11435 runs the models without the card, with the file mapped instead of loaded, at the lowest priority for processor, memory and disk. It ends with the app. `lib/line.js`: whose turn it is on the card.
+- `lib/tuning.js`: settings per model, and the defaults for code. `lib/fit.js`: how much of a model goes on the card next to what other programs hold, kept in `fit.json`. `lib/idle.js`: gives the card back when a game needs it. `lib/room.js`: the four speeds. At Balanced (`shared`) `lib/fit.js` counts layers for half of the card. At Low (`quiet`) and Minimal (`whisper`) a second Ollama of RemAI's own on port 11435 runs the models without the card, with the file mapped instead of loaded, at the lowest priority for processor, memory and disk. It ends with the app. An answer keeps the speed it began with until its step is over. `lib/start.js`: starts a program that nobody sees, and that opens no windows for what it starts itself. `lib/line.js`: whose turn it is on the card.
 - `lib/catalog.js`, `lib/hugging.js`: the lists of models on ollama.com and Hugging Face. `lib/probe.js`: the test of a new model.
 - `lib/measure.js`: turns a trace into numbers. `lib/network.js`: records every request a reply causes. `lib/machine.js`: graphics card (`nvidia-smi`), processor and memory, only while the panel is open.
 - `lib/pictures.js`: pictures for the models, made smaller in the hidden browser. `lib/export.js`: a chat as Markdown or JSON.

@@ -10,7 +10,7 @@ const press = (fn: () => Promise<unknown>) => async () => { await fn(); lookAtFi
 export function Split({ model }: { model: string }) {
   const { fits, tuned, models, pc } = usePick('fits', 'tuned', 'models', 'pc');
   if (!fits) return <div className="split" />;
-  const memory = memoryOf(model, { tuned, fits }), r = fits.best[model]?.[memory], other = !r && fits.best[model], of = r?.total ? ` of its ${r.total}` : '', size = models.find(m => m.name === model)?.size;
+  const memory = memoryOf(model, { tuned, fits }), r = fits.best[model]?.[memory], other = !r && fits.best[model], of = r?.total ? ` of its ${r.total}` : '', size = models.find(m => m.name === model)?.size, half = r?.half;
   if (fits.now?.model === model) return <Fitting now={fits.now} />;
   let words: ReactNode;
   if (r?.fits) words = <p>All{r.total ? ` ${r.total}` : ''} layers fit on the graphics card, so this model already runs as fast as it can.</p>;
@@ -26,13 +26,14 @@ export function Split({ model }: { model: string }) {
   else {
     words = <>
       {other && <p>This model was fitted for a different memory size. Fit it again for {fmt.n(memory)} tokens.</p>}
-      <small>{size && roomFor(size, pc)[0] === 'good' ? 'A model is made of layers, and it runs fastest when all of them are on the graphics card. This one is small enough for that, so fitting it only helps if you give it much more memory.'
-        : 'A model is made of layers, and the more of them are on the graphics card, the faster it runs. Ollama leaves some room unused. RemAI can test how many layers really fit. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.'}</small>
+      <small>{size && roomFor(size, pc)[0] === 'good' ? 'A model is made of layers, and it runs fastest when all of them are on the graphics card. This one is small enough for that, so fitting it mostly shows how fast it is at each speed.'
+        : 'A model is made of layers, and the more of them are on the graphics card, the faster it runs. Ollama leaves some room unused. RemAI can test how many layers really fit, at Max and at Balanced, and measure the slower speeds. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.'}</small>
     </>;
   }
   return (
     <div className="split">
       <b>Layers on the graphics card</b>{words}
+      {half && <small>{`At Balanced, ${half.layers}${of} layers go on the card${half.speed ? `, at ${half.speed} tokens per second` : ''}.`}</small>}
       {fits.bad?.model === model && <p className="bad">{fits.bad.why}</p>}
       <Answers>
         <Button disabled={!!fits.now} onClick={press(() => remai.findFit(model))}>{r || other ? 'Fit again' : 'Fit to the card'}</Button>
@@ -52,10 +53,10 @@ function Fitting({ now }: { now: any }) {
   const part = now.part, share = now.share || 0;
   return (
     <div className="split">
-      <b>Layers on the graphics card</b><small>RemAI puts more and more layers on the card and measures the speed each time. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.</small>
+      <b>Layers on the graphics card</b><small>RemAI looks for the most layers that fit on the card, and measures the model at every speed. It takes a few minutes. Jobs wait until it is done, and a message of yours stops it.</small>
       <div className="fitting">
         <div className="far">
-          <span>{!part ? 'Not started yet' : `${part.of > 1 ? `Part ${part.at} of ${part.of}: ` : ''}${part.big ? 'big jobs' : 'chats and normal jobs'}, ${fmt.n(part.context)} tokens of memory`}</span>
+          <span>{!part ? 'Not started yet' : `${part.of > 1 ? `Part ${part.at} of ${part.of}: ` : ''}${part.speeds ? 'the slower speeds' : `${part.big ? 'big jobs' : 'chats and normal jobs'}, ${fmt.n(part.context)} tokens of memory`}`}</span>
           <b>{part ? `About ${Math.round(share * 100)}%` : ''}</b>
         </div>
         <Bar label="How far the fitting is" value={share} max={1} />

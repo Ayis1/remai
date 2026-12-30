@@ -395,7 +395,7 @@ class Jobs {
       if (c.job.doing) { c.beat = Date.now(); if (++tick % 5 === 0) this.store.save(c); return; } // a build has its own pace
       const said = live ? live.trace.tokens.length + (live.extra || 0) : -1;
       if (!live || live.waiting || said !== job.count) { job.count = said; job.since = Date.now(); }
-      else if (Date.now() - job.since > this.ollama.room.patience(STALL)) { job.stalled = true; this.chats.stop(c.id); }
+      else if (Date.now() - job.since > this.ollama.room.patience(STALL, !!live && live.trace.tokens.length <= (live.trace.rounds.at(-1) ?? 0))) { job.stalled = true; this.chats.stop(c.id); }
       if (this.ollama.room.low) c.job.slow = true; else delete c.job.slow;
       c.beat = Date.now(); tick++;
       // A job without tools hears a correction by starting its answer again.

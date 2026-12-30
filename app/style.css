@@ -627,4 +627,5 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .speeds header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-5); } .speeds header b { font-size: var(--size-2xl); font-weight: var(--weight-medium); letter-spacing: var(--close); } .speeds header span { color: var(--soft); }
 .speeds dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-6); min-height: 100px; align-content: start; margin: var(--space-7) 0; font-size: var(--size-m); }
 .speeds dt { display: flex; align-items: center; gap: var(--space-3); height: 1.5em; font-weight: var(--weight-medium); } .speeds dd { margin: 0; color: var(--soft); }
+.speeds .later { margin: 0 0 var(--space-6); color: var(--soft); font-size: var(--size-m); }
 .speeds footer { padding-top: var(--space-6); border-top: 1px solid var(--line); }

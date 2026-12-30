@@ -18,21 +18,23 @@ const SPEEDS: { id: Speed; name: string; pace: string; models: string; pc: strin
 ];
 /** Which step holds now. */
 export const speedOf = (d: Record<string, any>) => SPEEDS.find(s => s.id === (d.fullSpeed !== false ? 'full' : d.mode)) || SPEEDS[1];
+export const speedName = (id: string) => SPEEDS.find(s => s.id === id)?.name || id;
 const keep = async (id: Speed) => { const patch = id === 'full' ? { fullSpeed: true } : { fullSpeed: false, mode: id }; set(s => ({ defaults: { ...s.defaults, ...patch } })); await remai.settings(patch); };
 const perSecond = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} /s`;
 
 function Speeds() {
-  const now = useApp(s => speedOf(s.defaults)), model = useApp(s => s.model), [known, setKnown] = useState<Spread | null>(null), p = known?.places[now.id], pace = known?.pace || {};
+  const now = useApp(s => speedOf(s.defaults)), model = useApp(s => s.model), busy = useApp(s => s.busy.size > 0 || s.list.some(c => c.job?.state === 'running')), [known, setKnown] = useState<Spread | null>(null), p = known?.places[now.id], pace = known?.pace || {};
   useEffect(() => { let here = true; if (model) remai.spread(model).then((k: Spread | null) => { if (here) setKnown(k); }); return () => { here = false; }; }, [model]);
   return (
     <div className="speeds" onClick={e => e.stopPropagation()}>
       <header><b>{now.name}</b><span>{now.pace}</span></header>
       <Steps label="Speed of the models" now={now.id} onPick={keep} ends={['Slower', 'Faster']} options={SPEEDS.map(s => [s.id, s.name, pace[s.id] ? perSecond(pace[s.id]!) : ''])} />
       <dl><dt><Icon name="bolt" />Models</dt><dd>{now.models}</dd><dt><Icon name="cpu" />Your PC</dt><dd>{now.pc}</dd></dl>
+      {busy && <p className="later">An answer is being written now. It finishes this step as it is. Another speed counts from its next step, or from your next message.</p>}
       <footer>
         <small>{model ? `Where ${model} runs` : 'Choose a model to see where it runs'}</small>
         <Shares label={`${model || 'A model'} at ${now.name}`} parts={[['Graphics card', p?.card || 0], ['Memory', p?.memory || 0], ['SSD', p?.disk || 0]]} say={gb} />
-        <small>{Object.keys(pace).length ? '/s is tokens per second, from its last answer' : 'Its tokens per second show up after an answer'}</small>
+        {Object.keys(pace).length > 0 && <small>{pace[now.id] ? `${perSecond(pace[now.id]!).replace(' /s', '')} tokens per second in its last answer at ${now.name}` : '\u00a0'}</small>}
       </footer>
     </div>
   );

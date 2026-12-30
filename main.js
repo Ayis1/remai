@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
 const pictures = require('./lib/pictures');
-const { Ollama } = require('./lib/ollama');
+const { Ollama, HALF } = require('./lib/ollama');
 const { Chats } = require('./lib/chats');
 const { Line, held } = require('./lib/line');
 const { Machine, pc } = require('./lib/machine');
@@ -172,7 +172,9 @@ app.whenReady().then(() => {
   chats.held = () => !!fitting; chats.watched = id => { const v = store.settings().views?.[id]; return !!v?.open && v.tab === 'tokens'; };
   handle('findFit', async model => {
     if (fitting) throw new Error(`${fitting.model} is being tried now.`); if (chats.running.size || [...advice.values()].some(a => a.state === 'working')) throw new Error('A model is answering now. Fit this one when it is done.'); model = String(model); const mine = fitting = { model, doing: 'Waiting for its turn', halt: new AbortController() }, say = (t, share = 0) => { mine.doing = t; mine.share = share; chats.emit({ type: 'fit' }); }; fitted.bad = null; say(mine.doing);
-    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { const usual = tuning.tuning(store.settings(), model).context || ollama.context; const sizes = [...new Set([usual, 32768])]; for (const [i, context] of sizes.entries()) { mine.part = { at: i + 1, of: sizes.length, context, big: i > 0 }; await fits.measure(ollama, model, context, { signal: mine.halt.signal, say: (t, share) => say(t, (i + share) / sizes.length) }); } } finally { end(); } })()
+    (async () => { const end = await line.together({ signal: mine.halt.signal }); try { const usual = tuning.tuning(store.settings(), model).context || ollama.context; const sizes = [...new Set([usual, 32768])]; const signal = mine.halt.signal, of = sizes.length + 1; let found, near;
+      for (const [i, context] of sizes.entries()) { mine.part = { at: i + 1, of, context, big: i > 0 }; const r = await fits.measure(ollama, model, context, { signal, near, say: (t, share) => say(t, (i + share) / of) }); found ||= r; if (r.layers && !r.crowded) near = { layers: r.layers, each: r.each, context }; }
+      mine.part = { at: of, of, context: usual, speeds: true }; await fits.rest(ollama, model, usual, { signal, half: HALF, full: found.speed || found.was, say: (t, share) => say(t, (of - 1 + share) / of) }); } finally { end(); } })()
       .catch(e => { if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message }; }).finally(() => { fitting = null; chats.emit({ type: 'fit' }); });
   });
   handle('forgetFit', model => { fits.forget(String(model)); return fitted(); });

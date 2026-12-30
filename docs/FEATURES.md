@@ -116,6 +116,9 @@ Claude gives these through the connector. Goals, questions and reviews you can a
   - Low keeps off the card: models run on a few threads of the processor behind everything else, use the memory that is free, and read the rest from the SSD.
   - Minimal holds at most 6 GB of memory, and reads nearly all from the SSD.
   - Any model runs at any speed, whatever its size. Under each bar stand the tokens a second of the model's last answer at that speed, and below, how much of it sits on the card, in memory and on the SSD.
+  - A change during an answer: the step that runs is finished as it is. The new speed counts from its next step, or from your next message.
+  - Off the card, reading comes first and can take many minutes with a big model. The chat shows how far it is.
+  - **Fitting** a model covers every speed at once: it finds how many layers fit at Max and at Balanced, and measures Low and Minimal.
 - **More of a model on the card**: RemAI tries how many layers of a big model go on the card before it gets slower, and uses that from then on. When something else needs the card, such as a game or the Unreal editor, it gives layers back.
 - **Reads faster**: a model that does not fit whole reads in larger pieces and guesses fewer words ahead, which made Qwen 4 write about a third faster on an RTX 4080 SUPER.
 - **Memory that fits the work**: a model keeps 16,384 tokens in mind. Goals, jobs that think, and jobs whose files need it get 32,768. Claude can ask for another size (`memory`).
