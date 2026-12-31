@@ -174,6 +174,14 @@ app.whenReady().then(() => {
     } catch {
       /* there is no shortcut */
     }
+  // Without such a shortcut, or started with "npm start", Windows would call the sender of a message Electron. This gives the id a name of its own.
+  if (process.platform === 'win32' && !process.env.REMAI_DATA)
+    execFile(
+      'reg',
+      ['add', 'HKCU\\Software\\Classes\\AppUserModelId\\local.remai', '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'RemAI', '/f'],
+      { windowsHide: true },
+      e => e && log('app', `The name for messages from Windows could not be set: ${e.message}`)
+    );
   const tell = new Tell({
     wants: () => store.settings().tell,
     looking: () => !process.env.REMAI_DATA && !!win && !win.isDestroyed() && win.isFocused(),
