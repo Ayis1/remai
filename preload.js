@@ -130,6 +130,8 @@ const calls = [
   'edit',
   'version',
   'about',
+  'lookForUpdate',
+  'update',
   'testLink',
   'projects',
   'claudeProjects',

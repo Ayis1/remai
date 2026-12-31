@@ -55,7 +55,12 @@ server.listen(0, '127.0.0.1', () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remai-test-'))),
     home = path.join(dir, 'game'),
     url = `http://127.0.0.1:${server.address().port}`,
-    env = { REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir };
+    env = { REMAI_OLLAMA: url, REMAI_CATALOG: url, REMAI_CLAUDE_HOME: dir, REMAI_UPDATE: path.join(dir, 'update.json') };
+  // A newer version whose tests passed, as GitHub would tell it.
+  fs.writeFileSync(
+    env.REMAI_UPDATE,
+    JSON.stringify({ sha: 'abc1234', state: 'passed', news: ['The queue shows what waits', 'A button installs the newest version'] })
+  );
   fs.mkdirSync(home);
   const lines = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n',
     file = f => fs.readFileSync(path.join(home, f), 'utf8');
@@ -69,6 +74,19 @@ server.listen(0, '127.0.0.1', () => {
     const page = await h.start(),
       { until, step } = h,
       names = () => page.$$eval('.queued .job b', l => l.map(b => b.textContent.replace('Job ', '')));
+    await until(() => /Update\s*Ready/.test(document.querySelector('#open-update')?.textContent || ''));
+    await page.click('#open-update');
+    await until(() => document.querySelector('#update')?.open);
+    assert.match(
+      await page.textContent('#update'),
+      /2 changes since your version.*A button installs the newest version.*no job or answer is running/s
+    );
+    await h.shot('54-update');
+    await page.click('#update .btn.primary');
+    await until(() => /Starting\. RemAI closes and opens again/.test(document.querySelector('#update')?.textContent || ''));
+    assert.match(await page.textContent('#open-update'), /Working/);
+    await page.keyboard.press('Escape');
+    step('a newer version that passed its tests is offered, and one press starts it');
     const claude = new Client({ name: 'claude', version: '1' });
     await claude.connect(
       new StdioClientTransport({

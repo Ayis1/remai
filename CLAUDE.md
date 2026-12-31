@@ -20,7 +20,7 @@ The folder `Documents/Projects/remai` is live. Claude's connector (`bridge/serve
 
 ## Installing
 
-- `npm run update` in the live folder, when the work is tested and pushed. It installs only a commit whose tests passed on GitHub.
+- `npm run update` in the live folder, when the work is tested and pushed. It installs only a commit whose tests passed on GitHub. The Update row in the app does the same.
 - Look first whether a chat, a job or a fitting is running, and wait for it. Do not restart Ollama.
 - Sessions of Claude that are open keep the old connector until they are started again. The page of a project says so.
 

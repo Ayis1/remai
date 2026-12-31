@@ -5,13 +5,15 @@
 // Only a version whose tests passed on GitHub is installed, because the folder is live for Claude the moment it is fetched.
 //   --here      builds what is in this folder, without fetching
 //   --untested  installs the newest version whatever its tests say
+//   --log file  also writes what it does into this file, for the button in the app
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url),
-  { Line } = require('../lib/line');
+  { Line } = require('../lib/line'),
+  { tested, place } = require('../lib/update');
 const root = path.join(import.meta.dirname, '..'),
   name = 'RemAI-win32-x64',
   dist = path.join(root, 'dist');
@@ -19,6 +21,20 @@ const home = path.join(fs.existsSync(path.join(dist, 'next', name)) ? path.join(
 const fresh = path.join(dist, 'new', name),
   old = path.join(dist, 'old', name);
 const data = process.env.REMAI_DATA || path.join(process.env.APPDATA, 'RemAI');
+// The app starts this without a window and reads the file to say how far it is.
+const file = process.argv[process.argv.indexOf('--log') + 1];
+if (process.argv.includes('--log') && file)
+  for (const k of ['log', 'error']) {
+    const usual = console[k];
+    console[k] = (...a) => {
+      usual(...a);
+      try {
+        fs.appendFileSync(file, a.join(' ') + '\n');
+      } catch {
+        /* the console has it */
+      }
+    };
+  }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const run = (file, ...args) => execFileSync(process.execPath, [file, ...args], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -62,24 +78,15 @@ const move = async (from, to) => {
 };
 
 // What GitHub says about the tests of a commit. Throws with the reason when they did not pass.
-function passed(sha) {
-  const anyway = 'To install it anyway: npm run update -- --untested';
-  let runs;
-  try {
-    const out = execFileSync('gh', ['run', 'list', '--workflow', 'Tests', '--commit', sha, '--json', 'status,conclusion'], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-    runs = JSON.parse(out);
-  } catch {
-    throw new Error(`GitHub did not say whether the tests of ${sha.slice(0, 7)} passed. It is asked with the gh program. ${anyway}`);
-  }
-  if (runs.some(r => r.conclusion === 'success')) return;
-  if (runs.some(r => r.status !== 'completed'))
+async function passed(sha) {
+  const anyway = 'To install it anyway: npm run update -- --untested',
+    state = await tested(place(git('remote', 'get-url', 'origin')), sha);
+  if (state === 'passed') return;
+  if (state === 'unknown') throw new Error(`GitHub did not say whether the tests of ${sha.slice(0, 7)} passed. ${anyway}`);
+  if (state === 'running')
     throw new Error(`The tests of ${sha.slice(0, 7)} are still running on GitHub. Try again in a few minutes. ${anyway}`);
   throw new Error(
-    `${runs.length ? 'The tests' : 'No tests'} of ${sha.slice(0, 7)} ${runs.length ? 'did not pass' : 'ran'} on GitHub. ${anyway}`
+    `${state === 'none' ? 'No tests' : 'The tests'} of ${sha.slice(0, 7)} ${state === 'none' ? 'ran' : 'did not pass'} on GitHub. ${anyway}`
   );
 }
 
@@ -92,7 +99,7 @@ async function update() {
     console.log('Fetching the newest version.');
     git('fetch', '-q', 'origin', 'main');
     const sha = git('rev-parse', 'FETCH_HEAD');
-    if (!process.argv.includes('--untested') && sha !== git('rev-parse', 'HEAD')) passed(sha);
+    if (!process.argv.includes('--untested') && sha !== git('rev-parse', 'HEAD')) await passed(sha);
     git('merge', '-q', '--ff-only', sha);
     if (lock() !== before) {
       console.log('Installing what it needs.');

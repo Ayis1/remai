@@ -15,6 +15,7 @@ import { AddProject } from './screens/work/AddProject';
 import { GiveWork } from './screens/work/GiveWork';
 import { Pages } from './screens/work/Pages';
 import { QueueSettings } from './screens/work/Queue';
+import { Update } from './screens/windows/Update';
 import { ProjectSettings } from './screens/work/Settings';
 import { remai } from './state/api';
 import { fromClaude, newChat } from './state/chats';
@@ -58,6 +59,6 @@ export function App() {
     <Panel />
     <Menu />
     <div id="tip" ref={tip} role="tooltip" popover="manual" />
-    <Shop /><ProjectSettings /><QueueSettings /><GiveWork /><AddProject /><Prompts /><Extras />
+    <Shop /><ProjectSettings /><QueueSettings /><GiveWork /><AddProject /><Prompts /><Extras /><Update />
   </>;
 }

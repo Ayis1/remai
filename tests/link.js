@@ -105,7 +105,19 @@ const { head, version } = require('../lib/version');
       .map(x => x.name)
       .includes('ponytail-debt')
   );
-  console.log('ok - the skills of Ponytail are given once\nall passed');
+  console.log('ok - the skills of Ponytail are given once');
+
+  // What GitHub says about the tests of a commit, without signing in.
+  const { tested, place } = require('../lib/update');
+  const says = runs => async () => ({ ok: true, json: async () => ({ check_runs: runs }) });
+  assert.equal(place('https://github.com/someone/remai.git'), 'someone/remai');
+  assert.equal(place('git@github.com:someone/remai'), 'someone/remai');
+  assert.equal(await tested('a/b', 'c', says([{ status: 'completed', conclusion: 'success' }])), 'passed');
+  assert.equal(await tested('a/b', 'c', says([{ status: 'in_progress', conclusion: null }])), 'running');
+  assert.equal(await tested('a/b', 'c', says([{ status: 'completed', conclusion: 'failure' }])), 'failed');
+  assert.equal(await tested('a/b', 'c', says([])), 'none');
+  assert.equal(await tested('a/b', 'c', async () => ({ ok: false })), 'unknown');
+  console.log('ok - a newer version counts only when its tests passed\nall passed');
 })().catch(e => {
   console.error('FAILED', e);
   process.exit(1);

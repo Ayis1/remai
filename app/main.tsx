@@ -25,7 +25,7 @@ async function start() {
   set({ projects: await remai.projects() });
   createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>);
   listen();
-  refreshList(); loadExtras(); lookForClaude(); lookAtProbes(); lookAtFits();
+  refreshList(); loadExtras(); remai.lookForUpdate().then((update: any) => set({ update })).catch(() => {}); lookForClaude(); lookAtProbes(); lookAtFits();
   remai.pc().then(pc => set({ pc }));
   remai.servers().then(servers => set({ servers }));
   if (await connect() && beginning() && !get().id) newChat(); // the first steps stand on the start page

@@ -558,6 +558,7 @@ app.whenReady().then(() => {
   handle('watch', on => machine.watch(on));
   handle('decide', (step, answer) => chats.decide(step, answer));
   require('./ipc/extras')(handle, x);
+  require('./ipc/update')(handle, x);
   handle('catalog', (q, from, free) => (from === 'hugging' ? hugging.search(String(q || ''), !!free) : catalog.search(String(q || ''))));
   handle('versions', name => (String(name).includes('/') ? hugging : catalog).versions(String(name)));
   handle('removeModel', async name => {

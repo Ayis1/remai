@@ -60,7 +60,7 @@ What the tests cover, where the name does not say it:
 
 - `lib/projects.js`: projects, threads and jobs, listed in `projects.json`. A job files itself by the folder and thread Claude was working in.
 - `lib/rules.js`: the rules of each project, in `rules/<project>.json`, with who changed what and why. `lib/advise.js`: rules and settings that a model suggests, and what is thrown out. `lib/lessons.js`: corrections that keep coming back.
-- `lib/edits.js`: how a model changes files. `lib/lazy.js`: what it is told about writing little code. `lib/gifts.js`: copies the skills in `extras/` into the user's own skills once. `lib/partly.js`: undoing one file or one block. `lib/diff.js`: differences. `lib/tidy.js`: the formatter. `lib/files.js`: reading and writing without changing the encoding.
+- `lib/edits.js`: how a model changes files. `lib/lazy.js`: what it is told about writing little code. `lib/update.js`: whether GitHub has a newer version whose tests passed, asked without signing in. `ipc/update.js` offers it and starts `tools/update.mjs`, which reports into `update.txt`. `lib/gifts.js`: copies the skills in `extras/` into the user's own skills once. `lib/partly.js`: undoing one file or one block. `lib/diff.js`: differences. `lib/tidy.js`: the formatter. `lib/files.js`: reading and writing without changing the encoding.
 - `lib/checks.js`: the commands that check a change, and the signs of false success. `lib/commands.js`: commands a model runs by itself. `lib/run.js`: runs a command to its end.
 - `lib/shared.js`: guards the shared folders. `lib/map.js`: the map. `lib/globs.js`: patterns for files. `lib/change.js`: git changes as text.
 - `lib/unreal.js`, `bridge/unreal.js`: the Unreal connector, see below.

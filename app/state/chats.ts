@@ -109,6 +109,7 @@ const own: Record<string, (e: any) => void> = {
   servers: stageEvent,
   advice: e => { if (get().settings === e.id) loadAdvice(e.id); },
   fit: () => { lookAtFits(); },
+  update: e => set({ update: e.update }),
   probed: () => { lookAtProbes(); },
   pull: e => set({ pull: e }),
   connectors: () => { loadExtras(); },

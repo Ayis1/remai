@@ -75,6 +75,8 @@ const START = {
   gave: {} as Record<string, any>,      // what was filled in so far, project by project
   adding: false,
   queueSettings: false,
+  update: null as null | { sha: string; state: string; news: string[]; doing?: string; problem?: string }, // a newer version of RemAI
+  updateOpen: false,
   promptsOpen: false,
 
   /* ---------- The user's own Claude ---------- */
