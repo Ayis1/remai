@@ -119,10 +119,12 @@ export async function download(name: string) {
 /** Of its last answers, and only of those since it was fitted. See pace in lib/store.js */
 export const speedOf = (name: string, pace: State['pace']) => (pace[name] ? ` · ${fmt.speed(pace[name])} tokens/s here` : '');
 export type Room = [tone: 'good' | 'mid' | 'bad', words: string];
-/** A model needs its own size plus some room for the chat. */
+/** A model needs its own size plus some room for the chat. No model is refused for its size: what does not fit in memory is read from the disk, which is slow. */
 export function roomFor(size: number, pc: State['pc']): Room {
   const card = pc?.vram || 0, ram = pc?.ram || 0, need = size * 1.1 + 1e9;
-  return need <= card ? ['good', 'Fits your graphics card'] : need <= card + ram * 0.5 ? ['mid', 'Partly in normal memory, slower'] : ['bad', 'Too big for this PC'];
+  if (need <= card) return ['good', 'Fits your graphics card'];
+  if (need <= card + ram * 0.5) return ['mid', card ? 'Partly in normal memory, slower' : 'Runs in normal memory, slower'];
+  return ['bad', 'Bigger than the memory of this PC, very slow'];
 }
 export const memoryOf = (model: string, s: Pick<State, 'tuned' | 'fits'>): number => s.tuned[model]?.context || s.fits?.usual || 16384;
 export const sizeOf = (m: Model) => gb(m.size);

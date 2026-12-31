@@ -458,7 +458,8 @@ server.listen(0, '127.0.0.1', () => {
     await until(() => document.querySelector('.entry.model b')?.textContent === 'big-coder');
     await page.click('.entry.model button');
     await until(() => document.querySelectorAll('.versions > div').length === 2);
-    assert.match(await text('.versions'), /7b4\.7 GBFits your graphics cardDownload900b500\.0 GBToo big/);
+    assert.match(await text('.versions'), /7b4\.7 GBFits your graphics cardDownload900b500\.0 GBBigger than the memory of this PC, very slowDownload/);
+    assert.equal(await page.locator('.versions .btn').nth(1).isDisabled(), false);
     await h.shot('12-models');
     await page.locator('.versions .btn').first().click();
     await until(() => /Installed/.test(document.querySelector('.versions')?.textContent || ''));

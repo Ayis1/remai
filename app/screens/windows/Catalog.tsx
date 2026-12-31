@@ -67,7 +67,7 @@ function Versions({ m, toTop }: { m: Found; toTop: () => void }) {
         return (
           <div key={x.tag}>
             <div><b>{x.tag.split(':')[1]}</b><small>{gb(x.size)}{x.sees ? ', sees pictures' : ''}</small><small className={`fit ${tone}`}>{words}</small></div>
-            <Button kind="primary" disabled={have || tone === 'bad' || (!!pull && !pull.finished)} onClick={() => { toTop(); download(x.tag); }}>{have ? 'Installed' : 'Download'}</Button>
+            <Button kind="primary" disabled={have || (!!pull && !pull.finished)} onClick={() => { toTop(); download(x.tag); }}>{have ? 'Installed' : 'Download'}</Button>
           </div>
         );
       })}

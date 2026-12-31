@@ -22,7 +22,7 @@ It also makes small apps next to the chat, searches the web without a key, takes
 
 ## Get started
 
-You need Windows, [Node.js](https://nodejs.org) 24, [git](https://git-scm.com) and [Ollama](https://ollama.com/download). A graphics card with 8 GB or more helps a lot. RemAI measures the card of NVIDIA only.
+You need Windows, [Node.js](https://nodejs.org) 24, [git](https://git-scm.com) and [Ollama](https://ollama.com/download). A graphics card with 8 GB or more helps a lot. RemAI measures any card that has memory of its own. It was tried with a card of NVIDIA only.
 
 ```powershell
 git clone https://github.com/Ayis1/remai.git

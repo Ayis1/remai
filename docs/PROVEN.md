@@ -36,6 +36,7 @@ These are built and pass their tests with a stand-in. Nobody has seen them work 
 
 - That no CMD window shows when a slow speed starts the second Ollama.
 - The bar that shows how far a fitting is.
+- A card that is not of NVIDIA: that its memory is read right, that a fitting works, and that the card is given back to a game. The reading through Windows was compared on the NVIDIA card here and gave the same size.
 - The speeds next to a game that runs.
 - "Prioritise Claude limit" taking over at the very moment the limit is reached.
 - A message that reaches a session of Claude Code which waits, and its answer in the chat, with the real Claude Code. The stand-in plays Claude Code's files.

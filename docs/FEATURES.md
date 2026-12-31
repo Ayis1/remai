@@ -142,6 +142,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 
 **The graphics card**
 
+- **Any card**: the memory and load of a card of NVIDIA are read with its own tool, those of a card of AMD or Intel through Windows. No model is refused for its size: one that is bigger than the memory can be downloaded, and the list says that it will be very slow.
 - When another program holds most of the card, a big model works mostly on the processor, two to four times slower.
 - The best split of a model holds for the sizes of memory it was tried with. When a program takes much of the card after the model was loaded, the model gets slower until it is loaded again.
 - At Balanced the card is still at work, so other heavy graphics work feels it. At Low and Minimal models are slow, also when nothing else runs. Measured on a Ryzen 7 7800X3D with 64 GB: a 37 GB model with experts wrote 5 tokens a second with 10 GB of memory to use and one in two seconds with 3 GB, and a 19 GB model without them wrote about one a second. A long text can take many minutes to read, and RemAI waits up to an hour for a word. An answer that is being written when the switch is turned is finished first.
