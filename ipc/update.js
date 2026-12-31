@@ -45,7 +45,8 @@ module.exports = (handle, x) => {
     tell({ doing: 'Starting', problem: '' });
     if (process.env.REMAI_DATA) return now; // a test does not install anything
     fs.writeFileSync(said, '');
-    const pid = await hidden('node', [path.join(root, 'tools', 'update.mjs'), '--log', said]);
+    // In quotes, because a folder can have a space in its name.
+    const pid = await hidden('node', [`"${path.join(root, 'tools', 'update.mjs')}"`, '--log', `"${said}"`]);
     if (!pid) return tell({ doing: '', problem: 'The update could not start. It needs Node.js, the same as the first install.' });
     // The program says what it does line by line. When it goes well it closes this window, so only a failure is seen here.
     clearInterval(watch);

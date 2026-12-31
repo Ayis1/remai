@@ -23,6 +23,7 @@ The PC: Ryzen 7 7800X3D, 64 GB, one graphics card with 16 GB. The models: gemma4
 | A fitting that covers every speed, muse-glimmer-1.5:30b | 30 Dec 2026 | 9b9ef6d | 7 minutes 43 seconds in all. At 16,384 tokens of memory 45 of 53 layers and 18.6 tokens a second, where Ollama's own split of 41 gave 10.6. At 32,768 tokens 43 layers and 14.9 a second, before 9.3. Four tries for the first size and two for the second. Balanced measured 4.7 a second, Low 2.3. |
 | The rules for the least code (`docs/LAZY.md`), with gemma4:12b only | 31 Dec 2026 | b912f98 | 24 small changes, all passed. Exact tasks came out the same size. A loosely worded one took a third fewer lines with the rules: 49 instead of 73 over three runs. |
 | Ponytail's commands as shortcuts, with gemma4:12b, sent the way the message box sends them | 31 Dec 2026 | 2eccf83 | `/ponytail-help` showed its list as it is. `/ponytail-review` found both planted faults and the class nobody needs, in Ponytail's form. `/ponytail-debt` listed the one marker. `/ponytail` wrote one line with a small check and said what it skipped. 9 to 31 seconds each. Not tried: `/ponytail-audit` on a whole project. |
+| An update whose tests GitHub is asked about without the gh program | 31 Dec 2026 | b3284f5 | `npm run update` asked GitHub without signing in, got that the tests passed, and installed it. |
 
 ## Tried, and it did not work
 
