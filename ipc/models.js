@@ -115,7 +115,9 @@ module.exports = (handle, x) => {
       }
     })()
       .catch(e => {
-        if (!mine.halt.signal.aborted) fitted.bad = { model, why: e.message };
+        if (mine.halt.signal.aborted) return;
+        fitted.bad = { model, why: e.message };
+        log('fitting', `${model}: ${e.stack || e.message}`);
       })
       .finally(() => {
         fitting = null;
