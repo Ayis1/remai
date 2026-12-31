@@ -59,7 +59,7 @@ server.listen(0, '127.0.0.1', () => {
   // A newer version whose tests passed, as GitHub would tell it.
   fs.writeFileSync(
     env.REMAI_UPDATE,
-    JSON.stringify({ sha: 'abc1234', state: 'passed', news: ['The queue shows what waits', 'A button installs the newest version'] })
+    JSON.stringify({ sha: 'abc1234', state: 'passed', to: '1.0.7', news: ['The queue shows what waits', 'A button installs the newest version'] })
   );
   fs.mkdirSync(home);
   const lines = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n',
@@ -75,12 +75,12 @@ server.listen(0, '127.0.0.1', () => {
       { until, step } = h,
       names = () => page.$$eval('.queued .job b', l => l.map(b => b.textContent.replace('Job ', '')));
     await until(() => /Update\s*Ready/.test(document.querySelector('#open-update')?.textContent || ''));
-    assert.match(await page.textContent('#version'), /^\d+$/);
+    assert.match(await page.textContent('#version'), /^1\.0\.\d+$/);
     await page.click('#open-update');
     await until(() => document.querySelector('#update')?.open);
     assert.match(
       await page.textContent('#update'),
-      /From version \d+ to \d+.*A button installs the newest version.*no job or answer is running/s
+      /From version 1\.0\.\d+ to 1\.0\.7.*A button installs the newest version.*no job or answer is running/s
     );
     await h.shot('54-update');
     await page.click('#update .btn.primary');

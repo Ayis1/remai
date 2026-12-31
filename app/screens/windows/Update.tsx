@@ -18,7 +18,7 @@ export function Update() {
   const { update: u, updateOpen } = usePick('update', 'updateOpen'), news: string[] = u?.news || [];
   const start = async () => { set({ update: await remai.update() }); };
   return (
-    <Window id="update" label="Update RemAI" name="Update RemAI" about={!u ? 'You have the newest version' : u.from ? `From version ${u.from} to ${u.from + news.length}` : `${plural(news.length, 'change')} since your version`} open={updateOpen} onClose={() => set({ updateOpen: false })}>
+    <Window id="update" label="Update RemAI" name="Update RemAI" about={!u ? 'You have the newest version' : u.from && u.to ? `From version ${u.from} to ${u.to}` : `${plural(news.length, 'change')} since your version`} open={updateOpen} onClose={() => set({ updateOpen: false })}>
       <div className="scroll">
         <ul className="news">{news.map((n, i) => <li key={i}>{n}</li>)}</ul>
         {u?.problem && <p className="bad" role="alert">It did not work, and your version is as it was. {u.problem}</p>}

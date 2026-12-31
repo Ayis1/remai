@@ -16,6 +16,7 @@ The folder `Documents/Projects/remai` is live. Claude's connector (`bridge/serve
 - `npm run check`: the linter, the types and the tests that open no window, about three minutes.
 - The suites that touch what you changed: `npm test jobs bridge`. All of them (`npm test`) run on GitHub after the push. Do not run all of them here while the user games.
 - Tests whose name starts with `real` use real models. Run them only when nothing else uses Ollama, and write the result into `docs/PROVEN.md`.
+- The version is `1.2.3`. The last part counts by itself. A new feature raises the middle part in `package.json`, a big change the first, and the last part starts again at 0.
 - A change that adds a feature or lifts a limit updates `docs/FEATURES.md`. A change to the layout, the tests or the tools of Claude updates `docs/INSIDE.md`. The two skills in `skills/` say what the app really does.
 
 ## Installing
