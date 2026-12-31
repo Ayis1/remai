@@ -40,6 +40,7 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 
 ## How work is checked
 
+- **The least code that does the task**: a model that writes code is told to use what the project and the language already have, to build nothing that was not asked for, and never to cut checks, error handling or security. A short form of Ponytail's rules, see `docs/LAZY.md`.
 - **Check and repair**: after a change a command such as `npm test` runs, or the build and tests of an Unreal project, and the model may repair its work. Claude can only ask for a command. You allow it once, on the project's page.
 - **Work that only looks done is caught**: a checked job may not change the tests or build settings next to the code. Claude is told whether the check failed before the change, and skipped tests, empty functions, missing assertions, switched-off warnings and large deletions are pointed out.
 - **Answers are held to what was read**: an answer without an opened file or page, or with places and addresses that do not exist, is sent back once. What is still wrong is pointed out.

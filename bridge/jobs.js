@@ -32,6 +32,7 @@ const { lessons } = require('../lib/lessons');
 const { taken } = require('../lib/partly');
 const { tidy } = require('../lib/tidy');
 const { Edits, parse, show, RULES: EDITING, GUARDED } = require('../lib/edits');
+const { lazy } = require('../lib/lazy');
 
 const roomOf = context => (36000 * context) / 16384; // characters of input that leave space for an answer in the model's memory
 const STALL = +process.env.REMAI_STALL || 90000; // no new token for this long means the PC is too full for the model
@@ -1029,7 +1030,7 @@ class Jobs {
         .filter(f => f.before == null)
         .map(f => f.path)
         .join(', ')}`;
-    this.system = [edits ? EDITING : RULES, given?.text].filter(Boolean).join('\n\n');
+    this.system = [edits ? EDITING : RULES, edits && lazy(this.store.settings()), given?.text].filter(Boolean).join('\n\n');
     Object.assign(state, told(given));
     const ask = async (text, files, thinking = think, how = {}) => {
       const also = state.heard?.length

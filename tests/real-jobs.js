@@ -625,6 +625,91 @@ const PARTS = {
       stats: Object.keys(chatOf.messages.at(-1).stats || {})
     });
   },
+  // The same three changes without and with what lib/lazy.js tells a model that writes code (docs/LAZY.md).
+  // It counts the lines that were added, the time, and whether the test passed, twice each.
+  async lazy(c, say) {
+    const projects = new Projects(data);
+    if (!projects.list().length) projects.add(project);
+    const set = on => fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ ...mine, lazy: on }));
+    const tasks = [
+      {
+        name: 'slug',
+        file: 'src/text.js',
+        code: "// Words as the shop shows and compares them.\nconst plain = s => String(s).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().trim();\nconst same = (a, b) => plain(a) === plain(b);\nmodule.exports = { plain, same };\n",
+        test: "const assert = require('assert');\nconst { slug } = require('../src/text');\nassert.equal(slug('  Cr\u00e8me Br\u00fbl\u00e9e  \u00e0 la carte '), 'creme-brulee-a-la-carte');\nassert.equal(slug('A  b---c!'), 'a-b-c');\nassert.equal(slug(''), '');\nconsole.log('ok');\n",
+        task: 'Add and export slug(title) in src/text.js. It turns a title into the part of an address: lower case, without accents, words joined by one dash, nothing but letters, digits and dashes, no dash at the ends.',
+        lazy: now => /plain\(/.test(now.split('const same')[1] || '')
+      },
+      {
+        name: 'retry',
+        file: 'src/prices.js',
+        code: "// Prices come from the supplier, who is sometimes away for a moment.\nasync function fetchPrice(get, id) {\n  const r = await get('/price/' + id);\n  return r.ore;\n}\nmodule.exports = { fetchPrice };\n",
+        test: "const assert = require('assert');\nconst { fetchPrice } = require('../src/prices');\n(async () => {\n  let n = 0;\n  const twice = async () => { if (++n < 3) throw new Error('away'); return { ore: 500 }; };\n  assert.equal(await fetchPrice(twice, 1), 500);\n  assert.equal(n, 3);\n  n = 0;\n  const never = async () => { n++; throw new Error('away'); };\n  await assert.rejects(() => fetchPrice(never, 1), /away/);\n  assert.equal(n, 3);\n  console.log('ok');\n})().catch(e => { console.error(e); process.exit(1); });\n",
+        task: 'fetchPrice in src/prices.js should try again when the supplier does not answer. Three tries in all, then the error is passed on.',
+        lazy: now => !/delay|backoff|setTimeout|options|retries\s*=/.test(now)
+      },
+      {
+        name: 'cart',
+        file: 'src/cart.js',
+        code: '// The cart of the shop. Prices are in whole \u00f8re.\nfunction total(items) {\n  let sum = 0;\n  for (const i of items) sum += i.price;\n  return sum;\n}\nmodule.exports = { total };\n',
+        test: "const assert = require('assert');\nconst { total, cheapest } = require('../src/cart');\nassert.equal(total([{ price: 100, count: 3 }, { price: 50 }]), 350);\nassert.equal(cheapest([{ price: 5 }, { price: 2 }, { price: 9 }]).price, 2);\nassert.equal(cheapest([]), undefined);\nconsole.log('ok');\n",
+        task: 'In src/cart.js, total has to use count, which is 1 when it is missing. Add and export cheapest, which returns the item with the lowest price, or undefined for an empty list.',
+        lazy: now => !/class |validate|typeof/.test(now)
+      }
+    ];
+    // A wish that is not exact, which is where a model builds more than was asked for.
+    tasks.push({
+      name: 'tool',
+      file: 'tools/todo.js',
+      fresh: true,
+      code: '',
+      test: "const { execFileSync } = require('child_process');\nconst fs = require('fs');\nfs.rmSync('todo.json', { force: true });\nconst run = (...a) => String(execFileSync('node', ['tools/todo.js', ...a]));\nrun('add', 'buy milk');\nrun('add', 'call Anna');\nconst out = run('list');\nif (!/buy milk/.test(out) || !/call Anna/.test(out)) throw new Error(out);\nfs.rmSync('todo.json', { force: true });\nconsole.log('ok');\n",
+      task: 'Make a small command-line tool in tools/todo.js for a list of things to do. "node tools/todo.js add <text>" adds one and "node tools/todo.js list" shows them. It keeps them in todo.json in the folder it is run in.',
+      lazy: now => !/commander|yargs|class |--help|priority|due/i.test(now)
+    });
+    const sum = { plain: { lines: 0, ms: 0, passed: 0, small: 0 }, lazy: { lines: 0, ms: 0, passed: 0, small: 0 } },
+      rows = [];
+    for (const how of ['plain', 'lazy', 'plain', 'lazy', 'plain', 'lazy']) {
+      set(how === 'lazy');
+      for (const t of tasks) {
+        const cmd = `node test/${t.name}.test.js`;
+        projects.setCheck(projects.list()[0].id, cmd, 'yes', 'you');
+        if (t.fresh) fs.rmSync(path.join(project, t.file), { force: true });
+        else put(t.file, t.code);
+        put(`test/${t.name}.test.js`, t.test);
+        const a = await c.edit(t.task, {
+            ...(t.fresh ? { new_files: [t.file] } : { files: [t.file] }),
+            look_at: [`test/${t.name}.test.js`],
+            check: cmd,
+            fails_first: true
+          }),
+          s = last(),
+          now = fs.existsSync(path.join(project, t.file)) ? text(t.file) : '';
+        let passed = false;
+        try {
+          execFileSync('node', [`test/${t.name}.test.js`], { cwd: project, stdio: 'pipe' });
+          passed = true;
+        } catch {
+          /* it did not pass */
+        }
+        const lines = now.split('\n').filter(l => l.trim()).length - t.code.split('\n').filter(l => l.trim()).length,
+          small = t.lazy(now);
+        sum[how].lines += lines;
+        sum[how].ms += s.ms || 0;
+        sum[how].passed += +passed;
+        sum[how].small += +small;
+        rows.push({ how, task: t.name, lines, ms: s.ms, passed, small, fixes: s.check?.fixes, code: now, said: a.slice(-300) });
+      }
+    }
+    set(true);
+    fs.writeFileSync(path.join(__dirname, 'shots', 'real-lazy.json'), JSON.stringify(rows, null, 1));
+    say(
+      `twelve changes each: ${sum.plain.lines} lines added without the rules and ${sum.lazy.lines} with them`,
+      sum.lazy.passed >= sum.plain.passed,
+      JSON.stringify(rows.map(({ code, said, ...r }) => r)),
+      sum
+    );
+  },
   // The same small changes with the maker's temperature and with RemAI's for code.
   async heat(c, say) {
     const model = mine.codeModel || mine.jobModel,

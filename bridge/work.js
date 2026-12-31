@@ -8,6 +8,7 @@
 //
 // How far it is stands in rec.work, and the changed files in work/<id>.json, so
 // a job that was cut off goes on with the round it was in.
+const { lazy } = require('../lib/lazy');
 const fs = require('fs');
 const path = require('path');
 const { Desk, unreal: missing, same } = require('../lib/desk');
@@ -316,6 +317,7 @@ class Work {
     );
     const system = [
       more.how || (more.write ? WORK : SEARCH),
+      more.write && lazy(jobs.store.settings()),
       this.given.text,
       topics.length && `The project's own documents say more. Read what fits before you work on it:\n${topics.join('\n')}`,
       map

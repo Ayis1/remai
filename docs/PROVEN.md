@@ -21,6 +21,7 @@ The PC: Ryzen 7 7800X3D, 64 GB, one graphics card with 16 GB. The models: gemma4
 | A review by a local model of a file with five planted mistakes | 30 Dec 2026 | 3f0d2b8 | `node tests/real-jobs.js bugs`: it found 5 of 5 and named one line that was fine. It took 5 and a half minutes. |
 | Balanced with muse-glimmer-1.5:30b, the same question | 30 Dec 2026 | 9b9ef6d | 17 layers on the card: first word after 23 s, read at 570 tokens a second, written at 0.7 a second. |
 | A fitting that covers every speed, muse-glimmer-1.5:30b | 30 Dec 2026 | 9b9ef6d | 7 minutes 43 seconds in all. At 16,384 tokens of memory 45 of 53 layers and 18.6 tokens a second, where Ollama's own split of 41 gave 10.6. At 32,768 tokens 43 layers and 14.9 a second, before 9.3. Four tries for the first size and two for the second. Balanced measured 4.7 a second, Low 2.3. |
+| The rules for the least code (`docs/LAZY.md`), with gemma4:12b only | 31 Dec 2026 | b912f98 | 24 small changes, all passed. Exact tasks came out the same size. A loosely worded one took a third fewer lines with the rules: 49 instead of 73 over three runs. |
 
 ## Tried, and it did not work
 
@@ -37,6 +38,7 @@ These are built and pass their tests with a stand-in. Nobody has seen them work 
 - That no CMD window shows when a slow speed starts the second Ollama.
 - The bar that shows how far a fitting is.
 - A card that is not of NVIDIA: that its memory is read right, that a fitting works, and that the card is given back to a game. The reading through Windows was compared on the NVIDIA card here and gave the same size.
+- The rules for the least code with the bigger models and on a real project.
 - The speeds next to a game that runs.
 - "Prioritise Claude limit" taking over at the very moment the limit is reached.
 - A message that reaches a session of Claude Code which waits, and its answer in the chat, with the real Claude Code. The stand-in plays Claude Code's files.
