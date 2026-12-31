@@ -39,8 +39,12 @@ const STARTERS = [
 ];
 export const promptsOf = (own: null | { name: string; text: string }[]) => own || STARTERS;
 /** The message as the model gets it. Details go where {details} stands, or behind the text. */
-export function filled(text: string) {
+/** The skills that are switched on. Each one is a shortcut too: /name gives the model its instructions with the message. */
+export const skillsOn = (extras: any): { name: string; description: string }[] => (extras?.skills || []).filter((s: any) => s.on);
+export async function filled(text: string) {
   const m = /^\/(\S+)\s*([^]*)$/.exec(text.trim()), p = m && promptsOf(get().prompts).find(p => p.name === m[1].toLowerCase());
+  const skill = m && !p && skillsOn(get().extras).find(s => s.name.toLowerCase() === m[1].toLowerCase());
+  if (m && skill) return `Follow these instructions. They are the skill "${skill.name}".\n\n${await remai.readSkill(skill.name)}\n\nWhat to use them on: ${m[2].trim() || 'what we are working on in this chat.'}`;
   if (!p) return text;
   return (p.text.includes('{details}') ? p.text.split('{details}').join(m[2]) : `${p.text}\n\n${m[2]}`).trim();
 }

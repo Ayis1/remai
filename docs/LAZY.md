@@ -11,6 +11,10 @@ Every local model that writes code is told these rules, with a job that edits fi
 
 Ponytail's own text is longer. Its levels, its closing line about what was skipped and its part about reviews are left out.
 
+## In a chat
+
+Ponytail's own skills come along with RemAI, unchanged, in `extras/ponytail`: `/ponytail`, `/ponytail-review`, `/ponytail-audit` and `/ponytail-debt`. `/ponytail-help` was written for RemAI. `/ponytail-task-to-pr` is left out, because it commits, pushes and writes on GitHub, which a local model may never do here. The switch for jobs is in the Settings of the Queue.
+
 ## How it was tried
 
 `REMAI_MODEL=gemma4:12b node tests/real-jobs.js lazy` gives four small changes without and with the rules, three times each, and counts the lines that were added. `"lazy": false` in `settings.json` leaves the rules out.

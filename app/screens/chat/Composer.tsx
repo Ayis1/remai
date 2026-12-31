@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Alive, Button, Icon, IconButton, MenuItem } from '../../components';
 import { remai } from '../../state/api';
 import { fromClaude, send } from '../../state/chats';
-import { attach, heldOf, promptsOf, setHeld } from '../../state/compose';
+import { attach, heldOf, promptsOf, setHeld, skillsOn } from '../../state/compose';
 import { clock, fmt } from '../../state/format';
 import { asksClaude, atProject, beginning, focusInput, leadOf, leaveTalk, levelName, levelOf, modelName, openModels, settleChoice, talkId, talkOf, thinker } from '../../state/models';
 import { get, liveMessage, set, useApp, usePick, type State } from '../../state/store';
@@ -62,10 +62,13 @@ function useDrop() {
 /* ---------- Shortcuts that open with a slash ---------- */
 interface Suggestion { name: string; about: string; take: () => void }
 function useShortcuts() {
-  const { text, prompts } = usePick('text', 'prompts'), [at, setAt] = useState(0), [shut, setShut] = useState(true);
-  const m = /^\/(\S*)$/.exec(text), list = m ? promptsOf(prompts).filter(p => p.name.startsWith(m[1].toLowerCase())) : [], open = !shut && !!m && (list.length > 0 || !m[1]);
+  const { text, prompts, extras } = usePick('text', 'prompts', 'extras'), [at, setAt] = useState(0), [shut, setShut] = useState(true);
+  const m = /^\/(\S*)$/.exec(text), list = m ? promptsOf(prompts).filter(p => p.name.startsWith(m[1].toLowerCase())) : [];
+  const skills = m ? skillsOn(extras).filter(s => s.name.toLowerCase().startsWith(m[1].toLowerCase()) && !promptsOf(prompts).some(p => p.name === s.name.toLowerCase())) : [];
+  const open = !shut && !!m && (list.length + skills.length > 0 || !m[1]);
   const rows: Suggestion[] = [
     ...list.map(p => ({ name: '/' + p.name, about: p.text.replace(/\s+/g, ' ').replace('{details}', '…'), take: () => { set({ text: `/${p.name} ` }); setShut(true); focusInput(); } })),
+    ...skills.map(s => ({ name: '/' + s.name, about: `Skill: ${s.description || ''}`.replace(/\s+/g, ' '), take: () => { set({ text: `/${s.name} ` }); setShut(true); focusInput(); } })),
     { name: 'Change your shortcuts', about: 'Add, change or remove one', take: () => { set({ text: '', promptsOpen: true }); setShut(true); } }
   ];
   useEffect(() => { setAt(0); }, [text]);

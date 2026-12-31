@@ -38,6 +38,7 @@ const { Times, FROM, recent } = require('./lib/times');
 const { ready } = require('./lib/ready');
 const { Tell } = require('./lib/tell');
 const { log, watch } = require('./lib/log');
+const gifts = require('./lib/gifts');
 
 watch('app');
 process.on('unhandledRejection', e => log('app', e));
@@ -215,6 +216,8 @@ app.whenReady().then(() => {
   };
   const openUrl = url => (process.env.REMAI_DATA ? emit({ type: 'open-url', url }) : shell.openExternal(url)); // tests sign in by themselves
   skills = new Skills(app.getPath('userData'));
+  if (!process.env.REMAI_DATA || process.env.REMAI_GIFTS) gifts.give(skills, store); // tests begin without them
+
   connectors = new Connectors(app.getPath('userData'), {
     vault: { seal: t => safeStorage.encryptString(t).toString('base64'), open: t => safeStorage.decryptString(Buffer.from(t, 'base64')) },
     openUrl,

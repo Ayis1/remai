@@ -96,7 +96,8 @@ Claude gives these through the connector. Goals, questions and reviews you can a
 - **A plan first**, from the plus in the message box: the model looks around and proposes, and has no tool that could change something until you say go ahead.
 - **Back to an earlier point**: from any message of yours, with the files as they were then or without. It can be taken back until you send the next message.
 - **Split screen**: the model makes a small app that runs next to the chat, sees its errors and repairs it. JavaScript and HTML in an answer have a Run button. The program of a project can be started, with your yes, and its page on localhost is shown there.
-- **Shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment.
+- **Shortcuts**: write `/` for saved prompts such as `/explain`, with a place for the details of the moment. Every skill that is switched on is a shortcut too: `/name` gives the model its instructions with your message, so also a small model follows it.
+- **Ponytail**: `/ponytail` (with `lite`, `ultra` or `off`), `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt` and `/ponytail-help` come along as skills, which you can switch off or remove. The Settings of the Queue show the rules that jobs follow, with a switch.
 - **It knows what it is**: every model is told what RemAI is and what it can do in this chat, made from the tools it really has. Two skills are its manual.
 - **Search in a project** by text or pattern, with the lines around each hit and a true count. A long result keeps its beginning and end, and the model can search the rest.
 - **Save** a chat or a job as Markdown to read, or as JSON with everything in it.

@@ -426,6 +426,16 @@ server.listen(0, '127.0.0.1', () => {
     assert.match(steps[2], /outside the skill/);
     assert.match(chats.at(-1).messages[0].content, /pirate-notes: Writes notes/);
     step('uses a skill, and cannot read outside it');
+    // A skill is a shortcut too: /name gives its instructions with the message, also to a model that would not ask for them.
+    await fresh();
+    await page.fill('#input', '/pir');
+    await until(() => /\/pirate-notes/.test(document.querySelector('#slash')?.textContent || ''));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.inputValue('#input'), '/pirate-notes ');
+    await ask('/pirate-notes the sea');
+    await ends();
+    assert.match(chats.at(-1).messages.at(-1).content, /the skill "pirate-notes"[^]*Say ARRR first[^]*What to use them on: the sea/);
+    step('a skill can be called with a slash');
     const { homeOf } = require('../lib/skills'),
       mmo = [
         { id: 'm', name: 'MMO' },

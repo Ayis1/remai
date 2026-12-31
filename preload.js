@@ -24,6 +24,8 @@ const calls = [
   'theme',
   'decide',
   'extras',
+  'readSkill',
+  'codeRules',
   'readConnector',
   'addConnector',
   'removeConnector',

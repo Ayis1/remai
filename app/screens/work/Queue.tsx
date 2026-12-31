@@ -1,6 +1,6 @@
 // The queue: what runs on the graphics card, what waits for it and in which order, and what did not work.
 // Jobs of every Claude session stand in one line.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Answers, AskNote, Button, EmptyState, Entry, IconButton, RemoveButton, SettingRow, Toggle, Window, type IconName } from '../../components';
 import { remai } from '../../state/api';
 import { open, refreshList } from '../../state/chats';
@@ -95,13 +95,17 @@ const TELLS = [
   ['done', 'Something long is done', 'Jobs of more than two minutes, together when the line is empty, and slow answers in your chats.']
 ];
 export function QueueSettings() {
-  const { queueSettings, defaults } = usePick('queueSettings', 'defaults');
+  const { queueSettings, defaults } = usePick('queueSettings', 'defaults'), [rules, setRules] = useState<string[]>([]);
+  useEffect(() => { if (queueSettings) remai.codeRules().then(setRules); }, [queueSettings]);
+  const lazy = (on: boolean) => { set(s => ({ defaults: { ...s.defaults, lazy: on } })); remai.settings({ lazy: on }); };
   const change = (k: string, on: boolean) => { const tell = { ...get().defaults.tell, [k]: on }; set(s => ({ defaults: { ...s.defaults, tell } })); remai.settings({ tell }); };
   return (
     <Window id="queue-settings" label="Settings of the queue" name="Settings" about="Queue" open={queueSettings} onClose={() => set({ queueSettings: false })}>
       <div className="scroll">
         <h3>Messages from Windows</h3><p className="quiet">While RemAI is open, but not in front.</p>
         <div className="settings">{TELLS.map(([k, name, about]) => <SettingRow key={k} name={name} about={about}><Toggle on={defaults.tell?.[k] !== false} label={name} onChange={on => change(k, on)} /></SettingRow>)}</div>
+        <h3>Jobs that write code</h3><p className="quiet">A short form of Ponytail's rules. In a chat, /ponytail does the same.</p>
+        <div className="settings"><SettingRow className="code-rules" name="Write the least code that does the task" about={rules.map(r => <small key={r}>{r}</small>)}><Toggle on={defaults.lazy !== false} label="Write the least code that does the task" onChange={lazy} /></SettingRow></div>
       </div>
     </Window>
   );

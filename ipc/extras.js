@@ -92,6 +92,13 @@ module.exports = (handle, x) => {
   handle('addFound', (e, name, values) =>
     connectors.add(Connectors.parse(name, JSON.stringify({ [name || e.name]: library.setup(e, values) })))
   );
+  handle('readSkill', name => skills.read(String(name)));
+  handle('codeRules', () =>
+    require('../lib/lazy')
+      .LAZY.split('\n')
+      .slice(1)
+      .map(l => l.replace(/^- /, ''))
+  );
   handle('skillSources', () => library.SOURCES);
   handle('findSkillRepos', q => library.repos(q));
   handle('findSkills', repo => library.skills(repo));

@@ -84,7 +84,28 @@ const { head, version } = require('../lib/version');
   const ps = new Projects(process.env.REMAI_DATA);
   assert.equal(ps.linked(tree, setup), true);
   assert.equal(ps.linked(folder, setup), false);
-  console.log('ok - a worktree is connected when its repository is\nall passed');
+  console.log('ok - a worktree is connected when its repository is');
+
+  // The skills that come along are given once. One that the user removed stays away.
+  const { Skills } = require('../lib/skills');
+  const { give } = require('../lib/gifts');
+  const mine = new Skills(process.env.REMAI_DATA),
+    kept = {},
+    box = { settings: patch => Object.assign(kept, patch) };
+  give(mine, box);
+  const names = mine.list().map(x => x.name);
+  for (const n of ['ponytail', 'ponytail-review', 'ponytail-audit', 'ponytail-debt', 'ponytail-help']) assert.ok(names.includes(n), n);
+  assert.ok(!names.includes('ponytail-task-to-pr'));
+  assert.match(mine.read('ponytail'), /lazy senior developer/);
+  fs.rmSync(mine.remove('ponytail-debt'), { recursive: true });
+  give(mine, box);
+  assert.ok(
+    !mine
+      .list()
+      .map(x => x.name)
+      .includes('ponytail-debt')
+  );
+  console.log('ok - the skills of Ponytail are given once\nall passed');
 })().catch(e => {
   console.error('FAILED', e);
   process.exit(1);

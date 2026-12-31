@@ -56,7 +56,7 @@ export async function send(text: string) {
   setHeld(id, []); notice('');
   let sent: Chat;
   try {
-    sent = await remai.send({ ...options(), id, text: filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) });
+    sent = await remai.send({ ...options(), id, text: await filled(text), title: text, files: held.filter(x => x.text), images: held.filter(x => x.data) });
     if (!sent) throw new Error('This chat is still being worked on. Send your message when that is done.');
   } catch (e) {
     setHeld(id, held);
