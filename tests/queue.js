@@ -75,11 +75,12 @@ server.listen(0, '127.0.0.1', () => {
       { until, step } = h,
       names = () => page.$$eval('.queued .job b', l => l.map(b => b.textContent.replace('Job ', '')));
     await until(() => /Update\s*Ready/.test(document.querySelector('#open-update')?.textContent || ''));
+    assert.match(await page.textContent('#version'), /^\d+$/);
     await page.click('#open-update');
     await until(() => document.querySelector('#update')?.open);
     assert.match(
       await page.textContent('#update'),
-      /2 changes since your version.*A button installs the newest version.*no job or answer is running/s
+      /From version \d+ to \d+.*A button installs the newest version.*no job or answer is running/s
     );
     await h.shot('54-update');
     await page.click('#update .btn.primary');

@@ -10,8 +10,10 @@ execFileSync(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', '
   cwd: root,
   stdio: 'inherit'
 }); // app/ into out/
+// The number of the version: how many changes RemAI has had. It goes up by itself.
+const number = Number(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim());
 const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-fs.writeFileSync(path.join(root, 'version.json'), JSON.stringify({ commit, at: Date.now() })); // which commit the app is, see lib/version.js
+fs.writeFileSync(path.join(root, 'version.json'), JSON.stringify({ commit, number, at: Date.now() })); // which commit the app is, see lib/version.js
 await packager({
   dir: root,
   name: 'RemAI',

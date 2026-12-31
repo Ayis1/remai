@@ -131,11 +131,11 @@ function useEdges() {
 }
 /** The name, and on hover which commit this is, so that a report can say it. */
 function Brand() {
-  const [about, setAbout] = useState<{ commit: string; at: number; folder: string } | null>(null);
+  const [about, setAbout] = useState<{ commit: string; number: number; at: number; folder: string } | null>(null);
   useEffect(() => { remai.about().then(setAbout).catch(() => {}); }, []);
   const other = about && about.folder && about.folder !== about.commit;
-  const title = about ? `Version ${about.commit}${about.at ? `, built ${when(about.at)}` : ''}${other ? `. Claude's connector runs version ${about.folder}, so one of the two is behind.` : ''}` : undefined;
-  return <span className="brand" title={title}>RemAI</span>;
+  const title = about ? `Version ${about.number || ''} (${about.commit})${about.at ? `, built ${when(about.at)}` : ''}${other ? `. Claude's connector runs version ${about.folder}, so one of the two is behind.` : ''}` : undefined;
+  return <span className="brand" title={title}>RemAI{!!about?.number && <small id="version">{about.number}</small>}</span>;
 }
 export function Sidebar() {
   const { list, projects, search, place, paused, id, chat, project, within } = usePick('list', 'projects', 'search', 'place', 'paused', 'id', 'chat', 'project', 'within');

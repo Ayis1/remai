@@ -632,3 +632,4 @@ dl.asks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap:
 .test-link small, .code-rules small { display: block; }
 .code-rules small + small { margin-top: var(--space-2); }
 .news { display: grid; gap: var(--space-4); margin: 0; padding: 0 0 0 var(--space-9); color: var(--text); line-height: var(--lead); } #update .bad { margin: var(--space-8) 0 0; } #update footer .wait { flex: 1; margin: 0; }
+.brand small { margin-left: var(--space-4); font-weight: var(--weight); font-size: var(--size-s); letter-spacing: 0; color: var(--soft); }

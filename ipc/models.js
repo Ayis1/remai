@@ -5,7 +5,7 @@ const probes = require('../lib/probe');
 const tuning = require('../lib/tuning');
 const { bridge } = require('../lib/projects');
 const { log } = require('../lib/log');
-const { version, stamp, head } = require('../lib/version');
+const { version, number, stamp, head } = require('../lib/version');
 
 /** @param {(name: string, fn: (...args: any[]) => any) => void} handle @param {object} x what main.js shares, see there */
 module.exports = (handle, x) => {
@@ -13,7 +13,7 @@ module.exports = (handle, x) => {
   handle('status', () => ollama.ensureRunning());
   handle('models', () => ollama.models());
   handle('broke', text => log('window', text));
-  handle('about', () => ({ commit: version(), at: stamp()?.at || 0, folder: head(path.dirname(bridge())) }));
+  handle('about', () => ({ commit: version(), number: number(), at: stamp()?.at || 0, folder: head(path.dirname(bridge())) }));
   handle('unload', () => ollama.unloadAll());
   handle('spread', name => ollama.spread(String(name)).catch(() => null));
   // A model from Hugging Face is tried once before jobs may use it.

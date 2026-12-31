@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 const { look } = require('../lib/update');
+const { number } = require('../lib/version');
 const { hidden } = require('../lib/start');
 const { bridge } = require('../lib/projects');
 const { log } = require('../lib/log');
@@ -20,6 +21,8 @@ module.exports = (handle, x) => {
     watch = null;
   const tell = more => {
     now = more === null ? null : { ...now, ...more };
+    // Every change is one version, so the newest is this one plus what is new.
+    if (now) now.from = number();
     emit({ type: 'update', update: now });
     return now;
   };
